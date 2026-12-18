@@ -15,7 +15,6 @@ import config.BuildTimeConfig
 import extension.AssetCopyTask
 import extension.GitBranchNameValueSource
 import extension.GitRevisionValueSource
-import extension.allEnterpriseImpl
 import extension.allFeaturesImpl
 import extension.allLibrariesImpl
 import extension.allServicesImpl
@@ -97,8 +96,7 @@ android {
     }
 
     val baseAppName = BuildTimeConfig.APPLICATION_NAME
-    val buildType = if (isEnterpriseBuild) "Enterprise" else "FOSS"
-    logger.warnInBox("Building ${defaultConfig.applicationId} ($baseAppName) [$buildType]")
+    logger.warnInBox("Building ${defaultConfig.applicationId} ($baseAppName)")
 
     buildTypes {
         // Telement: no fallback to Element's OAuth redirect scheme
@@ -237,12 +235,8 @@ setupDependencyInjection(generateNodeFactories = false)
 dependencies {
     allLibrariesImpl()
     allServicesImpl()
-    if (isEnterpriseBuild) {
-        allEnterpriseImpl(project)
-    } else {
-        implementation(projects.features.enterprise.implFoss)
-        implementation(projects.appicon.element)
-    }
+    implementation(projects.features.enterprise.implFoss)
+    implementation(projects.appicon.element)
     allFeaturesImpl(project)
     implementation(projects.features.migration.api)
     implementation(projects.appnav)

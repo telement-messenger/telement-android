@@ -16,9 +16,6 @@ object BuildTimeConfig {
     const val URL_WEBSITE = "https://telement.hloth.dev"
     const val URL_LOGO = "https://telement.hloth.dev/logo.png"
     val SERVICES_MAPTILER_BASE_URL: String? = null
-    val SERVICES_MAPTILER_APIKEY: String? = null
-    val SERVICES_MAPTILER_LIGHT_MAPID: String? = null
-    val SERVICES_MAPTILER_DARK_MAPID: String? = null
     const val PUSH_CONFIG_INCLUDE_FIREBASE: Boolean = true
     const val PUSH_CONFIG_INCLUDE_UNIFIED_PUSH: Boolean = true
     const val PUSHER_APP_ID_RELEASE = "dev.hloth.telement.android"

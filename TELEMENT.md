@@ -155,6 +155,12 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 ./gradlew --stop   # when done
 ```
 
+Maps need a MapTiler key, which never goes in git: the environment variables `ELEMENT_ANDROID_MAPTILER_API_KEY`,
+`ELEMENT_ANDROID_MAPTILER_LIGHT_MAP_ID` and `ELEMENT_ANDROID_MAPTILER_DARK_MAP_ID`, or `services.maptiler.apikey`,
+`services.maptiler.lightMapId` and `services.maptiler.darkMapId` in `local.properties`. Without a key, the timeline shows
+a blurred placeholder for locations and location sharing is hidden
+([TL-FND-011](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-011-build-time-keys-kept-out-of-git)).
+
 ## CI
 
 - Forgejo Actions runs the first of `.forgejo/workflows/`, `.gitea/workflows/` and `.github/workflows/` that exists,
@@ -352,6 +358,15 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `AboutPresenter.kt`, `AboutState.kt` and `AboutStatePreviewParam.kt`.
 - TL-FND-008, TL-DAT-014: Element Pro's launcher icon, which enterprise builds used. Deleted: the `appicon/enterprise`
   module.
+- TL-DAT-014, TL-FND-011, TL-FND-002: the private `enterprise` submodule
+  (`git@github.com:element-hq/element-android-enterprise.git`) and the enterprise build switch: the
+  `element.enterprise` Gradle property and the detection in `settings.gradle.kts`, `Project.isEnterpriseBuild`,
+  `allEnterpriseImpl`, the enterprise build's min SDK 33 and its lint exception, the FOSS or Enterprise label in the
+  build log, `BuildTimeConfig.SERVICES_MAPTILER_APIKEY`, `SERVICES_MAPTILER_LIGHT_MAPID` and
+  `SERVICES_MAPTILER_DARK_MAPID`, and the IDE's Enterprise scope and copyright profile. The runtime enterprise hooks
+  (`features/enterprise/api` and `impl-foss`, `BuildMeta.isEnterpriseBuild`) stay and answer as an open source build.
+  Deleted: `.gitmodules` and the `enterprise` gitlink, `plugins/src/main/kotlin/Enterprise.kt`,
+  `.idea/scopes/Enterprise.xml`, `.idea/copyright/Element_Enterprise.xml`.
 
 ## Known gaps
 

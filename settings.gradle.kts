@@ -198,27 +198,6 @@ if (gradle.startParameter.taskNames.any { it.substringAfterLast(":") == "runQual
     gradle.startParameter.isContinueOnFailure = true
 }
 
-// Enterprise build detection. By default, the build is an Enterprise build if the enterprise submodule contains
-// some Gradle projects. This can be overridden with the Gradle property `element.enterprise` (true or false),
-// for instance to build the FOSS version while the submodule is checked out: `./gradlew -Pelement.enterprise=false ...`
-private val enterpriseProjects = findProjects(File(rootDir, "enterprise"), ":enterprise", maxDepth = 2)
-private val isEnterpriseBuild = providers.gradleProperty("element.enterprise").orNull?.toBooleanStrict() ?: enterpriseProjects.isNotEmpty()
-if (isEnterpriseBuild) {
-    check(enterpriseProjects.isNotEmpty()) {
-        "Enterprise build requested but no enterprise sources found. Run `git submodule update --init enterprise`."
-    }
-    includeProjects(enterpriseProjects)
-}
-// Read by `Project.isEnterpriseBuild` in the plugins module.
-// With project isolation, the projects can not read the extra properties of the Gradle instance, so set it on each project.
-// Copy the value to a local variable, so that the isolated action does not capture the settings script.
-run {
-    val isEnterpriseBuildValue = isEnterpriseBuild
-    gradle.lifecycle.beforeProject {
-        extra["isEnterpriseBuild"] = isEnterpriseBuildValue
-    }
-}
-
 includeProjects(File(rootDir, "features"), ":features")
 includeProjects(File(rootDir, "libraries"), ":libraries")
 includeProjects(File(rootDir, "services"), ":services")

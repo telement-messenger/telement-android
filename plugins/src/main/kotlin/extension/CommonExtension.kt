@@ -15,7 +15,6 @@ import com.android.build.api.dsl.CompileOptions
 import com.android.build.api.dsl.LibraryDefaultConfig
 import com.android.build.api.dsl.LibraryExtension
 import com.android.build.api.dsl.Lint
-import isEnterpriseBuild
 import org.gradle.api.Project
 import java.io.File
 
@@ -23,7 +22,7 @@ fun ApplicationExtension.androidAppConfig(project: Project) {
     compileSdk = Versions.COMPILE_SDK
     compileSdkMinor = Versions.COMPILE_SDK_MINOR
 
-    defaultConfig { defaultApplicationConfig(this, project) }
+    defaultConfig { defaultApplicationConfig(this) }
     compileOptions(::defaultCompileOptions)
     testOptions(::defaultTestOptions)
 
@@ -36,7 +35,7 @@ fun LibraryExtension.androidLibraryConfig(project: Project) {
     compileSdk = Versions.COMPILE_SDK
     compileSdkMinor = Versions.COMPILE_SDK_MINOR
 
-    defaultConfig { defaultLibraryConfig(this, project) }
+    defaultConfig { defaultLibraryConfig(this) }
     compileOptions(::defaultCompileOptions)
     testOptions(::defaultTestOptions)
 
@@ -70,11 +69,11 @@ fun LibraryExtension.composeLibraryConfig() {
     lint(::defaultComposeLintOptions)
 }
 
+// Telement: one min SDK, as there is no enterprise build (TL-DAT-014)
 private fun defaultApplicationConfig(
     applicationDefaultConfig: ApplicationDefaultConfig,
-    project: Project,
 ) = applicationDefaultConfig.apply {
-    minSdk = Versions.minSdk(project.isEnterpriseBuild)
+    minSdk = Versions.MIN_SDK_FOSS
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     vectorDrawables {
@@ -85,9 +84,8 @@ private fun defaultApplicationConfig(
 
 private fun defaultLibraryConfig(
     libraryDefaultConfig: LibraryDefaultConfig,
-    project: Project,
 ) = libraryDefaultConfig.apply {
-    minSdk = Versions.minSdk(project.isEnterpriseBuild)
+    minSdk = Versions.MIN_SDK_FOSS
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     vectorDrawables {
@@ -127,11 +125,6 @@ private fun defaultComposeLintOptions(lint: Lint) = lint.apply {
 
 private fun Project.defaultLintOptions(lint: Lint) = lint.apply {
     lintConfig = File("${project.rootDir}/tools/lint/lint.xml")
-    if (isEnterpriseBuild) {
-        // Disable check on ObsoleteSdkInt for Enterprise builds
-        // since the min sdk is higher for Enterprise builds
-        disable.add("ObsoleteSdkInt")
-    }
     checkDependencies = false
     abortOnError = true
     ignoreTestSources = true

@@ -171,7 +171,6 @@ class KonsistClassNameTest {
                 "DBov",
                 "Default",
                 "DataStore",
-                "Enterprise",
                 "Fdroid",
                 "FileExtensionExtractor",
                 "Internal",

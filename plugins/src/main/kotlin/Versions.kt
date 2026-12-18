@@ -85,17 +85,7 @@ object Versions {
     /**
      * Minimum SDK version for FOSS builds.
      */
-    private const val MIN_SDK_FOSS = 24
-
-    /**
-     * Minimum SDK version for Enterprise builds.
-     */
-    private const val MIN_SDK_ENTERPRISE = 33
-
-    /**
-     * minSdkVersion that will be set in the Android Manifest.
-     */
-    fun minSdk(isEnterpriseBuild: Boolean) = if (isEnterpriseBuild) MIN_SDK_ENTERPRISE else MIN_SDK_FOSS
+    const val MIN_SDK_FOSS = 24
 
     /**
      * Java version used for compilation.

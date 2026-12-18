@@ -129,12 +129,6 @@ fun DependencyHandlerScope.allServicesImpl() {
     implementation(project(":services:toolbox:impl"))
 }
 
-fun DependencyHandlerScope.allEnterpriseImpl(project: Project) = addAll(
-    project = project,
-    modulePrefix = ":enterprise:features",
-    moduleSuffix = ":impl",
-)
-
 fun DependencyHandlerScope.allFeaturesImpl(project: Project) = addAll(
     project = project,
     modulePrefix = ":features",

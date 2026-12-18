@@ -39,8 +39,7 @@ class KonsistLicenseTest {
             .scopeFromProject()
             .files
             .filter {
-                it.moduleName.startsWith("enterprise").not() &&
-                    it.nameWithExtension != "locales.kt" &&
+                it.nameWithExtension != "locales.kt" &&
                     it.nameWithExtension != "CertificateVerifier.kt" &&
                     it.name.startsWith("Template ").not()
             }

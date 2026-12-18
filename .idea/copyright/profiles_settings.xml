@@ -1,8 +1,5 @@
 <component name="CopyrightManager">
   <!-- Telement: new files get Telement's header, not Element's -->
   <settings default="Telement">
-    <module2copyright>
-      <element module="Enterprise" copyright="Element Enterprise" />
-    </module2copyright>
   </settings>
 </component>
