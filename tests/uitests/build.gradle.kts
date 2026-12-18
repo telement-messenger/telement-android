@@ -48,7 +48,6 @@ dependencies {
     allServicesImpl() // Telement: no analytics services to choose for the project (TL-FND-015)
     allFeaturesImpl(project)
     implementation(projects.appicon.element)
-    implementation(projects.appicon.enterprise)
 
     testImplementation(libs.test.junit)
     testImplementation(libs.test.parameter.injector)

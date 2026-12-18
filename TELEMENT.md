@@ -350,6 +350,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   with their build config fields and `BuildTimeConfig.URL_COPYRIGHT`, `URL_ACCEPTABLE_USE` and `URL_PRIVACY`. About
   keeps Open source licenses. Deleted, with their test: `features/preferences/impl/…/about/ElementLegal.kt`,
   `AboutPresenter.kt`, `AboutState.kt` and `AboutStatePreviewParam.kt`.
+- TL-FND-008, TL-DAT-014: Element Pro's launcher icon, which enterprise builds used. Deleted: the `appicon/enterprise`
+  module.
 
 ## Known gaps
 
