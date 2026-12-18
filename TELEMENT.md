@@ -8,8 +8,8 @@ Desktop repository is the contract: one entry per feature (`TL-…` IDs), with i
 the milestones both ports follow. Product decisions live there, not here. This file holds what is specific to this
 repository: its rules, Android-only decisions and the upstream merge log.
 
-Upstream documentation ([README.md](./README.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [AGENTS.md](./AGENTS.md),
-[docs/](./docs)) applies unless this file says otherwise. This file overrides upstream on:
+[README.md](./README.md) is Telement's. Upstream documentation ([CONTRIBUTING.md](./CONTRIBUTING.md),
+[AGENTS.md](./AGENTS.md), [docs/](./docs)) applies unless this file says otherwise. This file overrides upstream on:
 
 - pull requests: there are no GitHub pull requests, PR labels or changelog entries for Telement work;
 - strings: Telement's strings don't go through `temporary.xml` or Localazy (see [strings](#changing-upstream-code));
@@ -72,6 +72,7 @@ and the unit tests of the modules Telement changed.
 
 - Set `TelementVersion.RELEASE_NUMBER` back to 1 (see [versions](#versions-and-release-tags)).
 - Take upstream's version of every `localazy.xml`, and the screenshot baselines of screens Telement doesn't change.
+- Keep Telement's `README.md`, and Telement's icons (run `telement/branding/generate-icons.sh` again).
 - Files Telement deleted stay deleted (see [Removed from upstream](#removed-from-upstream)); delete them again if the
   merge brings them back, and drop new upstream code that uses them.
 - Add an entry to the [upstream merge log](#upstream-merge-log) with how the conflicts were resolved and anything
@@ -422,6 +423,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `.idea/scopes/Enterprise.xml`, `.idea/copyright/Element_Enterprise.xml`.
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
+- TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
+  Element's licensing), replaced by Telement's. Deleted: its screenshots,
+  `docs/images-lfs/screen_{1,2,3,4}_{light,dark}.png`.
 
 ## Known gaps
 
