@@ -194,6 +194,11 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 
 ## Branding
 
+- **Name** (TL-FND-005): the launcher label is Telement (`Telement dbg` and `Telement nightly` in debug and nightly
+  builds), from `BuildTimeConfig.APPLICATION_NAME`, which also names the OAuth client. Strings that name the app on
+  this device or on a desktop say Telement (`ApplicationConfig`). A password login names its session
+  `Telement Android`. The log header links Telement's commits.
+
 ## License
 
 - Telement Android as a whole is AGPL-3.0-only ([TL-FND-013](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-013-license-and-third-party-notices)):
@@ -223,6 +228,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 
 ## Known gaps
 
+- Upstream English strings that name Element's apps stay until Telement's English overrides arrive (TL-FND-019,
+  milestone 3): "Be in your element", `screen_room_timeline_legacy_call` ("the new Element X app") and the "Element
+  Default" and "Element Fade" notification sounds.
 - Nothing sets login parameters any more (an account provider and login hint to pre-fill), but their path stays:
   `RootFlowNode.pendingLoginParams`, `NotLoggedInFlowNode`'s `loginParams`, `LoginEntryPoint.Params` and
   `LoginFlowNode.Params`. Delete it, or keep it for links on telement.hloth.dev (porting guide open question 9): the

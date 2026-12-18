@@ -32,7 +32,8 @@ class DefaultApplicationInfoLogger(
         val date = SimpleDateFormat("MM-dd HH:mm:ss.SSSZ", Locale.US).format(Date())
         listOf(
             " Application version: $appVersion",
-            " Element X: https://github.com/element-hq/element-x-android/commit/${BuildConfig.GIT_REVISION}",
+            // Telement: Telement's commits are in Telement's repository
+            " Telement : https://git.hloth.dev/telement/telement-android/commit/${BuildConfig.GIT_REVISION}",
             " SDK      : https://github.com/matrix-org/matrix-rust-sdk/commit/${sdkMetadata.sdkGitSha}",
             " Local time: $date",
         )
