@@ -256,6 +256,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - TL-DAT-019, TL-FND-017: Element Call's capabilities to read and send `org.matrix.rageshake_request` events, which
   `JoinedRustRoom` granted with the rest of `getElementCallRequiredPermissions`; Telement refuses both without asking
   the user (`libraries/matrix/impl/…/telement/widget/RageshakeRequestCapabilities.kt`).
+- TL-FND-016: the Rust SDK's Sentry configuration (`TracingConfiguration.sdkSentryDsn` and `AppBindings.sentrySdkDsn`,
+  filled from `ELEMENT_SDK_SENTRY_DSN`); `RustTracingService` passes the SDK no `SentryConfig`.
 
 ## Known gaps
 
@@ -275,6 +277,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   which must be served, and links to the site's root (TL-SEC-001).
 - `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow
   and Element's release scripts read it; regenerate it with `tools/manifest/aaptDump.sh` from a Telement release build.
+- The Rust SDK's Sentry client is compiled into `libmatrix_sdk_ffi.so` (sdk-android). It stays off because the app
+  passes no `SentryConfig` (`RustTracingService.kt`); removing it needs Telement's own SDK build (TL-FND-016). An
+  upstream merge that passes the SDK a Sentry DSN again must drop it.
 
 ## Decision log
 

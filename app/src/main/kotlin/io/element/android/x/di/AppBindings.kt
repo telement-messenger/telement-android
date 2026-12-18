@@ -20,7 +20,6 @@ import io.element.android.features.migration.api.MigrationEntryPoint
 import io.element.android.features.rageshake.api.reporter.BugReporter
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
-import io.element.android.libraries.di.identifiers.SentrySdkDsn
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.matrix.api.platform.InitPlatformService
 import io.element.android.libraries.matrix.api.tracing.TracingService
@@ -55,8 +54,6 @@ interface AppBindings {
 
     /** For `ElementXApplication`, which the native call screen asks for its host. */
     fun nativeCallScreenHost(): NativeCallScreenHost
-
-    fun sentrySdkDsn(): SentrySdkDsn?
 
     @Multibinds(allowEmpty = true)
     fun appStartupHooks(): Set<AppStartupHook>
