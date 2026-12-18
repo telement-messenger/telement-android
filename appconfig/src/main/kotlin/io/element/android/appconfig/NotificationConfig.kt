@@ -28,5 +28,5 @@ object NotificationConfig {
     const val SHOW_QUICK_REPLY_ACTION = true
 
     @ColorInt
-    val NOTIFICATION_ACCENT_COLOR: Int = "#FF0DBD8B".toColorInt()
+    val NOTIFICATION_ACCENT_COLOR: Int = "#FF2481CC".toColorInt() // Telement: TL-FND-021's light accent, not Element's green
 }

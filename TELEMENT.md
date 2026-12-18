@@ -215,6 +215,30 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   builds), from `BuildTimeConfig.APPLICATION_NAME`, which also names the OAuth client. Strings that name the app on
   this device or on a desktop say Telement (`ApplicationConfig`). A password login names its session
   `Telement Android`. The log header links Telement's commits.
+- **Icons** ([TL-FND-008](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-008-app-icon-logos-and-element-trademarks)):
+  `telement/branding/generate-icons.sh` renders every icon from `telement/branding/icon.svg`, a white "T" on a blue
+  gradient (needs `rsvg-convert` and ImageMagick 7 with WebP). `icon.svg` is a copy of Desktop's: when Desktop changes
+  it, copy it again and run the script. On an unchanged `icon.svg` the script changes no file. It writes:
+    - the adaptive launcher icon's layers as vectors in `appicon/element/src/main/res/`: the gradient
+      (`drawable/ic_launcher_background.xml`) and the "T" as foreground and monochrome layers
+      (`mipmap-anydpi/ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`). The 1024 artwork fills the 72dp
+      visible area of the 108dp canvas (viewport 1536, offset 256), which keeps the "T" inside the 66dp safe zone;
+    - the launcher icons of Android 7 and 7.1, which have no adaptive icons, on Android Studio's legacy keylines:
+      `mipmap-*/ic_launcher.webp` (a 38dp square with 3dp corners) and `ic_launcher_round.webp` (a 44dp circle);
+    - the notifications' small icon, a 24dp white "T" with 2dp of padding
+      (`libraries/designsystem/src/main/res/drawable/ic_notification.xml`);
+    - the onboarding logo, round like Desktop's (`libraries/designsystem/src/main/res/drawable/element_logo.xml`);
+    - 512px full squares for Google Play, which applies its own mask
+      (`appicon/element/src/main/ic_launcher-playstore.png`, `fastlane/metadata/android/en-US/images/icon.png`), and
+      Android Studio's round project icon (`.idea/icon.png`).
+- The icons keep upstream's file and resource names, so no code changed. If an upstream merge conflicts on one, keep
+  ours and run the script again. Debug, nightly and release builds use the same icon.
+- Notifications are tinted with TL-FND-021's light accent `#FF2481CC` (`NotificationConfig.NOTIFICATION_ACCENT_COLOR`),
+  which colors the small icon on Android 7 to 11, instead of Element's green.
+- **Element trademarks:** Element's name, logo and device are registered trademarks of Element Creations Ltd. Their
+  [trademark policy](https://element.io/legal/trademark-policy) asks projects not to alter Element's logos or create
+  confusingly similar ones and not to use Element trademarks in app names. The AGPL covers copyright only; section 7(e)
+  lets licensors withhold trademark rights. Telement never ships Element X's icon.
 
 ## License
 
@@ -358,6 +382,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `AboutPresenter.kt`, `AboutState.kt` and `AboutStatePreviewParam.kt`.
 - TL-FND-008, TL-DAT-014: Element Pro's launcher icon, which enterprise builds used. Deleted: the `appicon/enterprise`
   module.
+- TL-FND-008: Element X's launcher icon backgrounds per build type (yellow for debug, navy for nightly, black for
+  release), its raster foreground and monochrome layers with their lint exception, and its logo. Deleted:
+  `appicon/element/src/{debug,nightly,release}/res/drawable/ic_launcher_background.xml`,
+  `appicon/element/src/main/res/mipmap-*/ic_launcher_foreground.webp` and `ic_launcher_monochrome.webp`,
+  `libraries/designsystem/src/main/res/drawable-xxhdpi/element_logo.png` and `drawable-night-xxhdpi/element_logo.png`.
 - TL-DAT-014, TL-FND-011, TL-FND-002: the private `enterprise` submodule
   (`git@github.com:element-hq/element-android-enterprise.git`) and the enterprise build switch: the
   `element.enterprise` Gradle property and the detection in `settings.gradle.kts`, `Project.isEnterpriseBuild`,
