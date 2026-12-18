@@ -215,6 +215,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   intent filter, `BuildTimeConfig.ELEMENT_MOBILE_LINK_PATH`, `ResolvedIntent.Login` and `RootFlowNode.onLoginLink`.
   Deleted files: `features/login/api/…/LoginIntentResolver.kt`, `features/login/impl/…/DefaultLoginIntentResolver.kt`
   and its test, `features/login/test/…/FakeLoginIntentResolver.kt`, `tools/adb/deeplink_mobile.sh`.
+- TL-SEC-002, TL-FND-004: the `element://room` and `element://user` intent filter and its conversion in
+  `DefaultMatrixToConverter` (with `String.replacePrefix`, left unused), and the `.ElementLinksActivity` alias with its
+  verified App Links for app.element.io, develop.element.io and staging.element.io
+  (`BuildTimeConfig.ELEMENT_LINKS_ENABLED`). Deleted files: `tools/adb/deeplink_element.sh`,
+  `tools/adb/deeplink_external.sh`.
 
 ## Known gaps
 
