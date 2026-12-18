@@ -207,8 +207,15 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 
 ## Removed from upstream
 
+Upstream pieces Telement deleted, by parity entry. Files and modules deleted whole are named by path.
+
+- TL-SEC-001: the OAuth client URL path (`BuildTimeConfig.OAUTH_CLIENT_URL_PATH`, `apps/android`), the element.io
+  fallbacks for the client, logo, terms and privacy URIs, and Third Room's static `elementx` client registration.
+
 ## Known gaps
 
+- OAuth login hasn't been tried against a server yet. The consent page shows `https://telement.hloth.dev/logo.png`,
+  which must be served, and links to the site's root (TL-SEC-001).
 - `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow
   and Element's release scripts read it; regenerate it with `tools/manifest/aaptDump.sh` from a Telement release build.
 

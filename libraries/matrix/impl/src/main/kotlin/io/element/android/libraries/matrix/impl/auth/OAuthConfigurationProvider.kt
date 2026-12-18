@@ -24,8 +24,9 @@ class OAuthConfigurationProvider(
         redirectUri = oAuthRedirectUrlProvider.provide(),
         clientUri = OAuthConfig.CLIENT_URI,
         logoUri = OAuthConfig.LOGO_URI,
-        tosUri = OAuthConfig.TOS_URI,
-        policyUri = OAuthConfig.POLICY_URI,
-        staticRegistrations = OAuthConfig.STATIC_REGISTRATIONS,
+        // Telement: no terms or privacy links, and every issuer gets a dynamic registration
+        tosUri = null,
+        policyUri = null,
+        staticRegistrations = emptyMap(),
     )
 }

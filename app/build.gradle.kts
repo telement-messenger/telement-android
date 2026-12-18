@@ -114,7 +114,8 @@ android {
     logger.warnInBox("Building ${defaultConfig.applicationId} ($baseAppName) [$buildType]")
 
     buildTypes {
-        val oAuthRedirectSchemeBase = BuildTimeConfig.METADATA_HOST_REVERSED ?: "io.element.android"
+        // Telement: no fallback to Element's OAuth redirect scheme
+        val oAuthRedirectSchemeBase = BuildTimeConfig.METADATA_HOST_REVERSED
         getByName("debug") {
             resValue("string", "app_name", "$baseAppName dbg")
             resValue(

@@ -15,12 +15,14 @@ tosUri: "https://element.io/user-terms-of-service",
 policyUri: "https://element.io/privacy"
 
 
-Android:
-clientName = "Element",
-redirectUri = "io.element.android:/",
-clientUri = "https://element.io",
-tosUri = "https://element.io/user-terms-of-service",
-policyUri = "https://element.io/privacy"
+<!-- Telement: Telement's client metadata -->
+Android (Telement, debug and nightly builds add .debug or .nightly to the scheme and " dbg" or " nightly" to the name):
+clientName = "Telement",
+redirectUri = "dev.hloth.telement:/",
+clientUri = "https://telement.hloth.dev",
+logoUri = "https://telement.hloth.dev/logo.png",
+tosUri = null,
+policyUri = null
 
 
 Example of OAuthData (from presentUrl callback):

@@ -9,13 +9,12 @@
 package config
 
 object BuildTimeConfig {
-    // Telement: installs beside Element X under Telement's own app ID and name
+    // Telement: Telement's own app ID, name and OAuth client, whose URL scheme is the client URI's host reversed
     const val APPLICATION_ID = "dev.hloth.telement"
     const val APPLICATION_NAME = "Telement"
-    val METADATA_HOST_REVERSED: String? = null
-    val OAUTH_CLIENT_URL_PATH: String? = "apps/android"
-    val URL_WEBSITE: String? = null
-    val URL_LOGO: String? = null
+    const val METADATA_HOST_REVERSED = "dev.hloth.telement"
+    const val URL_WEBSITE = "https://telement.hloth.dev"
+    const val URL_LOGO = "https://telement.hloth.dev/logo.png"
     val URL_COPYRIGHT: String? = null
     val URL_ACCEPTABLE_USE: String? = null
     val URL_PRIVACY: String? = null
