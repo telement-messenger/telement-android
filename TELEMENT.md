@@ -186,6 +186,9 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 
 ## License
 
+- `KonsistLicenseTest` accepts upstream's header or Telement's ([header forms](#commits-tags-and-upstream-contributions)).
+  A file with Telement's header has exactly one and no `Element Creations Ltd.` line.
+
 ## Removed from upstream
 
 ## Known gaps

@@ -23,6 +23,16 @@ class KonsistLicenseTest {
          \*/
         """.trimIndent().toRegex()
 
+    // Telement: Telement's own files name their author and offer GPL-3.0 instead of Element's commercial license.
+    private val telementLicense = """
+        /\*
+         \* Copyright 20\d\d((, |-)20\d\d)? .+
+         \*
+         \* SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+         \* Please see LICENSE files in the repository root for full details\.
+         \*/
+        """.trimIndent().toRegex()
+
     @Test
     fun `assert that FOSS files have the correct license header`() {
         Konsist
@@ -38,7 +48,7 @@ class KonsistLicenseTest {
                 assertThat(it).isNotEmpty()
             }
             .assertTrue {
-                publicLicense.containsMatchIn(it.text)
+                publicLicense.containsMatchIn(it.text) || telementLicense.containsMatchIn(it.text)
             }
     }
 
@@ -54,7 +64,11 @@ class KonsistLicenseTest {
                     it.name.startsWith("Template ").not()
             }
             .assertTrue {
-                it.text.count("Element Creations Ltd.") == 1
+                if (telementLicense.containsMatchIn(it.text)) {
+                    it.text.count("Element Creations Ltd.") == 0 && telementLicense.findAll(it.text).count() == 1
+                } else {
+                    it.text.count("Element Creations Ltd.") == 1
+                }
             }
     }
 }
