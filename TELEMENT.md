@@ -269,7 +269,11 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
       from `LICENSE` into the module's assets as `LICENSE-AGPL-3.0`, so git holds it once.
     - Source code, the AGPL's source offer, opens `https://git.hloth.dev/telement/telement-android`
       (`AboutConfig.SOURCE_CODE_URL` in `:telement:appconfig`; string `telement_about_source_code`).
-    - Open source licenses is Element X's screen, fed by licensee's report of the app's Maven dependencies.
+    - Open source licenses is Element X's screen, fed by licensee's report of the app's Maven dependencies. It
+      includes Element's own libraries, third-party for Telement: Element Call (`element-call`, `element-call-api`,
+      `element-call-ui`, `element-call-embedded`), `matrix-rtc-android`, the rich text editor (`wysiwyg`,
+      `wysiwyg-compose`), `emojibase-bindings` and `opusencoder`. Licensee accepts the dual-licensed ones by their
+      AGPL-3.0 URLs (`app/build.gradle.kts`).
 
 ## Removed from upstream
 
@@ -416,6 +420,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   (`features/enterprise/api` and `impl-foss`, `BuildMeta.isEnterpriseBuild`) stay and answer as an open source build.
   Deleted: `.gitmodules` and the `enterprise` gitlink, `plugins/src/main/kotlin/Enterprise.kt`,
   `.idea/scopes/Enterprise.xml`, `.idea/copyright/Element_Enterprise.xml`.
+- TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
+  which left them out of Open source licenses.
 
 ## Known gaps
 

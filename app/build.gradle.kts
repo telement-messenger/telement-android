@@ -286,9 +286,8 @@ licensee {
     allowUrl("https://jsoup.org/license")
     allowUrl("https://asm.ow2.io/license.html")
     allowUrl("https://www.gnu.org/licenses/agpl-3.0.txt")
+    allowUrl("https://www.gnu.org/licenses/agpl-3.0.html")
     allowUrl("https://github.com/mhssn95/compose-color-picker/blob/main/LICENSE")
-    // Ignore dependency that are not third-party licenses to us.
-    ignoreDependencies(groupId = "io.element.android")
     // The rustls-platform-verifier dependency does not provide a license file in their maven repo, but there are MIT and Apache licenses in
     // the source code repo: see https://github.com/rustls/rustls-platform-verifier
     ignoreDependencies(groupId = "org.rustls", artifactId = "rustls-platform-verifier")
