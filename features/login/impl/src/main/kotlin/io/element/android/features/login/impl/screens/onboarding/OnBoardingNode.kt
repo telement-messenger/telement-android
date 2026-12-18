@@ -45,8 +45,6 @@ class OnBoardingNode(
     }
 
     data class Params(
-        val accountProvider: String?,
-        val loginHint: String?,
         val showBackButton: Boolean,
     ) : NodeInputs
 

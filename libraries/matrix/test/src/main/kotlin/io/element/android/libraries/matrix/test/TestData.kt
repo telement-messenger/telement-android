@@ -98,8 +98,6 @@ val A_SERVER_LIST = listOf("server1", "server2")
 const val A_TIMESTAMP = 567L
 const val A_FORMATTED_DATE = "April 6, 1980 at 6:35 PM"
 
-const val A_LOGIN_HINT = "mxid:@alice:example.org"
-
 @ColorInt
 const val A_COLOR_INT: Int = 0xFFFF0000.toInt()
 

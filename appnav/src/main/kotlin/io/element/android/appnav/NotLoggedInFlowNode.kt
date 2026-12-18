@@ -28,12 +28,9 @@ import io.element.android.annotations.ContributesNode
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.login.api.LoginEntryPoint
-import io.element.android.features.login.api.LoginParams
 import io.element.android.libraries.architecture.BackstackView
 import io.element.android.libraries.architecture.BaseFlowNode
-import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.architecture.callback
-import io.element.android.libraries.architecture.inputs
 import io.element.android.libraries.designsystem.utils.ForceOrientationInMobileDevices
 import io.element.android.libraries.designsystem.utils.ScreenOrientation
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -59,16 +56,11 @@ class NotLoggedInFlowNode(
     buildContext = buildContext,
     plugins = plugins,
 ) {
-    data class Params(
-        val loginParams: LoginParams?,
-    ) : NodeInputs
-
     interface Callback : Plugin {
         fun onDone()
     }
 
     private val callback: Callback = callback()
-    private val inputs = inputs<Params>()
 
     override fun onBuilt() {
         super.onBuilt()
@@ -102,10 +94,6 @@ class NotLoggedInFlowNode(
                 loginEntryPoint.createNode(
                     parentNode = this,
                     buildContext = buildContext,
-                    params = LoginEntryPoint.Params(
-                        accountProvider = inputs.loginParams?.accountProvider,
-                        loginHint = inputs.loginParams?.loginHint,
-                    ),
                     callback = callback,
                 )
             }

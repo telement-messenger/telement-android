@@ -13,12 +13,11 @@ import io.element.android.features.login.api.LoginEntryPoint
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeLoginEntryPoint(
-    private val createNodeResult: (BuildContext, LoginEntryPoint.Params) -> Node = { _, _ -> lambdaError() },
+    private val createNodeResult: (BuildContext) -> Node = { lambdaError() }, // Telement: no login params (TL-SEC-002)
 ) : LoginEntryPoint {
     override fun createNode(
         parentNode: Node,
         buildContext: BuildContext,
-        params: LoginEntryPoint.Params,
         callback: LoginEntryPoint.Callback,
-    ): Node = createNodeResult(buildContext, params)
+    ): Node = createNodeResult(buildContext)
 }

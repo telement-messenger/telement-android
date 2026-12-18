@@ -169,7 +169,7 @@ class RootFlowNodeTest : RobolectricTest() {
     @Test
     fun `the nav state is observed once the root is restored`() = runTest {
         val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint { buildContext, _ -> node(buildContext) {} },
+            loginEntryPoint = FakeLoginEntryPoint { buildContext -> node(buildContext) {} },
         )
         rootFlowNode.parentNodeTestHelper()
         // The restoration of the sessions and of the root has not run yet, the signed out screens must not be displayed
@@ -182,12 +182,12 @@ class RootFlowNodeTest : RobolectricTest() {
     fun `the signed out sessions node is always attached`() = runTest {
         val createSignedOutNodeResult = lambdaRecorder<BuildContext, Node> { buildContext -> node(buildContext) {} }
         val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint { buildContext, _ -> node(buildContext) {} },
+            loginEntryPoint = FakeLoginEntryPoint { buildContext -> node(buildContext) {} },
             signedOutEntryPoint = FakeSignedOutEntryPoint(createSignedOutNodeResult),
         )
         rootFlowNode.parentNodeTestHelper()
         runCurrent()
-        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(null))
+        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow) // Telement: no login params (TL-SEC-002)
         createSignedOutNodeResult.assertions().isCalledOnce()
     }
 
@@ -197,7 +197,7 @@ class RootFlowNodeTest : RobolectricTest() {
             initialList = listOf(aSessionData(sessionId = "@alice:example.com", isTokenValid = false)),
         )
         val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint { buildContext, _ -> node(buildContext) {} },
+            loginEntryPoint = FakeLoginEntryPoint { buildContext -> node(buildContext) {} },
             sessionStore = sessionStore,
         )
         rootFlowNode.parentNodeTestHelper()
@@ -206,7 +206,7 @@ class RootFlowNodeTest : RobolectricTest() {
         // Done by the signed out screen
         sessionStore.removeSession("@alice:example.com")
         runCurrent()
-        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(null))
+        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow)
     }
 
     private fun twoSessionsStore(setLatestSessionResult: (String) -> Unit) = InMemorySessionStore(

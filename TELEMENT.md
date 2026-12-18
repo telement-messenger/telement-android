@@ -231,6 +231,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   intent filter, `BuildTimeConfig.ELEMENT_MOBILE_LINK_PATH`, `ResolvedIntent.Login` and `RootFlowNode.onLoginLink`.
   Deleted files: `features/login/api/…/LoginIntentResolver.kt`, `features/login/impl/…/DefaultLoginIntentResolver.kt`
   and its test, `features/login/test/…/FakeLoginIntentResolver.kt`, `tools/adb/deeplink_mobile.sh`.
+- TL-SEC-002: the login parameters those links carried, a server to pre-select and a login hint to pre-fill, and their
+  path through `RootFlowNode.pendingLoginParams`, `NotLoggedInFlowNode`, `LoginEntryPoint.Params`,
+  `LoginFlowNode.Params` and onboarding, which offered QR code login only when no link named a server. Deleted file:
+  `features/login/api/…/LoginParams.kt`.
 - TL-SEC-002, TL-FND-004: the `element://room` and `element://user` intent filter and its conversion in
   `DefaultMatrixToConverter` (with `String.replacePrefix`, left unused), and the `.ElementLinksActivity` alias with its
   verified App Links for app.element.io, develop.element.io and staging.element.io
@@ -339,10 +343,6 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - Upstream English strings that name Element's apps stay until Telement's English overrides arrive (TL-FND-019,
   milestone 3): "Be in your element", `screen_room_timeline_legacy_call` ("the new Element X app") and the "Element
   Default" and "Element Fade" notification sounds.
-- Nothing sets login parameters any more (an account provider and login hint to pre-fill), but their path stays:
-  `RootFlowNode.pendingLoginParams`, `NotLoggedInFlowNode`'s `loginParams`, `LoginEntryPoint.Params` and
-  `LoginFlowNode.Params`. Delete it, or keep it for links on telement.hloth.dev (porting guide open question 9): the
-  owner decides.
 - OAuth login hasn't been tried against a server yet. The consent page shows `https://telement.hloth.dev/logo.png`,
   which must be served, and links to the site's root (TL-SEC-001).
 - `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow
@@ -360,6 +360,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-18 | Push stays as Element X has it until Milestone 2; pushers use the app ID `dev.hloth.telement.android`.                                                             | TL-FND-010, TL-NTF-016               |
 | 2026-12-18 | Element X's Element Classic session import is deleted.                                                                                                             | TL-FND-018                           |
 | 2026-12-18 | Android has no log export; Element X's log viewing and sharing goes with the bug report screen.                                                                    | TL-FND-017                           |
+| 2026-12-18 | Element X's login parameters (`account_provider` and `login_hint`) are deleted with Element's login links; Telement's own links would rebuild them.                | TL-SEC-002, TL-NTF-015               |
 | 2026-12-18 | Telement's modules are under `telement/` with package root `dev.hloth.telement`; files in upstream modules use a `telement` subpackage. Default, owner may revise. | [Layout](#module-and-package-layout) |
 | 2026-12-18 | Debug and nightly use the same Telement icon. Default, owner may revise.                                                                                           | TL-FND-008                           |
 | 2026-12-18 | Maps stay off in builds without a MapTiler key. Default, owner may revise.                                                                                         | TL-FND-009, TL-FND-011               |

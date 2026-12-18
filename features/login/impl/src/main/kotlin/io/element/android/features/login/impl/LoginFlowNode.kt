@@ -41,10 +41,8 @@ import io.element.android.features.preferences.api.PreferencesEntryPoint
 import io.element.android.libraries.androidutils.browser.openUrlInChromeCustomTab
 import io.element.android.libraries.architecture.BackstackView
 import io.element.android.libraries.architecture.BaseFlowNode
-import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.architecture.createNode
-import io.element.android.libraries.architecture.inputs
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.matrix.api.auth.OAuthDetails
 import io.element.android.libraries.oauth.api.OAuthAction
@@ -73,11 +71,6 @@ class LoginFlowNode(
     buildContext = buildContext,
     plugins = plugins,
 ) {
-    data class Params(
-        val accountProvider: String?,
-        val loginHint: String?,
-    ) : NodeInputs
-
     private val callback: LoginEntryPoint.Callback = callback()
     private var activity: Activity? = null
     private var darkTheme: Boolean = false
@@ -196,10 +189,7 @@ class LoginFlowNode(
                         }
                     }
                 }
-                val params = inputs<Params>()
                 val inputs = OnBoardingNode.Params(
-                    accountProvider = params.accountProvider,
-                    loginHint = params.loginHint,
                     showBackButton = navTarget.showBackButton,
                 )
                 createNode<OnBoardingNode>(buildContext, listOf(callback, inputs))

@@ -14,11 +14,6 @@ import com.bumble.appyx.core.plugin.Plugin
 import io.element.android.libraries.architecture.FeatureEntryPoint
 
 interface LoginEntryPoint : FeatureEntryPoint {
-    data class Params(
-        val accountProvider: String?,
-        val loginHint: String?,
-    )
-
     interface Callback : Plugin {
         fun onDone()
     }
@@ -26,7 +21,6 @@ interface LoginEntryPoint : FeatureEntryPoint {
     fun createNode(
         parentNode: Node,
         buildContext: BuildContext,
-        params: Params,
         callback: Callback,
     ): Node
 }

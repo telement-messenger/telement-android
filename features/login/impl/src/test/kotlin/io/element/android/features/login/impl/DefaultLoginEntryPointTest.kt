@@ -47,18 +47,12 @@ class DefaultLoginEntryPointTest {
         val callback = object : LoginEntryPoint.Callback {
             override fun onDone() = lambdaError()
         }
-        val params = LoginEntryPoint.Params(
-            accountProvider = "ac",
-            loginHint = "lh",
-        )
         val result = entryPoint.createNode(
             parentNode = parentNode,
             buildContext = BuildContext.root(null),
-            params = params,
             callback = callback,
         )
         assertThat(result).isInstanceOf(LoginFlowNode::class.java)
-        assertThat(result.plugins).contains(LoginFlowNode.Params(params.accountProvider, params.loginHint))
         assertThat(result.plugins).contains(callback)
     }
 }

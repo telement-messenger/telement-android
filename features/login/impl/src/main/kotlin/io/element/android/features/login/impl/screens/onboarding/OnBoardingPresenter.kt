@@ -18,24 +18,20 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.appconfig.OnBoardingConfig
 import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.login.impl.accesscontrol.DefaultAccountProviderAccessControl
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.login.LoginModeEvent
 import io.element.android.features.login.impl.login.LoginModeState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.core.meta.BuildType
-import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.launch
-import timber.log.Timber
 
 @AssistedInject
 class OnBoardingPresenter(
     @Assisted private val params: OnBoardingNode.Params,
     private val buildMeta: BuildMeta,
     private val enterpriseService: EnterpriseService,
-    private val defaultAccountProviderAccessControl: DefaultAccountProviderAccessControl,
     private val loginModePresenter: Presenter<LoginModeState>,
     private val onBoardingLogoResIdProvider: OnBoardingLogoResIdProvider,
     private val sessionStore: SessionStore,
@@ -67,28 +63,8 @@ class OnBoardingPresenter(
         val mustChooseAccountProvider = remember {
             !canConnectToAnyAccountProvider && enterpriseService.accountProviderAllowList().size > 1
         }
-        val linkAccountProvider by produceState<AccountProvider?>(initialValue = null) {
-            // Account provider from the link, if allowed by the enterprise service
-            value = params.accountProvider
-                ?.let { AccountProvider.Generic(it) }
-                ?.takeIf {
-                    try {
-                        defaultAccountProviderAccessControl.assertIsAllowedToConnectToAccountProvider(it)
-                        true
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to check account provider from link, assuming not allowed")
-                        false
-                    }
-                }
-        }
-        val defaultAccountProvider = remember(linkAccountProvider) {
-            // If there is a forced account provider, this is the default account provider
-            // Else use the account provider passed in the params if any and if allowed
-            forcedAccountProvider ?: linkAccountProvider
-        }
-        val canLoginWithQrCode by produceState(initialValue = false, linkAccountProvider) {
-            value = linkAccountProvider == null
-        }
+        // Telement: no login link names an account provider, so only a forced one is the default and QR code login is always offered (TL-SEC-002)
+        val defaultAccountProvider = forcedAccountProvider
         val onBoardingLogoResId = remember {
             onBoardingLogoResIdProvider.get()
         }
@@ -109,7 +85,7 @@ class OnBoardingPresenter(
                             isAccountCreation = false,
                             homeserverUrl = event.defaultAccountProvider.serverNameOrBaseUrl(),
                             resolvedHomeserverUrl = null,
-                            loginHint = params.loginHint?.takeIf { forcedAccountProvider == null },
+                            loginHint = null,
                         )
                     )
                 }
@@ -124,7 +100,7 @@ class OnBoardingPresenter(
             productionApplicationName = buildMeta.productionApplicationName,
             defaultAccountProvider = defaultAccountProvider,
             mustChooseAccountProvider = mustChooseAccountProvider,
-            canLoginWithQrCode = canLoginWithQrCode,
+            canLoginWithQrCode = true,
             canCreateAccount = defaultAccountProvider == null && canConnectToAnyAccountProvider && OnBoardingConfig.CAN_CREATE_ACCOUNT,
             loginModeState = loginModeState,
             version = buildMeta.versionName,

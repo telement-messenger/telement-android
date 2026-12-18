@@ -50,7 +50,6 @@ import io.element.android.appnav.verification.IncomingVerificationRequestObserve
 import io.element.android.appnav.verification.OtherSessionIncomingVerificationNode
 import io.element.android.appnav.verification.OtherSessionVerificationNode
 import io.element.android.features.announcement.api.AnnouncementService
-import io.element.android.features.login.api.LoginParams
 import io.element.android.features.share.api.ShareEntryPoint
 import io.element.android.features.share.api.ShareIntentData
 import io.element.android.features.signedout.api.SignedOutEntryPoint
@@ -122,13 +121,6 @@ class RootFlowNode(
     plugins = plugins
 ) {
     /**
-     * Login params coming from a launch or new [Intent], waiting to be consumed by the not logged in flow.
-     * Kept here so that the root nav target can be computed from both the logged in state and the pending
-     * login params, whatever the order in which the intent and the first nav state emission are processed.
-     */
-    private var pendingLoginParams: LoginParams? = null
-
-    /**
      * Whether the root has been restored, if needed, and the nav state is observed. Until then, the changes of the logged in state
      * may not be applied to the root, see [observeNavState].
      */
@@ -172,7 +164,7 @@ class RootFlowNode(
                             } else {
                                 tryToRestoreLatestSession(
                                     onSuccess = { sessionId -> switchToLoggedInFlow(sessionId, navState.cacheIndex) },
-                                    onFailure = { switchToNotLoggedInFlow(null) }
+                                    onFailure = { switchToNotLoggedInFlow() }
                                 )
                             }
                         } else {
@@ -180,7 +172,7 @@ class RootFlowNode(
                         }
                     }
                     LoggedInState.NotLoggedIn -> {
-                        switchToNotLoggedInFlow(pendingLoginParams)
+                        switchToNotLoggedInFlow()
                     }
                 }
             }
@@ -222,7 +214,6 @@ class RootFlowNode(
     }
 
     private fun switchToLoggedInFlow(sessionId: SessionId, navId: Int) {
-        pendingLoginParams = null
         setRoot(NavTarget.LoggedInFlow(sessionId, navId))
         restoreAllSessions()
     }
@@ -287,10 +278,10 @@ class RootFlowNode(
         }
     }
 
-    private fun switchToNotLoggedInFlow(params: LoginParams?) {
-        Timber.d("switchToNotLoggedInFlow, hasLoginParams=${params != null}")
+    private fun switchToNotLoggedInFlow() {
+        Timber.d("switchToNotLoggedInFlow")
         matrixSessionCache.removeAll()
-        backstack.safeRoot(NavTarget.NotLoggedInFlow(params))
+        backstack.safeRoot(NavTarget.NotLoggedInFlow)
     }
 
     /**
@@ -298,7 +289,6 @@ class RootFlowNode(
      * Just leave the logged in flow of the session, once the signed out session is removed, the nav state will change.
      */
     private fun onActiveSessionSignedOut() {
-        pendingLoginParams = null
         setRoot(NavTarget.SplashScreen)
     }
 
@@ -385,9 +375,8 @@ class RootFlowNode(
             val permalinkData: PermalinkData,
         ) : NavTarget
 
-        @Parcelize data class NotLoggedInFlow(
-            val params: LoginParams?
-        ) : NavTarget
+        // Telement: no login links, so the not logged in flow takes no login params (TL-SEC-002)
+        @Parcelize data object NotLoggedInFlow : NavTarget
 
         @Parcelize data class LoggedInFlow(
             val sessionId: SessionId, val navId: Int
@@ -423,7 +412,7 @@ class RootFlowNode(
                 val inputs = LoggedInAppScopeFlowNode.Inputs(matrixClient)
                 val callback = object : LoggedInAppScopeFlowNode.Callback {
                     override fun navigateToAddAccount() {
-                        backstack.push(NavTarget.NotLoggedInFlow(null))
+                        backstack.push(NavTarget.NotLoggedInFlow)
                     }
 
                     override fun navigateToSession(sessionId: SessionId) {
@@ -444,14 +433,10 @@ class RootFlowNode(
             is NavTarget.NotLoggedInFlow -> {
                 val callback = object : NotLoggedInFlowNode.Callback {
                     override fun onDone() {
-                        pendingLoginParams = null
                         backstack.pop()
                     }
                 }
-                val params = NotLoggedInFlowNode.Params(
-                    loginParams = navTarget.params,
-                )
-                createNode<NotLoggedInFlowNode>(buildContext, plugins = listOf(params, callback))
+                createNode<NotLoggedInFlowNode>(buildContext, plugins = listOf(callback))
             }
             NavTarget.SignedOutSessions -> {
                 signedOutEntryPoint.createNode(
@@ -573,7 +558,7 @@ class RootFlowNode(
         val latestSessionId = sessionStore.getLatestSessionId()
         if (latestSessionId == null) {
             // No session, open login
-            switchToNotLoggedInFlow(null)
+            switchToNotLoggedInFlow()
         } else {
             // Wait for the current session to be restored and for the FTUE to be complete, so that the session is verified,
             // then display the incoming share on top of it.
@@ -591,7 +576,7 @@ class RootFlowNode(
         val latestSessionId = sessionIds.firstOrNull()
         if (latestSessionId == null) {
             // No session, open login
-            switchToNotLoggedInFlow(null)
+            switchToNotLoggedInFlow()
             return
         }
         when (permalinkData) {

@@ -12,7 +12,6 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.appconfig.OnBoardingConfig
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.enterprise.test.FakeEnterpriseService
-import io.element.android.features.login.impl.accesscontrol.DefaultAccountProviderAccessControl
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.accountprovider.SaveAccountProviderToHistory
 import io.element.android.features.login.impl.accountprovider.anAccountProviderDataSource
@@ -23,13 +22,11 @@ import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.accountprovider.matrixOrgAccountProvider
 import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
-import io.element.android.libraries.matrix.test.AN_ACCOUNT_PROVIDER
 import io.element.android.libraries.matrix.test.AN_ACCOUNT_PROVIDER_2
 import io.element.android.libraries.matrix.test.AN_ACCOUNT_PROVIDER_3
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_HOMESERVER_URL
 import io.element.android.libraries.matrix.test.A_HOMESERVER_URL_2
-import io.element.android.libraries.matrix.test.A_LOGIN_HINT
 import io.element.android.libraries.matrix.test.accountprovider.anAccountProviderManaged
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
 import io.element.android.libraries.matrix.test.core.aBuildMeta
@@ -55,7 +52,6 @@ class OnBoardingPresenterTest {
     val warmUpRule = WarmUpRule()
 
     companion object {
-        private const val ACCOUNT_PROVIDER_FROM_LINK = AN_ACCOUNT_PROVIDER
         private const val ACCOUNT_PROVIDER_FROM_CONFIG = AN_ACCOUNT_PROVIDER_2
         private const val ACCOUNT_PROVIDER_FROM_CONFIG_2 = AN_ACCOUNT_PROVIDER_3
     }
@@ -64,11 +60,10 @@ class OnBoardingPresenterTest {
     fun `present - ensure initial conditions`() {
         assertThat(
             setOf(
-                ACCOUNT_PROVIDER_FROM_LINK,
                 ACCOUNT_PROVIDER_FROM_CONFIG,
                 ACCOUNT_PROVIDER_FROM_CONFIG_2,
             ).size
-        ).isEqualTo(3)
+        ).isEqualTo(2)
     }
 
     @Test
@@ -89,12 +84,10 @@ class OnBoardingPresenterTest {
             val initialState = awaitItem()
             assertThat(initialState.showBackButton).isFalse()
             assertThat(initialState.defaultAccountProvider).isNull()
-            assertThat(initialState.canLoginWithQrCode).isFalse()
+            assertThat(initialState.canLoginWithQrCode).isTrue()
             assertThat(initialState.productionApplicationName).isEqualTo("B")
             assertThat(initialState.canCreateAccount).isEqualTo(OnBoardingConfig.CAN_CREATE_ACCOUNT)
             assertThat(initialState.isAddingAccount).isFalse()
-            val finalState = awaitItem()
-            assertThat(finalState.canLoginWithQrCode).isTrue()
         }
     }
 
@@ -102,15 +95,12 @@ class OnBoardingPresenterTest {
     fun `present - initial state with back button`() = runTest {
         val presenter = createPresenter(
             params = OnBoardingNode.Params(
-                accountProvider = null,
-                loginHint = null,
                 showBackButton = true,
             ),
         )
         presenter.test {
             val initialState = awaitItem()
             assertThat(initialState.showBackButton).isTrue()
-            skipItems(1)
         }
     }
 
@@ -136,81 +126,20 @@ class OnBoardingPresenterTest {
             onBoardingLogoResIdProvider = OnBoardingLogoResIdProvider { 42 },
         )
         presenter.test {
-            skipItems(1)
             val initialState = awaitItem()
             assertThat(initialState.onBoardingLogoResId).isEqualTo(42)
         }
     }
 
     @Test
-    fun `present - opening the app using link with allowed account provider, and the app does not force account provider`() = runTest {
+    fun `present - the app forces account provider`() = runTest {
         val presenter = createPresenter(
-            params = OnBoardingNode.Params(
-                accountProvider = ACCOUNT_PROVIDER_FROM_LINK,
-                loginHint = null,
-                showBackButton = false,
-            ),
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG)) },
-                canConnectToAnyAccountProviderResult = { true },
-                isAllowedToConnectToAccountProviderResult = { true },
-                isElementProEnforcedResult = { false },
-            ),
-        )
-        presenter.test {
-            skipItems(3)
-            awaitItem().also {
-                assertThat(it.defaultAccountProvider).isEqualTo(AccountProvider.Generic(ACCOUNT_PROVIDER_FROM_LINK))
-                assertThat(it.canLoginWithQrCode).isFalse()
-                assertThat(it.canCreateAccount).isFalse()
-            }
-        }
-    }
-
-    @Test
-    fun `present - opening the app using link with not allowed account provider, and the app does not force account provider`() = runTest {
-        val presenter = createPresenter(
-            params = OnBoardingNode.Params(
-                accountProvider = ACCOUNT_PROVIDER_FROM_LINK,
-                loginHint = null,
-                showBackButton = false,
-            ),
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = {
-                    listOf(
-                        anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG),
-                        anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG_2)
-                    )
-                },
-                canConnectToAnyAccountProviderResult = { false },
-                isAllowedToConnectToAccountProviderResult = { false },
-            ),
-        )
-        presenter.test {
-            skipItems(1)
-            awaitItem().also {
-                assertThat(it.defaultAccountProvider).isNull()
-                assertThat(it.canLoginWithQrCode).isTrue()
-                assertThat(it.canCreateAccount).isFalse()
-            }
-        }
-    }
-
-    @Test
-    fun `present - opening the app using link, and the app forces account provider`() = runTest {
-        val presenter = createPresenter(
-            params = OnBoardingNode.Params(
-                accountProvider = ACCOUNT_PROVIDER_FROM_LINK,
-                loginHint = null,
-                showBackButton = false,
-            ),
             enterpriseService = FakeEnterpriseService(
                 accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG)) },
                 canConnectToAnyAccountProviderResult = { false },
             )
         )
         presenter.test {
-            skipItems(1)
             awaitItem().also {
                 assertThat(it.defaultAccountProvider).isEqualTo(anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG))
                 assertThat(it.canLoginWithQrCode).isTrue()
@@ -233,7 +162,6 @@ class OnBoardingPresenterTest {
                 assertThat(it.defaultAccountProvider).isNull()
                 assertThat(it.mustChooseAccountProvider).isFalse()
             }
-            skipItems(1)
         }
     }
 
@@ -255,7 +183,6 @@ class OnBoardingPresenterTest {
                 assertThat(it.defaultAccountProvider).isNull()
                 assertThat(it.mustChooseAccountProvider).isTrue()
             }
-            skipItems(1)
         }
     }
 
@@ -268,14 +195,10 @@ class OnBoardingPresenterTest {
         )
         val accountProviderDataSource = anAccountProviderDataSource()
         val presenter = createPresenter(
-            params = OnBoardingNode.Params(
-                accountProvider = A_HOMESERVER_URL,
-                loginHint = A_LOGIN_HINT,
-                showBackButton = false,
-            ),
+            // Telement: no login link names an account provider, so the default one comes from the allow list (TL-SEC-002)
             enterpriseService = FakeEnterpriseService(
-                isAllowedToConnectToAccountProviderResult = { true },
-                isElementProEnforcedResult = { false },
+                accountProviderAllowListResult = { listOf(AccountProvider.Generic(A_HOMESERVER_URL)) },
+                canConnectToAnyAccountProviderResult = { false },
             ),
             loginModePresenter = createLoginModePresenter(
                 authenticationService = authenticationService,
@@ -283,7 +206,6 @@ class OnBoardingPresenterTest {
             accountProviderDataSource = accountProviderDataSource,
         )
         presenter.test {
-            skipItems(3)
             awaitItem().also {
                 assertThat(it.defaultAccountProvider).isEqualTo(AccountProvider.Generic(A_HOMESERVER_URL))
                 assertThat(accountProviderDataSource.flow.first()).isEqualTo(matrixOrgAccountProvider)
@@ -306,8 +228,6 @@ class OnBoardingPresenterTest {
 
 private fun createPresenter(
     params: OnBoardingNode.Params = OnBoardingNode.Params(
-        accountProvider = null,
-        loginHint = null,
         showBackButton = false,
     ),
     buildMeta: BuildMeta = aBuildMeta(),
@@ -320,9 +240,6 @@ private fun createPresenter(
     params = params,
     buildMeta = buildMeta,
     enterpriseService = enterpriseService,
-    defaultAccountProviderAccessControl = DefaultAccountProviderAccessControl(
-        enterpriseService = enterpriseService,
-    ),
     loginModePresenter = loginModePresenter,
     onBoardingLogoResIdProvider = onBoardingLogoResIdProvider,
     sessionStore = sessionStore,

@@ -20,16 +20,11 @@ class DefaultLoginEntryPoint : LoginEntryPoint {
     override fun createNode(
         parentNode: Node,
         buildContext: BuildContext,
-        params: LoginEntryPoint.Params,
         callback: LoginEntryPoint.Callback,
     ): Node {
         return parentNode.createNode<LoginFlowNode>(
             buildContext = buildContext,
             plugins = listOf(
-                LoginFlowNode.Params(
-                    accountProvider = params.accountProvider,
-                    loginHint = params.loginHint,
-                ),
                 callback,
             )
         )
