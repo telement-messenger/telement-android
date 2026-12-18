@@ -144,6 +144,16 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 ./gradlew --stop   # when done
 ```
 
+## CI
+
+- Forgejo Actions runs the first of `.forgejo/workflows/`, `.gitea/workflows/` and `.github/workflows/` that exists,
+  even an empty one. `.forgejo/workflows/.gitkeep` keeps that directory present, so upstream's GitHub workflows (with
+  Element's secrets, Codecov, Sentry, Firebase App Distribution and Localazy) never run on git.hloth.dev
+  ([TL-FND-014](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-014-ci-on-forgejo)).
+  `.github/` stays as upstream has it.
+- Telement has no workflows yet; add them (`*.yml`) next to the `.gitkeep`. Every run costs money, so build and test
+  locally before pushing.
+
 ## Changing upstream code
 
 Every upstream merge is reviewed by hand, so Telement doesn't keep unused code just to ease merges
