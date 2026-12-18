@@ -51,7 +51,6 @@ dependencies {
     implementation(projects.features.announcement.api)
     implementation(projects.features.invite.api)
     implementation(projects.features.leaveroom.api)
-    implementation(projects.services.analytics.api)
     implementation(libs.androidx.datastore.preferences)
     implementation(projects.features.preferences.impl)
     implementation(projects.features.reportroom.api)
@@ -71,5 +70,4 @@ dependencies {
     testImplementation(projects.libraries.preferences.test)
     testImplementation(projects.libraries.sessionStorage.test)
     testImplementation(projects.libraries.push.test)
-    testImplementation(projects.services.analytics.test)
 }

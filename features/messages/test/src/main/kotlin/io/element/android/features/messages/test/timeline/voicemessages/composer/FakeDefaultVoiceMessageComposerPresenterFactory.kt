@@ -18,7 +18,6 @@ import io.element.android.libraries.mediaupload.api.MediaSender
 import io.element.android.libraries.mediaupload.test.FakeMediaSender
 import io.element.android.libraries.permissions.test.FakePermissionsPresenterFactory
 import io.element.android.libraries.voicerecorder.test.FakeVoiceRecorder
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import kotlinx.coroutines.CoroutineScope
 
 class FakeDefaultVoiceMessageComposerPresenterFactory(
@@ -30,7 +29,6 @@ class FakeDefaultVoiceMessageComposerPresenterFactory(
             sessionCoroutineScope = sessionCoroutineScope,
             timelineMode = timelineMode,
             voiceRecorder = FakeVoiceRecorder(),
-            analyticsService = FakeAnalyticsService(),
             audioFocus = FakeAudioFocus(
                 requestAudioFocusResult = { _, _ -> },
                 releaseAudioFocusResult = { },

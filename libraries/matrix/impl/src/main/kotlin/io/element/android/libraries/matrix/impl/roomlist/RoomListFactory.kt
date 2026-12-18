@@ -13,9 +13,6 @@ import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.Companion.all
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.api.finishLongRunningTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +27,6 @@ import org.matrix.rustcomponents.sdk.RoomList as InnerRoomList
 
 internal class RoomListFactory(
     private val innerRoomListService: RoomListService,
-    private val analyticsService: AnalyticsService,
 ) {
     private val roomSummaryFactory: RoomSummaryFactory = RoomSummaryFactory()
 
@@ -46,7 +42,8 @@ internal class RoomListFactory(
     ): DynamicRoomList {
         val loadingStateFlow: MutableStateFlow<RoomList.LoadingState> = MutableStateFlow(RoomList.LoadingState.NotLoaded)
         val summariesFlow = MutableSharedFlow<List<RoomSummary>>(replay = 1, extraBufferCapacity = 1)
-        val processor = RoomSummaryListProcessor(summariesFlow, innerRoomListService, coroutineContext, roomSummaryFactory, analyticsService)
+        // Telement: no performance transactions or error reporting (TL-DAT-015, TL-FND-016)
+        val processor = RoomSummaryListProcessor(summariesFlow, innerRoomListService, coroutineContext, roomSummaryFactory)
         var innerRoomList: InnerRoomList? = null
         val dynamicRoomList = RustDynamicRoomList(
             summaries = summariesFlow,
@@ -55,8 +52,6 @@ internal class RoomListFactory(
             pageSize = pageSize,
             initialFilter = initialFilter,
         )
-
-        val firstRoomsTransaction = analyticsService.startTransaction("Load first set of rooms", "innerRoomList.entriesFlow")
 
         coroutineScope.launch(coroutineContext) {
             innerRoomList = innerProvider()
@@ -71,10 +66,6 @@ internal class RoomListFactory(
                         dynamicRoomList.onControllerDestroyed(controller)
                     },
                 ).onEach { update ->
-                    if (!firstRoomsTransaction.isFinished()) {
-                        analyticsService.finishLongRunningTransaction(AnalyticsLongRunningTransaction.FirstRoomsDisplayed)
-                        firstRoomsTransaction.finish()
-                    }
                     processor.postUpdate(update)
                 }.launchIn(this)
 

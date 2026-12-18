@@ -46,7 +46,6 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableMess
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.shortcut.createShortcutId
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.appnavstate.api.ROOM_OPENED_FROM_NOTIFICATION
 import io.element.android.services.toolbox.api.strings.StringProvider
 
 interface NotificationCreator {
@@ -160,7 +159,6 @@ class DefaultNotificationCreator(
                 sessionId = roomInfo.sessionId,
                 roomId = roomInfo.roomId,
                 eventId = eventId,
-                extras = Bundle().apply { putBoolean(ROOM_OPENED_FROM_NOTIFICATION, true) },
             )
         }
         val containsMissedCall = events.any { it.type == EventType.RTC_NOTIFICATION }
@@ -317,7 +315,6 @@ class DefaultNotificationCreator(
                     sessionId = simpleNotifiableEvent.sessionId,
                     roomId = simpleNotifiableEvent.roomId,
                     eventId = null,
-                    extras = Bundle().apply { putBoolean(ROOM_OPENED_FROM_NOTIFICATION, true) },
                 )
             )
             .apply {

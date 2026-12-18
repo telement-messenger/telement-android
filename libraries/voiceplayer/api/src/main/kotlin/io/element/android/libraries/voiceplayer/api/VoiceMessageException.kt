@@ -14,11 +14,6 @@ sealed class VoiceMessageException : Exception() {
         override val cause: Throwable? = null
     ) : VoiceMessageException()
 
-    data class PermissionMissing(
-        override val message: String?,
-        override val cause: Throwable?
-    ) : VoiceMessageException()
-
     data class PlayMessageError(
         override val message: String?,
         override val cause: Throwable?

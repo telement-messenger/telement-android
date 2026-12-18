@@ -94,7 +94,6 @@ dependencies {
     api(projects.libraries.pushstore.api)
     api(projects.libraries.push.api)
 
-    implementation(projects.services.analytics.api)
     implementation(projects.services.appnavstate.api)
     implementation(projects.services.toolbox.api)
 
@@ -116,7 +115,6 @@ dependencies {
     testImplementation(projects.features.networkmonitor.test)
     testImplementation(projects.services.appnavstate.impl)
     testImplementation(projects.services.appnavstate.test)
-    testImplementation(projects.services.analytics.test)
     testImplementation(projects.services.toolbox.impl)
     testImplementation(projects.services.toolbox.test)
     testImplementation(projects.libraries.featureflag.test)

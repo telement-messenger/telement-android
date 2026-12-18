@@ -12,7 +12,6 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
 import io.element.android.libraries.matrix.api.spaces.SpaceRoomList
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +35,6 @@ class RustSpaceRoomList(
     private val coroutineScope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
     spaceRoomMapper: SpaceRoomMapper,
-    analyticsService: AnalyticsService,
 ) : SpaceRoomList {
     private val innerCompletable = CompletableDeferred<InnerSpaceRoomList>()
 
@@ -49,7 +47,6 @@ class RustSpaceRoomList(
     private val spaceListUpdateProcessor = SpaceListUpdateProcessor(
         spaceRoomsFlow = spaceRoomsFlow,
         mapper = spaceRoomMapper,
-        analyticsService = analyticsService,
     )
 
     init {

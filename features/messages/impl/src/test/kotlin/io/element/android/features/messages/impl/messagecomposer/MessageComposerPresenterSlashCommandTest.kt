@@ -63,7 +63,6 @@ import io.element.android.libraries.slashcommands.test.FakeSlashCommandService
 import io.element.android.libraries.textcomposer.mentions.MentionSpanProvider
 import io.element.android.libraries.textcomposer.mentions.MentionSpanTheme
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
@@ -92,7 +91,6 @@ class MessageComposerPresenterSlashCommandTest {
     private val snackbarDispatcher = SnackbarDispatcher()
     private val mockMediaUrl: Uri = mockk("localMediaUri")
     private val localMediaFactory = FakeLocalMediaFactory(mockMediaUrl)
-    private val analyticsService = FakeAnalyticsService()
     private val notificationConversationService = FakeNotificationConversationService()
 
     @Test
@@ -308,7 +306,6 @@ class MessageComposerPresenterSlashCommandTest {
             )
         },
         snackbarDispatcher = snackbarDispatcher,
-        analyticsService = analyticsService,
         locationService = locationService,
         messageComposerContext = DefaultMessageComposerContext(),
         richTextEditorStateFactory = TestRichTextEditorStateFactory(),

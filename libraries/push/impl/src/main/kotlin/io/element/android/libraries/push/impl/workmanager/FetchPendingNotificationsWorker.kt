@@ -35,11 +35,6 @@ import io.element.android.libraries.push.impl.push.PushRequestStatus
 import io.element.android.libraries.push.impl.push.SyncOnNotifiableEvent
 import io.element.android.libraries.workmanager.api.di.MetroWorkerFactory
 import io.element.android.libraries.workmanager.api.di.WorkerKey
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.api.finishLongRunningTransaction
-import io.element.android.services.analytics.api.recordTransaction
-import io.element.android.services.analyticsproviders.api.AnalyticsTransaction
 import io.element.android.services.toolbox.api.sdk.BuildVersionSdkIntProvider
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.NonCancellable
@@ -60,7 +55,6 @@ class FetchPendingNotificationsWorker(
     private val eventResolver: NotifiableEventResolver,
     private val syncOnNotifiableEvent: SyncOnNotifiableEvent,
     private val resultProcessor: NotificationResultProcessor,
-    private val analyticsService: AnalyticsService,
     private val systemClock: SystemClock,
     private val fetchPushForegroundServiceManager: FetchPushForegroundServiceManager,
     private val buildVersionSdkIntProvider: BuildVersionSdkIntProvider,
@@ -108,20 +102,10 @@ class FetchPendingNotificationsWorker(
 
         Timber.d("Fetching ${requests.size} push requests")
 
-        val pendingAnalyticTransactions = requests.mapNotNull { request ->
-            analyticsService.finishLongRunningTransaction(AnalyticsLongRunningTransaction.PushToWorkManager(request.eventId))
-            val parent = analyticsService.getLongRunningTransaction(AnalyticsLongRunningTransaction.PushToNotification(request.eventId))
-            val transactionName = "WorkManager to event fetched"
-            parent?.startChild(transactionName)?.let { request.eventId to it }
-        }.toMap()
-
         Timber.d("Processing notification requests for session $sessionId")
         val results = eventResolver.resolveEvents(sessionId, requests)
             .fold(
                 onSuccess = { results ->
-                    for ((_, transaction) in pendingAnalyticTransactions) {
-                        transaction.finish()
-                    }
                     // Update the resolved results in the queue
                     resultProcessor.emit(results)
 
@@ -129,7 +113,7 @@ class FetchPendingNotificationsWorker(
                 },
                 onFailure = { throwable ->
                     // This is a failure at the fetch notification setup, not a failure for a single fetch notification operation
-                    return handleSetupError(sessionId, requests, pendingAnalyticTransactions, throwable)
+                    return handleSetupError(sessionId, requests, throwable) // Telement: no performance transactions (TL-DAT-015)
                 }
             )
 
@@ -158,9 +142,7 @@ class FetchPendingNotificationsWorker(
         // in the background. This keeps the service short-lived in the common case, so its notification is normally never displayed.
         releaseForegroundService()
 
-        analyticsService.recordTransaction("Opportunistic sync", "opportunistic_sync") {
-            performOpportunisticSyncIfNeeded(mapOf(sessionId to requests))
-        }
+        performOpportunisticSyncIfNeeded(mapOf(sessionId to requests))
 
         return if (updatedRequests.any { it.status == PushRequestStatus.PENDING.value }) Result.retry() else Result.success()
     }
@@ -193,17 +175,10 @@ class FetchPendingNotificationsWorker(
     }
 
     private suspend fun checkNetworkConnection(requests: List<PushRequest>): Result? {
-        val networkTimeoutSpans = requests.mapNotNull { request ->
-            val parent = analyticsService.getLongRunningTransaction(AnalyticsLongRunningTransaction.PushToNotification(request.eventId))
-            parent?.startChild("Waiting for network connectivity", "await_network")
-        }
-
         // Wait for network to be available, but not more than 10 seconds
         val hasNetwork = withTimeoutOrNull(10.seconds) {
             networkMonitor.connectivity.first { it == NetworkStatus.Connected }
         } != null
-
-        networkTimeoutSpans.finish()
 
         // If there is a problem with the updated network values, report it and retry if needed
         val isNetworkBlocked = networkMonitor.isNetworkBlocked.first()
@@ -219,16 +194,6 @@ class FetchPendingNotificationsWorker(
 
     private fun reportConnectivityError(requests: List<PushRequest>, hasNetwork: Boolean, isNetworkBlocked: Boolean): Boolean {
         return if (!hasNetwork || isNetworkBlocked) {
-            for (request in requests) {
-                val eventId = request.eventId
-                analyticsService.finishLongRunningTransaction(AnalyticsLongRunningTransaction.PushToWorkManager(eventId)) {
-                    it.putExtraData("has_network_connection", hasNetwork.toString())
-                    it.putExtraData("is_network_blocked", isNetworkBlocked.toString())
-                }
-                val parent = analyticsService.getLongRunningTransaction(AnalyticsLongRunningTransaction.PushToNotification(eventId))
-                // Since we're retrying, start a new transaction
-                analyticsService.startLongRunningTransaction(AnalyticsLongRunningTransaction.PushToWorkManager(eventId), parent)
-            }
             Timber.w("FetchNotificationsWorker will retry. Has network connectivity: $hasNetwork. Is network blocked: $isNetworkBlocked")
             true
         } else {
@@ -241,14 +206,8 @@ class FetchPendingNotificationsWorker(
     private suspend fun handleSetupError(
         sessionId: SessionId,
         requests: List<PushRequest>,
-        pendingAnalyticTransactions: Map<String, AnalyticsTransaction>,
         throwable: Throwable,
     ): Result {
-        for ((_, transaction) in pendingAnalyticTransactions) {
-            transaction.attachError(throwable)
-            transaction.finish()
-        }
-
         // If there were failures on the setup step and they weren't recoverable, update the requests and fail
         if (throwable.cause is SessionRestorationException) {
             Timber.e(throwable, "Session $sessionId could not be restored, not retrying notification fetching")
@@ -259,17 +218,6 @@ class FetchPendingNotificationsWorker(
         }
 
         // If the failure is recoverable, retry
-        for (request in requests) {
-            val failedTransaction = pendingAnalyticTransactions[request.eventId]
-            failedTransaction?.attachError(throwable)
-            failedTransaction?.finish()
-
-            val eventId = request.eventId
-            val parent = analyticsService.getLongRunningTransaction(AnalyticsLongRunningTransaction.PushToNotification(eventId))
-            // Since we're retrying, start a new transaction
-            analyticsService.startLongRunningTransaction(AnalyticsLongRunningTransaction.PushToWorkManager(eventId), parent)
-        }
-
         Timber.d("Re-scheduling ${requests.size} failed notification requests for session $sessionId")
 
         pushHistoryService.insertOrUpdatePushRequests(requests.map { request ->
@@ -284,5 +232,3 @@ class FetchPendingNotificationsWorker(
     @AssistedFactory
     interface Factory : MetroWorkerFactory.WorkerInstanceFactory<FetchPendingNotificationsWorker>
 }
-
-private fun <T : AnalyticsTransaction> Collection<T>.finish() = forEach { it.finish() }

@@ -110,7 +110,6 @@ import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
 import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.TextEditorState
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.lambda.any
@@ -149,7 +148,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
     private val snackbarDispatcher = SnackbarDispatcher()
     private val mockMediaUrl: Uri = mockk("localMediaUri")
     private val localMediaFactory = FakeLocalMediaFactory(mockMediaUrl)
-    private val analyticsService = FakeAnalyticsService()
     private val notificationConversationService = FakeNotificationConversationService()
 
     @Test
@@ -1041,17 +1039,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - errors are tracked`() = runTest {
-        val testException = Exception("Test error")
-        val presenter = createPresenter()
-        presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.Error(testException))
-            assertThat(analyticsService.trackedErrors).containsExactly(testException)
-        }
-    }
-
-    @Test
     fun `present - ToggleTextFormatting toggles text formatting`() = runTest {
         val presenter = createPresenter(isRichTextEditorEnabled = false)
         presenter.test {
@@ -1728,7 +1715,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             )
         },
         snackbarDispatcher = snackbarDispatcher,
-        analyticsService = analyticsService,
         locationService = locationService,
         messageComposerContext = DefaultMessageComposerContext(),
         richTextEditorStateFactory = TestRichTextEditorStateFactory(),

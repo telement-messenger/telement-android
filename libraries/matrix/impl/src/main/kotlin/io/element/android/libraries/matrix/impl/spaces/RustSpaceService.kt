@@ -18,7 +18,6 @@ import io.element.android.libraries.matrix.api.spaces.SpaceRoomList
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.spaces.SpaceServiceFilter
 import io.element.android.libraries.matrix.impl.util.cancelAndDestroy
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -45,7 +44,6 @@ class RustSpaceService(
     private val sessionCoroutineScope: CoroutineScope,
     private val sessionDispatcher: CoroutineDispatcher,
     private val roomMembershipObserver: RoomMembershipObserver,
-    private val analyticsService: AnalyticsService,
 ) : SpaceService {
     private val spaceRoomMapper = SpaceRoomMapper()
     private val spaceFilterMapper = SpaceServiceFilterMapper(spaceRoomMapper)
@@ -54,7 +52,6 @@ class RustSpaceService(
     private val spaceListUpdateProcessor = SpaceListUpdateProcessor(
         spaceRoomsFlow = topLevelSpacesFlow,
         mapper = spaceRoomMapper,
-        analyticsService = analyticsService,
     )
 
     override val spaceFiltersFlow = MutableSharedFlow<List<SpaceServiceFilter>>(replay = 1, extraBufferCapacity = 1)
@@ -87,7 +84,6 @@ class RustSpaceService(
             coroutineScope = childCoroutineScope,
             dispatcher = sessionDispatcher,
             spaceRoomMapper = spaceRoomMapper,
-            analyticsService = analyticsService,
         )
     }
 

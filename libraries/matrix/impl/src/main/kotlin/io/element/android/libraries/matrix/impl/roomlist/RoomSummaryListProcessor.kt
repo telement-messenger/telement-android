@@ -10,7 +10,6 @@ package io.element.android.libraries.matrix.impl.roomlist
 
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,7 +27,6 @@ class RoomSummaryListProcessor(
     private val roomListService: RoomListServiceInterface,
     private val coroutineContext: CoroutineContext,
     private val roomSummaryFactory: RoomSummaryFactory,
-    private val analyticsService: AnalyticsService,
 ) {
     private val mutex = Mutex()
 
@@ -115,8 +113,8 @@ class RoomSummaryListProcessor(
     ) {
         // Capture the description before applying updates: applyUpdate consumes each Room via
         // `entry.use { ... }` which destroys it, and the duplicate-detection branch below reads
-        // id() through `describe()`. Without this capture the trackError call crashes before it
-        // can be reported.
+        // id() through `describe()`. Without this capture the Timber.e call crashes before it
+        // can be logged.
         val updatesDescription = updates.description()
         mutex.withLock {
             val current = roomSummaries.replayCache.lastOrNull()
@@ -129,7 +127,8 @@ class RoomSummaryListProcessor(
             if (uniqueRooms.size != mutableRoomSummaries.size) {
                 val duplicates = mutableRoomSummaries.groupingBy { it.roomId }.eachCount().filter { it.value > 1 }
                 if (duplicates.isNotEmpty()) {
-                    analyticsService.trackError(
+                    // Telement: logged on the device only, with no error reporting (TL-FND-016)
+                    Timber.e(
                         IllegalStateException(
                             "Found duplicates in room summaries after a list update from the SDK: $duplicates. " +
                                 "Updates: $updatesDescription"

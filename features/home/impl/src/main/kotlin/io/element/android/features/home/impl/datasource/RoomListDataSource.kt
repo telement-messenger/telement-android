@@ -24,7 +24,6 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.roomlist.updateVisibleRange
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
 private const val PAGE_SIZE = 20
@@ -59,7 +59,6 @@ class RoomListDataSource(
     @SessionCoroutineScope
     private val sessionCoroutineScope: CoroutineScope,
     private val dateTimeObserver: DateTimeObserver,
-    private val analyticsService: AnalyticsService,
 ) {
     init {
         observeNotificationSettings()
@@ -189,7 +188,8 @@ class RoomListDataSource(
         // TODO remove once https://github.com/element-hq/element-x-android/issues/5031 has been confirmed as fixed
         val duplicates = cachingResults.filter { (_, operations) -> operations.size > 1 }
         if (duplicates.isNotEmpty()) {
-            analyticsService.trackError(
+            // Telement: logged on the device only, with no error reporting (TL-FND-016)
+            Timber.e(
                 IllegalStateException(
                     "Found duplicates in room summaries after a local UI update: $duplicates. " +
                         "This could be a race condition/caching issue of some kind"

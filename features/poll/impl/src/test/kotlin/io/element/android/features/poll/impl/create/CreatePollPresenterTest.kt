@@ -27,7 +27,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTran
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.any
@@ -56,7 +55,6 @@ class CreatePollPresenterTest {
         // Existing polls are loaded, edited and deleted from a timeline focused on them
         createTimelineResult = { Result.success(timeline) },
     )
-    private val fakeAnalyticsService = FakeAnalyticsService()
 
     @Test
     fun `default state has proper default values`() = runTest {
@@ -79,8 +77,9 @@ class CreatePollPresenterTest {
         }
     }
 
+    // Telement: the errors are only logged, with no error reporting to assert (TL-FND-016)
     @Test
-    fun `in edit mode, if poll doesn't exist, error is tracked and screen is closed`() = runTest {
+    fun `in edit mode, if poll doesn't exist, screen is closed`() = runTest {
         val room = FakeJoinedRoom(
             liveTimeline = FakeTimeline(),
             createTimelineResult = { Result.success(FakeTimeline()) },
@@ -92,7 +91,6 @@ class CreatePollPresenterTest {
             awaitDefaultItem()
             // Let the timeline focused on the poll be created
             advanceUntilIdle()
-            assertThat(fakeAnalyticsService.trackedErrors.filterIsInstance<CreatePollException.GetPollFailed>()).isNotEmpty()
             assertThat(navUpInvocationsCount).isEqualTo(1)
         }
     }
@@ -152,7 +150,7 @@ class CreatePollPresenterTest {
     }
 
     @Test
-    fun `when poll creation fails, error is tracked`() = runTest {
+    fun `when poll creation fails, the error is handled`() = runTest {
         val error = Exception("cause")
         val createPollResult = lambdaRecorder<String, List<String>, Int, PollKind, Result<Unit>> { _, _, _, _ ->
             Result.failure(error)
@@ -174,10 +172,6 @@ class CreatePollPresenterTest {
             awaitItem().eventSink(CreatePollEvent.Save)
             delay(1) // Wait for the coroutine to finish
             createPollResult.assertions().isCalledOnce()
-            assertThat(fakeAnalyticsService.trackedErrors).hasSize(1)
-            assertThat(fakeAnalyticsService.trackedErrors).containsExactly(
-                CreatePollException.SavePollFailed("Failed to create poll", error)
-            )
         }
     }
 
@@ -215,7 +209,7 @@ class CreatePollPresenterTest {
     }
 
     @Test
-    fun `when edit poll fails, error is tracked`() = runTest {
+    fun `when edit poll fails, the error is handled`() = runTest {
         val error = Exception("cause")
         val presenter = createCreatePollPresenter(
             room = FakeJoinedRoom(
@@ -236,10 +230,6 @@ class CreatePollPresenterTest {
             awaitPollLoaded(newAnswer1 = "A").eventSink(CreatePollEvent.Save)
             advanceUntilIdle() // Wait for the coroutine to finish
             editPollLambda.assertions().isCalledOnce()
-            assertThat(fakeAnalyticsService.trackedErrors).hasSize(1)
-            assertThat(fakeAnalyticsService.trackedErrors).containsExactly(
-                CreatePollException.SavePollFailed("Failed to edit poll", error)
-            )
         }
     }
 
@@ -500,7 +490,6 @@ class CreatePollPresenterTest {
         timelineMode: Timeline.Mode = Timeline.Mode.Live,
     ): CreatePollPresenter = CreatePollPresenter(
         repositoryFactory = { PollRepository(room, it) },
-        analyticsService = fakeAnalyticsService,
         navigateUp = { navUpInvocationsCount++ },
         mode = mode,
         timelineMode = timelineMode,

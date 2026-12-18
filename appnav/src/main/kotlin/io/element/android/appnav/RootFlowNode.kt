@@ -76,10 +76,6 @@ import io.element.android.libraries.oauth.api.OAuthActionFlow
 import io.element.android.libraries.sessionstorage.api.LoggedInState
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.ui.common.nodes.emptyNode
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
-import io.element.android.services.appnavstate.api.ROOM_OPENED_FROM_NOTIFICATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -110,8 +106,6 @@ class RootFlowNode(
     private val permalinkSessionResolver: PermalinkSessionResolver,
     private val oAuthActionFlow: OAuthActionFlow,
     private val announcementService: AnnouncementService,
-    private val analyticsService: AnalyticsService,
-    private val analyticsColdStartWatcher: AnalyticsColdStartWatcher,
     private val incomingVerificationRequestObserver: IncomingVerificationRequestObserver,
     private val shareEntryPoint: ShareEntryPoint,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
@@ -142,7 +136,6 @@ class RootFlowNode(
     internal val isNavStateObserved = MutableStateFlow(false)
 
     override fun onBuilt() {
-        analyticsColdStartWatcher.start()
         appCoroutineScope.launch {
             matrixSessionCache.restoreWithSavedState(buildContext.savedStateMap)
             if (buildContext.savedStateMap != null) {
@@ -567,10 +560,6 @@ class RootFlowNode(
         val resolvedIntent = intentResolver.resolve(intent) ?: return
         when (resolvedIntent) {
             is ResolvedIntent.Navigation -> {
-                val openingRoomFromNotification = intent.getBooleanExtra(ROOM_OPENED_FROM_NOTIFICATION, false)
-                if (openingRoomFromNotification && resolvedIntent.deeplinkData is DeeplinkData.Room) {
-                    analyticsService.startLongRunningTransaction(AnalyticsLongRunningTransaction.NotificationToMessage)
-                }
                 navigateTo(resolvedIntent.deeplinkData)
             }
             is ResolvedIntent.OAuth -> onOAuthAction(resolvedIntent.oAuthAction)

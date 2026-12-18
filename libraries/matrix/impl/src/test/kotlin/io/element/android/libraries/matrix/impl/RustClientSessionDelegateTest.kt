@@ -14,11 +14,10 @@ import io.element.android.libraries.matrix.impl.fixtures.factories.aRustSession
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.sessionstorage.test.aSessionData
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import timber.log.Timber
 import uniffi.matrix_sdk_common.BackgroundTaskFailureReason
 
 class RustClientSessionDelegateTest {
@@ -44,35 +43,39 @@ class RustClientSessionDelegateTest {
         assertThat(result.refreshToken).isEqualTo("rt")
     }
 
+    // Telement: the error is only logged on the device, with no error reporting (TL-FND-016)
     @Test
-    fun `onBackgroundTaskErrorReport reports the error to analytics if recoverable`() = runTest {
-        val analyticsService = FakeAnalyticsService(isEnabled = true)
-        val sut = aRustClientSessionDelegate(analyticsService = analyticsService)
-        sut.onBackgroundTaskErrorReport("Crasher", BackgroundTaskFailureReason.EarlyTermination)
-        sut.onBackgroundTaskErrorReport("Crasher", BackgroundTaskFailureReason.Error("BOOM"))
+    fun `onBackgroundTaskErrorReport logs the error if recoverable`() = runTest {
+        val loggedErrors = mutableListOf<Throwable>()
+        val tree = object : Timber.Tree() {
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                if (t != null) loggedErrors.add(t)
+            }
+        }
+        Timber.plant(tree)
+        try {
+            val sut = aRustClientSessionDelegate()
+            sut.onBackgroundTaskErrorReport("Crasher", BackgroundTaskFailureReason.EarlyTermination)
+            sut.onBackgroundTaskErrorReport("Crasher", BackgroundTaskFailureReason.Error("BOOM"))
+        } finally {
+            Timber.uproot(tree)
+        }
 
-        assertThat(analyticsService.trackedErrors).hasSize(2)
-        assertThat(analyticsService.trackedErrors[0].message).isEqualTo("SDK background task 'Crasher' failure: \nEarly termination")
-        assertThat(analyticsService.trackedErrors[1].message).isEqualTo("SDK background task 'Crasher' failure: \nError: BOOM")
+        assertThat(loggedErrors).hasSize(2)
+        assertThat(loggedErrors[0].message).isEqualTo("SDK background task 'Crasher' failure: \nEarly termination")
+        assertThat(loggedErrors[1].message).isEqualTo("SDK background task 'Crasher' failure: \nError: BOOM")
     }
 
     @Test(expected = SdkBackgroundTaskError::class)
-    fun `onBackgroundTaskErrorReport reports the error to analytics and throws it if it's a panic`() = runTest {
-        val analyticsService = FakeAnalyticsService(isEnabled = true)
-        val sut = aRustClientSessionDelegate(analyticsService = analyticsService)
+    fun `onBackgroundTaskErrorReport throws the error if it's a panic`() = runTest {
+        val sut = aRustClientSessionDelegate()
         sut.onBackgroundTaskErrorReport("Crasher", BackgroundTaskFailureReason.Panic("BOOM", "Stacktrace"))
-
-        assertThat(analyticsService.trackedErrors).hasSize(1)
-        assertThat(analyticsService.trackedErrors[0].message)
-            .isEqualTo("SDK background task 'Crasher' failure: \nPanic (unrecoverable): BOOM\nStacktrace")
     }
 }
 
 fun TestScope.aRustClientSessionDelegate(
     sessionStore: SessionStore = InMemorySessionStore(),
-    analyticsService: AnalyticsService = FakeAnalyticsService(),
 ) = RustClientSessionDelegate(
     sessionStore = sessionStore,
     appCoroutineScope = this,
-    analyticsService = analyticsService,
 )

@@ -57,8 +57,6 @@ import io.element.android.libraries.preferences.test.FakeSessionPreferencesStore
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.sessionstorage.test.aSessionData
-import io.element.android.services.analytics.test.FakeAnalyticsService
-import io.element.android.services.analytics.test.watchers.FakeAnalyticsColdStartWatcher
 import io.element.android.services.apperror.test.FakeAppErrorStateService
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import io.element.android.tests.testutils.lambda.lambdaError
@@ -249,7 +247,6 @@ class RootFlowNodeTest : RobolectricTest() {
                             plugins = plugins,
                             loginEntryPoint = loginEntryPoint,
                             imageLoaderHolder = FakeImageLoaderHolder(),
-                            analyticsColdStartWatcher = FakeAnalyticsColdStartWatcher(),
                             featureFlagService = FakeFeatureFlagService(),
                             announcementService = FakeAnnouncementService(),
                         )
@@ -287,8 +284,6 @@ class RootFlowNodeTest : RobolectricTest() {
             permalinkSessionResolver = permalinkSessionResolver,
             oAuthActionFlow = FakeOAuthActionFlow(),
             announcementService = FakeAnnouncementService(),
-            analyticsService = FakeAnalyticsService(),
-            analyticsColdStartWatcher = FakeAnalyticsColdStartWatcher(),
             incomingVerificationRequestObserver = IncomingVerificationRequestObserver(
                 matrixSessionCache = matrixSessionCache,
                 appForegroundStateService = FakeAppForegroundStateService(),

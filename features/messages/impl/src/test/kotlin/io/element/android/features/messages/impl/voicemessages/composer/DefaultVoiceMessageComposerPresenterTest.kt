@@ -42,10 +42,8 @@ import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import io.element.android.libraries.textcomposer.model.VoiceMessagePlayerEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageRecorderEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
-import io.element.android.libraries.voiceplayer.api.VoiceMessageException
 import io.element.android.libraries.voicerecorder.api.VoiceRecorder
 import io.element.android.libraries.voicerecorder.test.FakeVoiceRecorder
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -80,7 +78,6 @@ class DefaultVoiceMessageComposerPresenterTest {
         stopRecordResult = stopRecordResult,
         deleteRecordingResult = deleteRecordingResult,
     )
-    private val analyticsService = FakeAnalyticsService()
     private val sendVoiceMessageResult =
         lambdaRecorder<File, AudioInfo, List<Float>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _ ->
             Result.success(FakeMediaUploadHandler())
@@ -540,7 +537,6 @@ class DefaultVoiceMessageComposerPresenterTest {
             val finalState = awaitItem()
             assertThat(finalState.voiceMessageState).isEqualTo(aPreviewState(isSending = true))
             sendVoiceMessageResult.assertions().isNeverCalled()
-            assertThat(analyticsService.trackedErrors).isEmpty()
             startRecordResult.assertions().isCalledOnce()
             stopRecordResult.assertions().isCalledOnce().with(value(false))
             deleteRecordingResult.assertions().isNeverCalled()
@@ -612,8 +608,9 @@ class DefaultVoiceMessageComposerPresenterTest {
         }
     }
 
+    // Telement: the errors are only logged, with no error reporting to assert (TL-FND-016)
     @Test
-    fun `present - send error - missing recording is tracked`() = runTest {
+    fun `present - send error - missing recording sends nothing`() = runTest {
         val presenter = createDefaultVoiceMessageComposerPresenter()
         presenter.test {
             val initialState = awaitItem()
@@ -622,7 +619,6 @@ class DefaultVoiceMessageComposerPresenterTest {
 
             assertThat(initialState.voiceMessageState).isEqualTo(VoiceMessageState.Idle)
             sendVoiceMessageResult.assertions().isNeverCalled()
-            assertThat(analyticsService.trackedErrors).hasSize(1)
             startRecordResult.assertions().isNeverCalled()
 
             testPauseAndDestroy(initialState)
@@ -630,7 +626,7 @@ class DefaultVoiceMessageComposerPresenterTest {
     }
 
     @Test
-    fun `present - record error - security exceptions are tracked`() = runTest {
+    fun `present - record error - security exceptions are caught`() = runTest {
         val exception = SecurityException("")
         val startRecordResult = lambdaRecorder<Unit> { throw exception }
         val voiceRecorder = FakeVoiceRecorder(
@@ -645,9 +641,6 @@ class DefaultVoiceMessageComposerPresenterTest {
             initialState.eventSink(VoiceMessageComposerEvent.RecorderEvent(VoiceMessageRecorderEvent.Start))
 
             sendVoiceMessageResult.assertions().isNeverCalled()
-            assertThat(analyticsService.trackedErrors).containsExactly(
-                VoiceMessageException.PermissionMissing(message = "Expected permission to record but none", cause = exception)
-            )
             startRecordResult.assertions().isCalledOnce()
 
             testPauseAndDestroy(initialState)
@@ -807,7 +800,6 @@ class DefaultVoiceMessageComposerPresenterTest {
             sessionCoroutineScope = backgroundScope,
             timelineMode = Timeline.Mode.Live,
             voiceRecorder = voiceRecorder,
-            analyticsService = analyticsService,
             audioFocus = audioFocus,
             mediaSenderFactory = { mediaSender },
             player = VoiceMessageComposerPlayer(mediaPlayer, this),

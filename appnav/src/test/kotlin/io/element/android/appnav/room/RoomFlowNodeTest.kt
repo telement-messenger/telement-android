@@ -30,7 +30,6 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.ui.room.LoadingRoomStateFlowFactory
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.node.FakeNodeFactoriesBindings
 import io.element.android.tests.testutils.node.FakeParentNode
 import io.element.android.tests.testutils.robolectric.RobolectricTest
@@ -109,7 +108,6 @@ class RoomFlowNodeTest : RobolectricTest() {
                             buildContext = buildContext,
                             plugins = plugins,
                             loadingRoomStateFlowFactory = LoadingRoomStateFlowFactory(client),
-                            analyticsService = FakeAnalyticsService(),
                         )
                     }
                 )
@@ -132,7 +130,6 @@ class RoomFlowNodeTest : RobolectricTest() {
             joinRoomEntryPoint = FakeJoinRoomEntryPoint(),
             roomAliasResolverEntryPoint = FakeRoomAliasResolverEntryPoint(),
             membershipObserver = RoomMembershipObserver(),
-            analyticsService = FakeAnalyticsService(),
         )
     }
 

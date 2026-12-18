@@ -19,7 +19,6 @@ import com.bumble.appyx.testing.junit4.util.MainDispatcherRule
 import com.bumble.appyx.testing.unit.common.helper.parentNodeTestHelper
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appnav.di.RoomGraphFactory
-import io.element.android.appnav.di.TimelineBindings
 import io.element.android.appnav.room.RoomNavigationTarget
 import io.element.android.appnav.room.joined.FakeJoinedRoomLoadedFlowNodeCallback
 import io.element.android.appnav.room.joined.JoinedRoomLoadedFlowNode
@@ -35,9 +34,6 @@ import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
-import io.element.android.services.analytics.api.watchers.AnalyticsSendMessageWatcher
-import io.element.android.services.analytics.test.FakeAnalyticsService
-import io.element.android.services.analytics.test.watchers.FakeAnalyticsSendMessageWatcher
 import io.element.android.services.appnavstate.api.ActiveRoomsHolder
 import io.element.android.services.appnavstate.test.FakeActiveRoomsHolder
 import io.element.android.services.appnavstate.test.FakeAppNavigationStateService
@@ -73,14 +69,10 @@ class JoinedRoomLoadedFlowNodeTest : RobolectricTest() {
         }
     }
 
-    private class FakeRoomGraphFactory(
-        private val analyticsSendMessageWatcher: FakeAnalyticsSendMessageWatcher = FakeAnalyticsSendMessageWatcher(),
-    ) : RoomGraphFactory {
+    // Telement: the room graph has no timeline bindings, as the send-time metric is gone (TL-DAT-015)
+    private class FakeRoomGraphFactory : RoomGraphFactory {
         override fun create(room: JoinedRoom): Any {
-            return object : TimelineBindings {
-                override val analyticsSendMessageWatcher: AnalyticsSendMessageWatcher
-                    get() = this@FakeRoomGraphFactory.analyticsSendMessageWatcher
-            }
+            return Any()
         }
     }
 
@@ -130,7 +122,6 @@ class JoinedRoomLoadedFlowNodeTest : RobolectricTest() {
         roomGraphFactory = FakeRoomGraphFactory(),
         matrixClient = matrixClient,
         activeRoomsHolder = activeRoomsHolder,
-        analyticsService = FakeAnalyticsService(),
     )
 
     @Test

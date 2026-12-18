@@ -18,7 +18,6 @@ import io.element.android.libraries.matrix.impl.fixtures.factories.aRustSpaceRoo
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiSpaceRoomList
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -100,7 +99,6 @@ class RustSpaceRoomListTest {
             coroutineScope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
             spaceRoomMapper = spaceRoomMapper,
-            analyticsService = FakeAnalyticsService(),
         )
     }
 }

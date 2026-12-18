@@ -16,7 +16,6 @@ import io.element.android.features.poll.api.create.CreatePollMode
 import io.element.android.features.poll.impl.data.PollRepository
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.node.TestParentNode
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +37,6 @@ class DefaultCreatePollEntryPointTest {
                             val room = FakeJoinedRoom()
                             PollRepository(room, timelineMode)
                         },
-                        analyticsService = FakeAnalyticsService(),
                         navigateUp = backNavigator,
                         mode = mode,
                         timelineMode = timelineMode,

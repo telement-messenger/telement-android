@@ -30,7 +30,6 @@ import io.element.android.libraries.sessionstorage.test.aSessionData
 import io.element.android.libraries.workmanager.api.WorkManagerRequestBuilder
 import io.element.android.libraries.workmanager.api.WorkManagerRequestWrapper
 import io.element.android.libraries.workmanager.test.FakeWorkManagerScheduler
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -119,7 +118,6 @@ fun TestScope.createRustMatrixClientFactory(
         proxyProvider = FakeProxyProvider(),
     ),
     requestConfig = AppMatrixBindingContainer.provideRequestConfig(),
-    analyticsService = FakeAnalyticsService(),
     featureFlagService = FakeFeatureFlagService(),
     clientBuilderProvider = clientBuilderProvider,
     sqliteStoreBuilderProvider = sqliteStoreBuilderProvider,
@@ -153,7 +151,6 @@ private fun TestScope.createRustMatrixClientInnerFactory(
         clock = FakeSystemClock(),
         timelineEventFilterFactory = FakeTimelineEventFilterFactory(),
         featureFlagService = FakeFeatureFlagService(),
-        analyticsService = FakeAnalyticsService(),
         workManagerScheduler = workManagerScheduler,
         searchBackfillServiceFactory = object : RustSearchBackfillService.Factory {
             override fun create(client: Client) = RustSearchBackfillService(

@@ -70,6 +70,5 @@ dependencies {
     testImplementation(projects.libraries.previewutils)
     testImplementation(projects.libraries.sessionStorage.test)
     testImplementation(projects.libraries.workmanager.test)
-    testImplementation(projects.services.analytics.test)
     testImplementation(projects.services.toolbox.test)
 }

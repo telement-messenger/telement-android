@@ -57,7 +57,6 @@ dependencies {
 
     implementation(projects.services.apperror.api)
     implementation(projects.services.appnavstate.api)
-    implementation(projects.services.analytics.api)
 
     testCommonDependencies(libs)
     testImplementation(projects.features.login.test)
@@ -81,5 +80,4 @@ dependencies {
     testImplementation(projects.features.signedout.test)
     testImplementation(projects.services.apperror.test)
     testImplementation(projects.services.appnavstate.test)
-    testImplementation(projects.services.analytics.test)
 }

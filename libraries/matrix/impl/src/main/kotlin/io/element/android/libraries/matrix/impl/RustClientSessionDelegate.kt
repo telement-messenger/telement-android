@@ -15,7 +15,6 @@ import io.element.android.libraries.matrix.impl.mapper.toSessionData
 import io.element.android.libraries.matrix.impl.paths.getSessionPaths
 import io.element.android.libraries.matrix.impl.util.anonymizedTokens
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -42,7 +41,6 @@ private val loggerTag = LoggerTag("RustClientSessionDelegate")
 class RustClientSessionDelegate(
     private val sessionStore: SessionStore,
     private val appCoroutineScope: CoroutineScope,
-    private val analyticsService: AnalyticsService,
 ) : ClientSessionDelegate, ClientDelegate {
     // Used to ensure several calls to `didReceiveAuthError` don't trigger multiple logouts
     private val isLoggingOut = AtomicBoolean(false)
@@ -137,7 +135,6 @@ class RustClientSessionDelegate(
     override fun onBackgroundTaskErrorReport(taskName: String, error: BackgroundTaskFailureReason) {
         val backgroundTaskError = SdkBackgroundTaskError(taskName, error)
         Timber.e(backgroundTaskError, "SDK background task failed")
-        analyticsService.trackError(backgroundTaskError)
 
         if (error is BackgroundTaskFailureReason.Panic) {
             appCoroutineScope.launch {

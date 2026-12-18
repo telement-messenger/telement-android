@@ -26,14 +26,13 @@ import io.element.android.libraries.ui.utils.time.formatShort
 import io.element.android.libraries.voiceplayer.api.VoiceMessageEvent
 import io.element.android.libraries.voiceplayer.api.VoiceMessageException
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 class VoiceMessagePresenter(
-    private val analyticsService: AnalyticsService,
     private val sessionCoroutineScope: CoroutineScope,
     private val voicePlayerStore: VoicePlayerStore,
     private val player: VoiceMessagePlayer,
@@ -108,7 +107,8 @@ class VoiceMessagePresenter(
                         sessionCoroutineScope.launch {
                             play.runUpdatingState(
                                 errorTransform = {
-                                    analyticsService.trackError(
+                                    // Telement: the error is only logged, with no error reporting (TL-FND-016)
+                                    Timber.e(
                                         VoiceMessageException.PlayMessageError("Error while trying to play voice message", it)
                                     )
                                     it

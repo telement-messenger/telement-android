@@ -14,11 +14,8 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.mediaplayer.test.FakeMediaPlayer
 import io.element.android.libraries.voiceplayer.api.VoiceMessageEvent
-import io.element.android.libraries.voiceplayer.api.VoiceMessageException
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
 import io.element.android.libraries.voicerecorder.test.FakeVoiceRecorder
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -76,11 +73,9 @@ class VoiceMessagePresenterTest {
 
     @Test
     fun `pressing play downloads and fails`() = runTest {
-        val analyticsService = FakeAnalyticsService()
         val presenter = createVoiceMessagePresenter(
             mediaPlayer = FakeMediaPlayer(fakeTotalDurationMs = 2_000),
             voiceMessageMediaRepo = FakeVoiceMessageMediaRepo().apply { shouldFail = true },
-            analyticsService = analyticsService,
             duration = 2_000.milliseconds,
         )
         presenter.test {
@@ -101,12 +96,6 @@ class VoiceMessagePresenterTest {
                 assertThat(it.buttonType).isEqualTo(VoiceMessageState.ButtonType.Retry)
                 assertThat(it.progress).isEqualTo(0f)
                 assertThat(it.time).isEqualTo("0:02")
-            }
-            analyticsService.trackedErrors.first().also {
-                assertThat(it).apply {
-                    isInstanceOf(VoiceMessageException.PlayMessageError::class.java)
-                    hasMessageThat().isEqualTo("Error while trying to play voice message")
-                }
             }
         }
     }
@@ -267,7 +256,6 @@ class VoiceMessagePresenterTest {
 fun TestScope.createVoiceMessagePresenter(
     mediaPlayer: FakeMediaPlayer = FakeMediaPlayer(),
     voiceMessageMediaRepo: VoiceMessageMediaRepo = FakeVoiceMessageMediaRepo(),
-    analyticsService: AnalyticsService = FakeAnalyticsService(),
     voicePlayerStore: VoicePlayerStore = InMemoryVoicePlayerStore(),
     eventId: EventId? = EventId("\$anEventId"),
     filename: String = "filename doesn't really matter for a voice message",
@@ -276,7 +264,6 @@ fun TestScope.createVoiceMessagePresenter(
     mimeType: String = MimeTypes.Ogg,
     mediaSource: MediaSource = MediaSource(contentUri),
 ) = VoiceMessagePresenter(
-    analyticsService = analyticsService,
     sessionCoroutineScope = this,
     player = DefaultVoiceMessagePlayer(
         mediaPlayer = mediaPlayer,

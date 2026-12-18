@@ -21,7 +21,6 @@ import io.element.android.libraries.matrix.test.notificationsettings.FakeNotific
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -108,12 +107,11 @@ class RoomListDataSourceTest {
      *
      * If the SDK ever leaks a list containing the same roomId twice (the suspected cause of #4182),
      * the UI mapper's `distinctBy` safety net in [RoomListDataSource.buildAndEmitAllRooms] must
-     * remove the duplicate AND `analyticsService.trackError` must fire so the team can root-cause
-     * it via Sentry.
+     * remove the duplicate.
      */
     @Test
-    fun `when SDK summaries source contains duplicate roomIds, UI layer dedupes and reports trackError`() = runTest {
-        val analyticsService = FakeAnalyticsService()
+    fun `when SDK summaries source contains duplicate roomIds, UI layer dedupes them`() = runTest {
+        // Telement: the duplicates are only logged, with no error reporting to assert (TL-FND-016)
         val duplicatedSummaries = listOf(
             aRoomSummary(roomId = A_ROOM_ID),
             aRoomSummary(roomId = A_ROOM_ID),
@@ -127,14 +125,12 @@ class RoomListDataSourceTest {
         }
         val roomListDataSource = createRoomListDataSource(
             roomListService = roomListService,
-            analyticsService = analyticsService,
         )
 
         roomListDataSource.roomSummariesFlow.test {
             roomListDataSource.launchIn(backgroundScope)
             val list = awaitItem()
             assertThat(list.map { it.roomId }).containsExactly(A_ROOM_ID, A_ROOM_ID_2).inOrder()
-            assertThat(analyticsService.trackedErrors).hasSize(1)
         }
     }
 
@@ -144,11 +140,10 @@ class RoomListDataSourceTest {
      * Targeted scenario: a `DateChanged` tick fires after an initial SDK emit, then a follow-up
      * SDK emit lands (mimicking "midnight, then a new message arrives"). Even though the diffCache
      * is bypassed during the rebuild (`useCache = false`), the final state must contain each
-     * roomId exactly once and trackError must not fire on a happy path.
+     * roomId exactly once.
      */
     @Test
     fun `interleaved date change and SDK update with overlapping content does not produce duplicates`() = runTest {
-        val analyticsService = FakeAnalyticsService()
         val summariesFlow = MutableStateFlow(
             listOf(
                 aRoomSummary(roomId = A_ROOM_ID),
@@ -165,7 +160,6 @@ class RoomListDataSourceTest {
         val roomListDataSource = createRoomListDataSource(
             roomListService = roomListService,
             dateTimeObserver = dateTimeObserver,
-            analyticsService = analyticsService,
         )
 
         roomListDataSource.roomSummariesFlow.test {
@@ -193,8 +187,6 @@ class RoomListDataSourceTest {
             val afterSecondMidnight = awaitItem()
             assertThat(afterSecondMidnight.map { it.roomId }).containsExactly(A_ROOM_ID, A_ROOM_ID_2).inOrder()
             assertThat(afterSecondMidnight.map { it.roomId }.toSet()).hasSize(afterSecondMidnight.size)
-
-            assertThat(analyticsService.trackedErrors).isEmpty()
         }
     }
 
@@ -265,7 +257,6 @@ class RoomListDataSourceTest {
         roomListRoomSummaryFactory: RoomListRoomSummaryFactory = aRoomListRoomSummaryFactory(),
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
         dateTimeObserver: FakeDateTimeObserver = FakeDateTimeObserver(),
-        analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
     ) = RoomListDataSource(
         roomListService = roomListService,
         roomListRoomSummaryFactory = roomListRoomSummaryFactory,
@@ -273,6 +264,5 @@ class RoomListDataSourceTest {
         notificationSettingsService = notificationSettingsService,
         sessionCoroutineScope = backgroundScope,
         dateTimeObserver = dateTimeObserver,
-        analyticsService = analyticsService,
     )
 }

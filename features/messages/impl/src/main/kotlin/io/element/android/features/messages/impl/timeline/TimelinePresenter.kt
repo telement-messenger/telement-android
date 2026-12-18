@@ -67,12 +67,6 @@ import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.DisplayFirstTimelineItems
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.NotificationToMessage
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.OpenRoom
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.api.finishLongRunningTransaction
-import io.element.android.services.analyticsproviders.api.AnalyticsUserData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -111,7 +105,6 @@ class TimelinePresenter(
     private val roomCallStatePresenter: Presenter<RoomCallState>,
     private val featureFlagService: FeatureFlagService,
     private val snackbarDispatcher: SnackbarDispatcher,
-    private val analyticsService: AnalyticsService,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     private val markAsFullyRead: MarkAsFullyRead,
     private val timelineProtectionPresenter: Presenter<TimelineProtectionState>,
@@ -155,11 +148,6 @@ class TimelinePresenter(
 
     @Composable
     override fun present(): TimelineState {
-        LaunchedEffect(Unit) {
-            val parent = analyticsService.getLongRunningTransaction(OpenRoom)
-            analyticsService.startLongRunningTransaction(DisplayFirstTimelineItems, parent)
-        }
-
         val localScope = rememberCoroutineScope()
 
         val timelineMode = remember { timelineController.mainTimelineMode() }
@@ -271,9 +259,6 @@ class TimelinePresenter(
                     focusOnEvent(event.eventId, focusRequestState)
                 }.start()
                 is TimelineEvent.OnFocusEventRender -> {
-                    // If there was a pending 'notification tap opens timeline' transaction, finish it now we're focused in the required event
-                    analyticsService.finishLongRunningTransaction(NotificationToMessage)
-
                     focusRequestState.value = focusRequestState.value.onFocusEventRender()
                 }
                 is TimelineEvent.ClearFocusRequestState -> {
@@ -388,10 +373,6 @@ class TimelinePresenter(
                 .onEach { (newTimelineItems, newStructureVersion) ->
                     timelineItems = newTimelineItems
                     timelineItemsStructureVersion = newStructureVersion
-                    analyticsService.run {
-                        finishLongRunningTransaction(DisplayFirstTimelineItems)
-                        finishLongRunningTransaction(OpenRoom)
-                    }
                 }
                 .launchIn(this)
 
@@ -405,11 +386,7 @@ class TimelinePresenter(
 
             timelineController.timelineItems()
                 .onEach { items ->
-                    val parent = analyticsService.getLongRunningTransaction(DisplayFirstTimelineItems)
-                    val transaction = parent?.startChild("timelineItemsFactory.replaceWith", "Processing timeline items")
-                    transaction?.putExtraData(AnalyticsUserData.TIMELINE_ITEM_COUNT, items.count().toString())
                     timelineItemsFactory.replaceWith(timelineItems = items)
-                    transaction?.finish()
                 }
                 .onEach(redactedVoiceMessageManager::onEachMatrixTimelineItem)
                 .flowOn(dispatchers.computation)

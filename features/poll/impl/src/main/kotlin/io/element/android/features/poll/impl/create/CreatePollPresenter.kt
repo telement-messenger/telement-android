@@ -32,7 +32,6 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.poll.PollAnswer
 import io.element.android.libraries.matrix.api.poll.isDisclosed
 import io.element.android.libraries.matrix.api.timeline.Timeline
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
@@ -41,7 +40,6 @@ import timber.log.Timber
 @AssistedInject
 class CreatePollPresenter(
     repositoryFactory: PollRepository.Factory,
-    private val analyticsService: AnalyticsService,
     @Assisted private val navigateUp: () -> Unit,
     @Assisted private val mode: CreatePollMode,
     @Assisted timelineMode: Timeline.Mode,
@@ -102,7 +100,7 @@ class CreatePollPresenter(
                     isDisclosed = loadedPoll.isDisclosed
                     maxSelections = loadedPoll.maxSelections
                 }.onFailure {
-                    analyticsService.trackGetPollFailed(it)
+                    trackGetPollFailed(it)
                     navigateUp()
                 }
             }
@@ -139,8 +137,8 @@ class CreatePollPresenter(
                             pollKind = poll.pollKind,
                             maxSelections = poll.maxSelections,
                         ).onFailure {
-                            // Telement: no analytics events for a saved poll (TL-FND-015)
-                            analyticsService.trackSavePollFailed(it, mode)
+                            // Telement: no analytics events for polls, and their errors are only logged (TL-FND-015, TL-FND-016)
+                            trackSavePollFailed(it, mode)
                         }
                         navigateUp()
                     } else {
@@ -220,16 +218,15 @@ class CreatePollPresenter(
     }
 }
 
-private fun AnalyticsService.trackGetPollFailed(cause: Throwable) {
+private fun trackGetPollFailed(cause: Throwable) {
     val exception = CreatePollException.GetPollFailed(
         message = "Tried to edit poll but couldn't get poll",
         cause = cause,
     )
     Timber.e(exception)
-    trackError(exception)
 }
 
-private fun AnalyticsService.trackSavePollFailed(cause: Throwable, mode: CreatePollMode) {
+private fun trackSavePollFailed(cause: Throwable, mode: CreatePollMode) {
     val exception = CreatePollException.SavePollFailed(
         message = when (mode) {
             CreatePollMode.NewPoll -> "Failed to create poll"
@@ -238,7 +235,6 @@ private fun AnalyticsService.trackSavePollFailed(cause: Throwable, mode: CreateP
         cause = cause,
     )
     Timber.e(exception)
-    trackError(exception)
 }
 
 /**

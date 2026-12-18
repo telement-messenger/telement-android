@@ -18,7 +18,6 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID_3
 import io.element.android.libraries.matrix.test.A_ROOM_ID_4
 import io.element.android.libraries.matrix.test.room.aRoomSummary
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -26,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.matrix.rustcomponents.sdk.LatestEventValue
 import org.matrix.rustcomponents.sdk.RoomListEntriesUpdate
+import timber.log.Timber
 
 class RoomSummaryListProcessorTest {
     private val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
@@ -177,24 +177,26 @@ class RoomSummaryListProcessorTest {
      * Tracking issue #4182 / #5031: rooms duplicated in the room list.
      *
      * If duplicates are present in the upstream summaries flow, the dedupe safety net in
-     * [RoomSummaryListProcessor.updateRoomSummaries] must remove them and report the incident via
-     * [analyticsService.trackError]. Uses an empty update to drive the dedupe path without
-     * passing a Rust Room through the destroy-on-use path.
+     * [RoomSummaryListProcessor.updateRoomSummaries] must remove them and log the incident.
+     * Uses an empty update to drive the dedupe path without passing a Rust Room through the
+     * destroy-on-use path.
      */
     @Test
-    fun `pre-existing duplicates in summaries are deduped on next update and trackError fires`() = runTest {
+    fun `pre-existing duplicates in summaries are deduped on next update and logged`() = runTest {
+        // Telement: the duplicates are only logged on the device, with no error reporting (TL-FND-016)
         summaries.value = listOf(
             aRoomSummary(roomId = A_ROOM_ID),
             aRoomSummary(roomId = A_ROOM_ID), // simulated SDK-side leak
             aRoomSummary(roomId = A_ROOM_ID_2),
         )
-        val analyticsService = FakeAnalyticsService()
-        val processor = createProcessor(analyticsService = analyticsService)
+        val processor = createProcessor()
 
-        processor.postUpdate(emptyList())
+        val loggedErrors = recordLoggedErrors {
+            processor.postUpdate(emptyList())
+        }
 
         assertThat(summaries.value.map { it.roomId }).containsExactly(A_ROOM_ID, A_ROOM_ID_2).inOrder()
-        assertThat(analyticsService.trackedErrors).hasSize(1)
+        assertThat(loggedErrors).hasSize(1)
     }
 
     /**
@@ -204,21 +206,22 @@ class RoomSummaryListProcessorTest {
      * a new entry at an index without checking whether the roomId already exists. Before the
      * describe-capture fix, the dedupe branch in [updateRoomSummaries] would call `Room.id()`
      * on an already-destroyed Room (because [applyUpdate] consumes each value via
-     * `entry.use { ... }`) and crash before [trackError] could be invoked. This test guards the
-     * fix: the Insert is processed, the list is emitted deduplicated, and the tracked error
+     * `entry.use { ... }`) and crash before the error could be logged. This test guards the
+     * fix: the Insert is processed, the list is emitted deduplicated, and the logged error
      * message carries the human-readable description of the offending update.
      */
     @Test
-    fun `Insert that triggers dedupe is reported via trackError without crashing`() = runTest {
+    fun `Insert that triggers dedupe is logged without crashing`() = runTest {
         summaries.value = listOf(aRoomSummary(roomId = A_ROOM_ID))
-        val analyticsService = FakeAnalyticsService()
-        val processor = createProcessor(analyticsService = analyticsService)
+        val processor = createProcessor()
 
-        processor.postUpdate(listOf(RoomListEntriesUpdate.Insert(0u, aRustRoom(A_ROOM_ID))))
+        val loggedErrors = recordLoggedErrors {
+            processor.postUpdate(listOf(RoomListEntriesUpdate.Insert(0u, aRustRoom(A_ROOM_ID))))
+        }
 
         assertThat(summaries.value.map { it.roomId }).containsExactly(A_ROOM_ID)
-        assertThat(analyticsService.trackedErrors).hasSize(1)
-        val message = analyticsService.trackedErrors.single().message.orEmpty()
+        assertThat(loggedErrors).hasSize(1)
+        val message = loggedErrors.single().message.orEmpty()
         assertThat(message).contains("Found duplicates")
         assertThat(message).contains("Insert at #0")
     }
@@ -228,13 +231,26 @@ class RoomSummaryListProcessorTest {
         latestEventLambda = { LatestEventValue.None }
     )
 
-    private fun TestScope.createProcessor(
-        analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
-    ) = RoomSummaryListProcessor(
+    private inline fun recordLoggedErrors(block: () -> Unit): List<Throwable> {
+        val loggedErrors = mutableListOf<Throwable>()
+        val tree = object : Timber.Tree() {
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                if (t != null) loggedErrors.add(t)
+            }
+        }
+        Timber.plant(tree)
+        try {
+            block()
+        } finally {
+            Timber.uproot(tree)
+        }
+        return loggedErrors
+    }
+
+    private fun TestScope.createProcessor() = RoomSummaryListProcessor(
         summaries,
         FakeFfiRoomListService(),
         coroutineContext = StandardTestDispatcher(testScheduler),
         roomSummaryFactory = RoomSummaryFactory(),
-        analyticsService = analyticsService,
     )
 }

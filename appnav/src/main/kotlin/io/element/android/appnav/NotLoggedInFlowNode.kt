@@ -39,7 +39,6 @@ import io.element.android.libraries.designsystem.utils.ScreenOrientation
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrixmedia.api.ImageLoaderHolder
-import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 
@@ -50,7 +49,6 @@ class NotLoggedInFlowNode(
     @Assisted plugins: List<Plugin>,
     private val loginEntryPoint: LoginEntryPoint,
     private val imageLoaderHolder: ImageLoaderHolder,
-    private val analyticsColdStartWatcher: AnalyticsColdStartWatcher,
     private val featureFlagService: FeatureFlagService,
     private val announcementService: AnnouncementService,
 ) : BaseFlowNode<NotLoggedInFlowNode.NavTarget>(
@@ -74,7 +72,6 @@ class NotLoggedInFlowNode(
 
     override fun onBuilt() {
         super.onBuilt()
-        analyticsColdStartWatcher.whenLoggingIn()
         lifecycleScope.launch {
             // Users who enter the login flow while the feature is available, either for the first time or to add
             // another account, do not need to be informed about the multi-account feature.

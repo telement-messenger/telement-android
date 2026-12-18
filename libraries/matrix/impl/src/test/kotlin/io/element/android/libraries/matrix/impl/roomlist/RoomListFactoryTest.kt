@@ -13,7 +13,6 @@ import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomList
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListDynamicEntriesController
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListEntriesWithDynamicAdaptersResult
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -27,7 +26,6 @@ class RoomListFactoryTest {
     fun `createRoomList should work`() = runTest {
         val sut = RoomListFactory(
             innerRoomListService = FakeFfiRoomListService(),
-            analyticsService = FakeAnalyticsService(),
         )
         sut.createRoomList(
             pageSize = 10,
@@ -44,7 +42,6 @@ class RoomListFactoryTest {
         val roomListScope = CoroutineScope(coroutineContext + Job())
         val sut = RoomListFactory(
             innerRoomListService = FakeFfiRoomListService(),
-            analyticsService = FakeAnalyticsService(),
         )
         val roomList = sut.createRoomList(
             pageSize = 10,

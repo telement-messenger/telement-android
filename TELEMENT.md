@@ -308,6 +308,15 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   fed the DM creation event, goes too. Deleted: the `services/analytics/compose` module (`LocalAnalyticsService`),
   `libraries/matrix/api/…/analytics/ViewRoomExt.kt`, `appnav/…/loggedin/AnalyticsVerificationStateExt.kt` and its test,
   `features/rolesandpermissions/impl/…/analytics/AnalyticUtils.kt`.
+- TL-DAT-015, TL-FND-015, TL-FND-016: the client-side performance metrics, which went to Sentry as transactions: cold
+  start, first rooms displayed, opening a room and loading its timeline and messages, notification to message, push to
+  notification and push to WorkManager (with the network wait and the event fetching), the first sync, the opportunistic
+  sync, the database vacuuming, getting a room and its timeline from the SDK, and the send-time metric ("Send a
+  message"). The errors Element X reported to Sentry (`trackError`) are only logged on the device: the composer's, voice
+  messages' and polls' errors, the SDK's background task failures and the duplicate rooms found in the room and space
+  lists (room IDs only). `VoiceMessageException.PermissionMissing`, which was only built to be reported, goes too.
+  Deleted: `appnav/…/di/TimelineBindings.kt` (the room graph's send-message watcher) and
+  `services/appnavstate/api/…/IntentNavigationExtras.kt` (the flag that marked a room opened from a notification).
 
 ## Known gaps
 

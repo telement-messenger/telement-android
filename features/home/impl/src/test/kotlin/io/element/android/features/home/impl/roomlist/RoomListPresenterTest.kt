@@ -75,8 +75,6 @@ import io.element.android.libraries.push.test.notifications.FakeNotificationClea
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.sessionstorage.test.aSessionData
-import io.element.android.services.analytics.test.FakeAnalyticsService
-import io.element.android.services.analytics.test.watchers.FakeAnalyticsColdStartWatcher
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -769,7 +767,6 @@ class RoomListPresenterTest {
             notificationSettingsService = client.notificationSettingsService,
             sessionCoroutineScope = backgroundScope,
             dateTimeObserver = FakeDateTimeObserver(),
-            analyticsService = FakeAnalyticsService(),
         ),
         searchPresenter = searchPresenter,
         globalSearchPresenter = { aGlobalSearchState() },
@@ -785,7 +782,6 @@ class RoomListPresenterTest {
         ),
         seenInvitesStore = seenInvitesStore,
         announcementService = announcementService,
-        coldStartWatcher = FakeAnalyticsColdStartWatcher(),
         featureFlagService = featureFlagService,
         sessionStore = sessionStore,
     )

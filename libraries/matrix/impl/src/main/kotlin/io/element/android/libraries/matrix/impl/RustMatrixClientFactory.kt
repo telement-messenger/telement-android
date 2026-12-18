@@ -26,7 +26,6 @@ import io.element.android.libraries.matrix.impl.storage.SqliteStoreBuilderProvid
 import io.element.android.libraries.matrix.impl.util.anonymizedTokens
 import io.element.android.libraries.sessionstorage.api.SessionData
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withContext
 import org.matrix.rustcomponents.sdk.ClientBuilder
@@ -57,7 +56,6 @@ class RustMatrixClientFactory(
     private val sessionStore: SessionStore,
     private val httpSettings: HttpSettings,
     private val requestConfig: RequestConfig,
-    private val analyticsService: AnalyticsService,
     private val featureFlagService: FeatureFlagService,
     private val clientBuilderProvider: ClientBuilderProvider,
     private val sqliteStoreBuilderProvider: SqliteStoreBuilderProvider,
@@ -71,7 +69,6 @@ class RustMatrixClientFactory(
     private fun createSessionDelegate() = RustClientSessionDelegate(
         sessionStore = sessionStore,
         appCoroutineScope = appCoroutineScope,
-        analyticsService = analyticsService,
     )
 
     suspend fun create(sessionData: SessionData): RustMatrixClient = withContext(coroutineDispatchers.io) {

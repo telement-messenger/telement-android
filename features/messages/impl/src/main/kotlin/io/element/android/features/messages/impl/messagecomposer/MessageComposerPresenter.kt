@@ -91,7 +91,6 @@ import io.element.android.libraries.textcomposer.model.Suggestion
 import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.rememberMarkdownTextEditorState
-import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.wysiwyg.compose.RichTextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
 import kotlinx.collections.immutable.persistentListOf
@@ -128,7 +127,6 @@ class MessageComposerPresenter(
     private val localMediaFactory: LocalMediaFactory,
     mediaSenderFactory: MediaSenderFactory,
     private val snackbarDispatcher: SnackbarDispatcher,
-    private val analyticsService: AnalyticsService,
     private val locationService: LocationService,
     private val messageComposerContext: DefaultMessageComposerContext,
     private val richTextEditorStateFactory: RichTextEditorStateFactory,
@@ -377,7 +375,9 @@ class MessageComposerPresenter(
                     localCoroutineScope.toggleTextFormatting(event.enabled, markdownTextEditorState, richTextEditorState)
                 }
                 is MessageComposerEvent.Error -> {
-                    analyticsService.trackError(event.error)
+                    // Telement: logged on the device only, with no error reporting (TL-FND-016). Only the class name,
+                    // as the rich text editor's error messages can quote what the user typed.
+                    Timber.e("Composer error: %s", event.error::class.simpleName)
                 }
                 is MessageComposerEvent.TypingNotice -> {
                     if (sendTypingNotifications) {

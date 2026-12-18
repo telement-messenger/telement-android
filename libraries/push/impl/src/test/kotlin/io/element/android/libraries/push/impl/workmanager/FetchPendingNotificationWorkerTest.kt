@@ -30,7 +30,6 @@ import io.element.android.libraries.push.impl.push.SyncOnNotifiableEvent
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.workmanager.api.WorkManagerRequestBuilder
 import io.element.android.libraries.workmanager.api.di.MetroWorkerFactory
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.toolbox.test.sdk.FakeBuildVersionSdkIntProvider
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -293,7 +292,6 @@ class FetchPendingNotificationWorkerTest : RobolectricTest() {
         networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(),
         eventResolver: FakeNotifiableEventResolver = FakeNotifiableEventResolver(resolveEventsResult = { _, _ -> Result.success(emptyMap()) }),
         syncOnNotifiableEvent: SyncOnNotifiableEvent = SyncOnNotifiableEvent {},
-        analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
         pushHistoryService: FakePushHistoryService = FakePushHistoryService(),
         resultProcessor: FakeNotificationResultProcessor = FakeNotificationResultProcessor(),
         systemClock: FakeSystemClock = FakeSystemClock(),
@@ -305,7 +303,6 @@ class FetchPendingNotificationWorkerTest : RobolectricTest() {
         networkMonitor = networkMonitor,
         eventResolver = eventResolver,
         syncOnNotifiableEvent = syncOnNotifiableEvent,
-        analyticsService = analyticsService,
         pushHistoryService = pushHistoryService,
         resultProcessor = resultProcessor,
         systemClock = systemClock,

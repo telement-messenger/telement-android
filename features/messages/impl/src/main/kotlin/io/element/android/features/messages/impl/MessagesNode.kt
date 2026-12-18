@@ -74,9 +74,6 @@ import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.mediaplayer.api.MediaPlayer
 import io.element.android.libraries.ui.utils.a11y.hasExternalKeyboard
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.LoadMessagesUi
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.api.finishLongRunningTransaction
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
@@ -87,7 +84,6 @@ class MessagesNode(
     @Assisted plugins: List<Plugin>,
     @ApplicationContext private val context: Context,
     private val room: JoinedRoom,
-    private val analyticsService: AnalyticsService,
     messageComposerPresenterFactory: MessageComposerPresenter.Factory,
     timelinePresenterFactory: TimelinePresenter.Factory,
     presenterFactory: MessagesPresenter.Factory,
@@ -148,9 +144,6 @@ class MessagesNode(
     override fun onBuilt() {
         super.onBuilt()
         lifecycle.subscribe(
-            onResume = {
-                analyticsService.finishLongRunningTransaction(LoadMessagesUi)
-            },
             onDestroy = {
                 mediaPlayer.close()
             }

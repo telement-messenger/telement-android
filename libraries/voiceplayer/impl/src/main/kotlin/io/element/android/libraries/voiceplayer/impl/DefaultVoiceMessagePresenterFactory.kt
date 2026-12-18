@@ -16,13 +16,11 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.voiceplayer.api.VoiceMessagePresenterFactory
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CoroutineScope
 import kotlin.time.Duration
 
 @ContributesBinding(RoomScope::class)
 class DefaultVoiceMessagePresenterFactory(
-    private val analyticsService: AnalyticsService,
     @SessionCoroutineScope
     private val sessionCoroutineScope: CoroutineScope,
     private val voiceMessagePlayerFactory: VoiceMessagePlayer.Factory,
@@ -43,7 +41,6 @@ class DefaultVoiceMessagePresenterFactory(
         )
 
         return VoiceMessagePresenter(
-            analyticsService = analyticsService,
             sessionCoroutineScope = sessionCoroutineScope,
             voicePlayerStore = voicePlayerStore,
             player = player,

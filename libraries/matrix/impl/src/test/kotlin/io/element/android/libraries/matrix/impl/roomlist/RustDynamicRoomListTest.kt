@@ -13,7 +13,6 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListDynamicEntriesController
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -58,7 +57,6 @@ class RustDynamicRoomListTest {
                 FakeFfiRoomListService(),
                 coroutineContext = StandardTestDispatcher(testScheduler),
                 roomSummaryFactory = RoomSummaryFactory(),
-                analyticsService = FakeAnalyticsService(),
             ),
             pageSize = 10,
             initialFilter = RoomListFilter.all(),

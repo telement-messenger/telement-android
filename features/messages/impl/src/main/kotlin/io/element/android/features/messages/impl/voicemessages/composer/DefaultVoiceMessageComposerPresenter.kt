@@ -45,7 +45,6 @@ import io.element.android.libraries.textcomposer.model.VoiceMessageState
 import io.element.android.libraries.voiceplayer.api.VoiceMessageException
 import io.element.android.libraries.voicerecorder.api.VoiceRecorder
 import io.element.android.libraries.voicerecorder.api.VoiceRecorderState
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -60,7 +59,6 @@ class DefaultVoiceMessageComposerPresenter(
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
     @Assisted timelineMode: Timeline.Mode,
     private val voiceRecorder: VoiceRecorder,
-    private val analyticsService: AnalyticsService,
     private val audioFocus: AudioFocus,
     mediaSenderFactory: MediaSenderFactory,
     private val player: VoiceMessageComposerPlayer,
@@ -161,7 +159,6 @@ class DefaultVoiceMessageComposerPresenter(
             val finishedState = recorderState as? VoiceRecorderState.Finished
             if (finishedState == null) {
                 val exception = VoiceMessageException.FileException("No file to send")
-                analyticsService.trackError(exception)
                 Timber.e(exception)
                 return
             }
@@ -275,7 +272,6 @@ class DefaultVoiceMessageComposerPresenter(
         } catch (e: SecurityException) {
             audioFocus.releaseAudioFocus()
             Timber.e(e, "Voice message error")
-            analyticsService.trackError(VoiceMessageException.PermissionMissing("Expected permission to record but none", e))
         }
     }
 

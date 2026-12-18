@@ -24,10 +24,6 @@ import io.element.android.libraries.matrix.api.roomlist.awaitLoaded
 import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.preview.RoomPreviewInfoMapper
 import io.element.android.libraries.matrix.impl.roomlist.roomOrNull
-import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.api.recordTransaction
-import io.element.android.services.analyticsproviders.api.recordChildTransaction
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -62,7 +58,6 @@ class RustRoomFactory(
     private val featureFlagService: FeatureFlagService,
     private val roomMembershipObserver: RoomMembershipObserver,
     private val roomInfoMapper: RoomInfoMapper,
-    private val analyticsService: AnalyticsService,
 ) {
     private val dispatcher = dispatchers.computation.limitedParallelism(1)
     private val mutex = Mutex()
@@ -110,20 +105,12 @@ class RustRoomFactory(
             val sdkRoom = awaitRoomInRoomList(roomId) ?: return@withLock null
             val roomInfo = sdkRoom.roomInfo()
 
-            val parentTransaction = analyticsService.getLongRunningTransaction(AnalyticsLongRunningTransaction.OpenRoom)
-
+            // Telement: no performance transactions around getting the room and its timeline (TL-DAT-015)
             if (roomInfo.membership == Membership.JOINED) {
-                analyticsService.recordTransaction(
-                    name = "Get joined room",
-                    operation = "RustRoomFactory.getJoinedRoomOrPreview",
-                    parentTransaction = parentTransaction,
-                ) { transaction ->
+                run {
                     val hideThreadedEvents = featureFlagService.isFeatureEnabled(FeatureFlags.Threads)
                     // Init the live timeline in the SDK from the Room
-                    val timeline = transaction.recordChildTransaction(
-                        operation = "sdkRoom.timelineWithConfiguration",
-                        description = "Get timeline from the SDK",
-                    ) {
+                    val timeline = run {
                         val isEncrypted = when (roomInfo.encryptionState) {
                             EncryptionState.ENCRYPTED -> true
                             EncryptionState.NOT_ENCRYPTED -> false
@@ -159,16 +146,12 @@ class RustRoomFactory(
                     )
                 }
             } else {
-                analyticsService.recordTransaction(
-                    name = "Get preview of room",
-                    operation = "RustRoomFactory.getJoinedRoomOrPreview",
-                    parentTransaction = parentTransaction,
-                ) {
+                run {
                     val preview = try {
                         sdkRoom.previewRoom(via = serverNames)
                     } catch (e: Exception) {
                         Timber.e(e, "Failed to get room preview for $roomId")
-                        return@recordTransaction null
+                        return@run null
                     }
 
                     GetRoomResult.NotJoined(
