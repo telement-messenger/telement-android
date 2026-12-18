@@ -287,6 +287,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `features/viewfolder/impl` but `DefaultTextFileViewer.kt`, `file/FileContent.kt` and `ColorationMode` (moved from
   `file/ViewFileState.kt` to `file/ColorationMode.kt`, without the log viewer's `Logcat` and `RustLogs` colorings), and
   the `features/viewfolder/test` module.
+- TL-FND-015, TL-DAT-014: the analytics opt-in, a sign-in step after the lock screen setup ("Help improve …"), and
+  Settings › Analytics, with the link to Element's cookie policy (`https://element.io/cookie-policy`: appconfig's
+  `URL_POLICY` build config field and `BuildTimeConfig.URL_POLICY`). Deleted: the `features/analytics` modules (api and
+  impl), `features/preferences/impl/…/analytics/` and its test, `appconfig/…/AnalyticsConfig.kt` and
+  `.maestro/tests/assertions/assertAnalyticsDisplayed.yaml`.
 
 ## Known gaps
 

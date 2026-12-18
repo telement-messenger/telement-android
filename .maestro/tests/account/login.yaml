@@ -33,6 +33,4 @@ appId: ${MAESTRO_APP_ID}
 ## Back to native world
 - runFlow: ../assertions/assertSessionVerificationDisplayed.yaml
 - runFlow: ./verifySession.yaml
-- runFlow: ../assertions/assertAnalyticsDisplayed.yaml
-- tapOn: "Not now"
 - runFlow: ../assertions/assertHomeDisplayed.yaml

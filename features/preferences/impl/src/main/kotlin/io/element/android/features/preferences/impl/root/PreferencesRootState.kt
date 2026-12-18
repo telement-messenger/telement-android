@@ -31,7 +31,6 @@ data class PreferencesRootState(
     val isMultiAccountEnabled: Boolean,
     val isOtherAccountsSectionExpanded: Boolean,
     val otherSessions: ImmutableList<OtherAccount>,
-    val showAnalyticsSettings: Boolean,
     val showDeveloperSettings: Boolean,
     val showLabsItem: Boolean,
     val showLocationSettings: Boolean,

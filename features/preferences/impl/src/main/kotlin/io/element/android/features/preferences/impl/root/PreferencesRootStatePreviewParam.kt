@@ -35,7 +35,6 @@ open class PreferencesRootStatePreviewParam : PreviewParameterProvider<Preferenc
                 version = "Version 1.1 (1)",
                 isMultiAccountEnabled = true,
                 otherSessions = aMatrixUserList().drop(1).take(1).map { anOtherAccount(it) },
-                showAnalyticsSettings = true,
                 showLabsItem = true,
             ),
             aPreferencesRootState(
@@ -52,7 +51,6 @@ open class PreferencesRootStatePreviewParam : PreviewParameterProvider<Preferenc
                 snackbarMessage = SnackbarMessage(CommonStrings.common_verification_complete),
             ),
             aPreferencesRootState(
-                showAnalyticsSettings = true,
                 showDeveloperSettings = true,
             ),
             aPreferencesRootState(userStatusState = aUserStatusState(pickerState = UserStatusPickerState.ShowingPicker)),
@@ -97,7 +95,6 @@ fun aPreferencesRootState(
     availableThemeOptions: List<ThemeOption> = ThemeOption.entries,
     messageTextSize: Int = MessageTextSize.DEFAULT,
     otherSessions: List<OtherAccount> = emptyList(),
-    showAnalyticsSettings: Boolean = false,
     showDeveloperSettings: Boolean = false,
     showLabsItem: Boolean = false,
     showLocationSettings: Boolean = true,
@@ -114,7 +111,6 @@ fun aPreferencesRootState(
     messageTextSize = messageTextSize,
     isOtherAccountsSectionExpanded = isOtherAccountsSectionExpanded,
     otherSessions = otherSessions.toImmutableList(),
-    showAnalyticsSettings = showAnalyticsSettings,
     showDeveloperSettings = showDeveloperSettings,
     showLabsItem = showLabsItem,
     showLocationSettings = showLocationSettings,

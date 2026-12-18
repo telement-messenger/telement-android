@@ -1,6 +1,3 @@
-import config.BuildTimeConfig
-import extension.buildConfigFieldStr
-
 /*
  * Copyright (c) 2025 Element Creations Ltd.
  * Copyright 2022-2024 New Vector Ltd.
@@ -14,21 +11,6 @@ plugins {
 
 android {
     namespace = "io.element.android.appconfig"
-
-    buildFeatures {
-        buildConfig = true
-    }
-
-    defaultConfig {
-        buildConfigFieldStr(
-            name = "URL_POLICY",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.URL_POLICY ?: ""
-            } else {
-                "https://element.io/cookie-policy"
-            },
-        )
-    }
 }
 
 dependencies {

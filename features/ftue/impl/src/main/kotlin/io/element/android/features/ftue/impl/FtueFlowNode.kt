@@ -17,11 +17,9 @@ import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import com.bumble.appyx.navmodel.backstack.BackStack
 import com.bumble.appyx.navmodel.backstack.operation.newRoot
-import com.bumble.appyx.navmodel.backstack.operation.replace
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
-import io.element.android.features.analytics.api.AnalyticsEntryPoint
 import io.element.android.features.ftue.impl.notifications.NotificationsOptInNode
 import io.element.android.features.ftue.impl.sessionverification.FtueSessionVerificationFlowNode
 import io.element.android.features.ftue.impl.state.DefaultFtueService
@@ -46,7 +44,6 @@ class FtueFlowNode(
     @Assisted buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
     private val defaultFtueService: DefaultFtueService,
-    private val analyticsEntryPoint: AnalyticsEntryPoint,
     private val lockScreenEntryPoint: LockScreenEntryPoint,
 ) : BaseFlowNode<FtueFlowNode.NavTarget>(
     backstack = BackStack(
@@ -65,9 +62,6 @@ class FtueFlowNode(
 
         @Parcelize
         data object NotificationsOptIn : NavTarget
-
-        @Parcelize
-        data object AnalyticsOptIn : NavTarget
 
         @Parcelize
         data object LockScreenSetup : NavTarget
@@ -107,9 +101,6 @@ class FtueFlowNode(
                 }
                 createNode<NotificationsOptInNode>(buildContext, listOf(callback))
             }
-            NavTarget.AnalyticsOptIn -> {
-                analyticsEntryPoint.createNode(this, buildContext)
-            }
             NavTarget.LockScreenSetup -> {
                 val callback = object : LockScreenEntryPoint.Callback {
                     override fun onSetupDone() {
@@ -136,9 +127,6 @@ class FtueFlowNode(
             }
             FtueStep.NotificationsOptIn -> {
                 backstack.newRoot(NavTarget.NotificationsOptIn)
-            }
-            FtueStep.AnalyticsOptIn -> {
-                backstack.replace(NavTarget.AnalyticsOptIn)
             }
             FtueStep.LockscreenSetup -> {
                 backstack.newRoot(NavTarget.LockScreenSetup)

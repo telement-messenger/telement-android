@@ -54,15 +54,6 @@ appId: ${MAESTRO_APP_ID}
 - scrollUntilVisible:
     direction: DOWN
     element:
-      text: "Analytics"
-- tapOn:
-    text: "Analytics"
-- assertVisible: "Share analytics data"
-- back
-
-- scrollUntilVisible:
-    direction: DOWN
-    element:
       text: "Labs"
 - tapOn:
     text: "Labs"

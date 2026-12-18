@@ -64,7 +64,6 @@ fun PreferencesRootView(
     onBackClick: () -> Unit,
     onAddAccountClick: () -> Unit,
     onSwitchToSession: (SessionId) -> Unit,
-    onOpenAnalytics: () -> Unit,
     onOpenMessageTextSize: () -> Unit,
     onOpenLockScreenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -139,7 +138,6 @@ fun PreferencesRootView(
             GeneralSection(
                 state = state,
                 onOpenAbout = onOpenAbout,
-                onOpenAnalytics = onOpenAnalytics,
                 onOpenDeveloperSettings = onOpenDeveloperSettings,
                 onOpenLabs = onOpenLabs,
             )
@@ -258,7 +256,6 @@ private fun AppSettingsSection(
 private fun ColumnScope.GeneralSection(
     state: PreferencesRootState,
     onOpenAbout: () -> Unit,
-    onOpenAnalytics: () -> Unit,
     onOpenLabs: () -> Unit,
     onOpenDeveloperSettings: () -> Unit,
 ) {
@@ -266,13 +263,6 @@ private fun ColumnScope.GeneralSection(
         thickness = 1.dp,
         color = ElementTheme.colors.bgSubtleSecondary,
     )
-    if (state.showAnalyticsSettings) {
-        ListItem(
-            content = { Text(stringResource(id = CommonStrings.common_analytics)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Chart())),
-            onClick = onOpenAnalytics,
-        )
-    }
     if (state.showLabsItem) {
         ListItem(
             content = { Text(stringResource(id = R.string.screen_labs_title)) },
@@ -342,7 +332,6 @@ private fun ContentToPreview(state: PreferencesRootState) {
         onBackClick = {},
         onAddAccountClick = {},
         onSwitchToSession = {},
-        onOpenAnalytics = {},
         onOpenDeveloperSettings = {},
         onOpenLocationSettings = {},
         onOpenMediaSettings = {},

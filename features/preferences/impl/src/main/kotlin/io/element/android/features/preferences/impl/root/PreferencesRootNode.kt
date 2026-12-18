@@ -37,7 +37,6 @@ class PreferencesRootNode(
     interface Callback : PreferencesAccountCallback, Plugin {
         fun navigateToAddAccount()
         fun navigateToSession(sessionId: SessionId)
-        fun navigateToAnalyticsSettings()
         fun navigateToAbout()
         fun navigateToDeveloperSettings()
         fun navigateToMessageTextSize()
@@ -76,7 +75,6 @@ class PreferencesRootNode(
             onBackClick = this::navigateUp,
             onAddAccountClick = callback::navigateToAddAccount,
             onSwitchToSession = callback::navigateToSession,
-            onOpenAnalytics = callback::navigateToAnalyticsSettings,
             onOpenAbout = callback::navigateToAbout,
             onOpenDeveloperSettings = callback::navigateToDeveloperSettings,
             onOpenMediaSettings = callback::navigateToMediaSettings,

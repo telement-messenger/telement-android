@@ -300,34 +300,6 @@ class PreferencesRootViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `click on Analytics invokes the expected callback`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
-        ensureCalledOnce { callback ->
-            setView(
-                aPreferencesRootState(
-                    showAnalyticsSettings = true,
-                    eventSink = eventsRecorder,
-                ),
-                onOpenAnalytics = callback,
-            )
-            val text = activity!!.getString(CommonStrings.common_analytics)
-            onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
-        }
-    }
-
-    @Test
-    fun `when showAnalyticsSettings is false, item is not shown`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
-        setView(
-            aPreferencesRootState(
-                showAnalyticsSettings = false,
-                eventSink = eventsRecorder,
-            ),
-        )
-        onNodeWithText(activity!!.getString(CommonStrings.common_analytics)).assertDoesNotExist()
-    }
-
-    @Test
     fun `click on Labs invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
@@ -430,7 +402,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onBackClick: () -> Unit = EnsureNeverCalled(),
     onAddAccountClick: () -> Unit = EnsureNeverCalled(),
     onSwitchToSession: (SessionId) -> Unit = EnsureNeverCalledWithParam(),
-    onOpenAnalytics: () -> Unit = EnsureNeverCalled(),
     onOpenLockScreenSettings: () -> Unit = EnsureNeverCalled(),
     onOpenAbout: () -> Unit = EnsureNeverCalled(),
     onOpenDeveloperSettings: () -> Unit = EnsureNeverCalled(),
@@ -454,7 +425,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onBackClick = onBackClick,
             onAddAccountClick = onAddAccountClick,
             onSwitchToSession = onSwitchToSession,
-            onOpenAnalytics = onOpenAnalytics,
             onOpenMessageTextSize = onOpenMessageTextSize,
             onOpenLockScreenSettings = onOpenLockScreenSettings,
             onOpenAbout = onOpenAbout,
