@@ -1,0 +1,208 @@
+# Telement (Android)
+
+Telement Android is a fork of [Element X Android](https://github.com/element-hq/element-x-android) restyled after
+Telegram for Android. It is the Android port of [Telement Desktop](https://git.hloth.dev/telement/telement-desktop).
+
+The [parity specification](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/README.md) in the
+Desktop repository is the contract: one entry per feature (`TL-…` IDs), with its behavior, data formats and tests, and
+the milestones both ports follow. Product decisions live there, not here. This file holds what is specific to this
+repository: its rules, Android-only decisions and the upstream merge log.
+
+Upstream documentation ([README.md](./README.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [AGENTS.md](./AGENTS.md),
+[docs/](./docs)) applies unless this file says otherwise. This file overrides upstream on:
+
+- pull requests: there are no GitHub pull requests, PR labels or changelog entries for Telement work;
+- strings: Telement's strings don't go through `temporary.xml` or Localazy (see [strings](#changing-upstream-code));
+- screenshots: see [screenshot baselines](#changing-upstream-code).
+
+## Remotes and branches
+
+| Name             | What                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `origin`         | The Telement repository (Forgejo).                                                           |
+| `upstream`       | [element-hq/element-x-android](https://github.com/element-hq/element-x-android). Fetch only. |
+| `main`           | Default branch: the latest merged upstream release plus all Telement work.                   |
+| `feature/<name>` | Work in progress, branched off `main`.                                                       |
+
+- `origin` is [telement/telement-android](https://git.hloth.dev/telement/telement-android)
+  (`ssh://git@git.hloth.dev/telement/telement-android.git`).
+- `upstream` is fetch only. Make pushing to it impossible once per clone:
+  `git remote set-url --push upstream no_push`.
+- `main` takes upstream **release tags** (`vX.Y.Z`, Element X's calendar versions such as `v26.12.3`) through signed
+  merge commits, never upstream `develop`.
+- No local branch mirrors upstream. Use `upstream/develop` and the tags.
+- Feature branches rebase onto `main` and fast-forward, so history stays linear between upstream merges.
+
+Useful views of the fork:
+
+```sh
+# Last upstream release merged into main
+git tag --merged main --sort=-v:refname --list 'v[0-9]*' | head -1
+# Every Telement commit, and the total Telement diff, relative to that release
+git log --no-merges v26.12.3..main
+git diff v26.12.3 main
+```
+
+Why release tags and merges, not `develop` and rebases: see Desktop's
+[Remotes and branches](https://git.hloth.dev/telement/telement-desktop/src/branch/main/TELEMENT.md#remotes-and-branches).
+The same reasons hold here: an Element X release is a tested pairing of the app and its Rust SDK (`sdk-android` in
+`gradle/libs.versions.toml`), upstream's changelog then describes what Telement ships, and a merge resolves each
+conflict once without rewriting published, signed history.
+
+## Syncing with upstream
+
+One-time local setup:
+
+```sh
+git config rerere.enabled true          # reuse conflict resolutions across merges and trial merges
+git config merge.conflictStyle zdiff3   # show the common ancestor inside conflict markers
+```
+
+For each upstream release:
+
+```sh
+git fetch upstream --tags
+git switch main
+git merge-tree --write-tree --name-only main vX.Y.Z   # preview conflicting files; changes nothing
+git merge --no-ff -S299E9A450132A28C -m "Merge upstream vX.Y.Z" vX.Y.Z
+```
+
+Then build and test with the [local build](#local-builds) settings: `:app:assembleGplayDebug`, `:tests:konsist:test`
+and the unit tests of the modules Telement changed.
+
+- Take upstream's version of every `localazy.xml`, and the screenshot baselines of screens Telement doesn't change.
+- Files Telement deleted stay deleted (see [Removed from upstream](#removed-from-upstream)); delete them again if the
+  merge brings them back, and drop new upstream code that uses them.
+- Add an entry to the [upstream merge log](#upstream-merge-log) with how the conflicts were resolved and anything
+  surprising.
+
+Between releases, preview the next merge's conflicts:
+
+```sh
+git fetch upstream
+git merge-tree --write-tree --name-only main upstream/develop
+```
+
+### Git LFS
+
+Paparazzi baselines (`tests/uitests/src/test/snapshots/images`), Compound's screenshots, some docs images and test
+assets are in Git LFS (`.gitattributes`). The Telement server holds only the current tree's LFS objects, not those of
+upstream's older history, which this clone doesn't have either. `.lfsconfig` sets `lfs.allowincompletepush`, so a push
+of commits whose history references LFS objects missing locally doesn't fail.
+
+## Commits, tags and upstream contributions
+
+- One concern per commit. Every commit compiles and passes the unit tests of the modules it touches.
+- The message is one imperative line, without a conventional-commit prefix, body or trailer (no `Co-Authored-By`).
+- Keep history linear; fold a fix into the commit it fixes unless that commit is already pushed.
+- Sign every commit and tag with an explicit key: `git commit -S299E9A450132A28C`, `git tag -s -u 299E9A450132A28C`.
+- New files carry the author as copyright holder and `AGPL-3.0-only OR GPL-3.0-only`, without Element's commercial
+  option. Leave headers on existing files alone. Kotlin and Kotlin script:
+
+    ```
+    /*
+     * Copyright 2026 Viktor Shchelochkov
+     *
+     * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+     * Please see LICENSE files in the repository root for full details.
+     */
+    ```
+
+    XML (after the `<?xml …?>` declaration, as upstream's files do):
+
+    ```
+    <!--
+      ~ Copyright 2026 Viktor Shchelochkov
+      ~
+      ~ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+      ~ Please see LICENSE files in the repository root for full details.
+      -->
+    ```
+
+    Shell: the same lines as `#` comments.
+
+- Fixes that also apply to Element X go upstream only when they are critical or security fixes, prepared by the
+  maintainer in a separate clone of upstream, never from this repository.
+
+### Versions and release tags
+
+- Tag the released `main` commit `telement-android-v<version>` (the porting guide's recommendation, open question 5),
+  for example `git tag -s -u 299E9A450132A28C -m "Telement Android v26.12.3-1" telement-android-v26.12.3-1`.
+- Plain `vX.Y.Z` names belong to upstream: `git fetch upstream` puts its tags in the same local namespace. Push tags by
+  name; `git push --tags` would also push every upstream tag to origin.
+- Element's release scripts (`tools/release/release.sh`, `releaseV2.sh`, `gplay_release.sh`) publish to Element's Play
+  listing and write Element's fastlane changelogs. Don't run them.
+
+## Local builds
+
+Use JDK 21 (here from Homebrew) and keep Gradle within the machine's memory, one Gradle invocation at a time:
+
+```sh
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+./gradlew --max-workers=4 -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+    -Pkotlin.daemon.jvmargs=-Xmx2g --console=plain <tasks>
+./gradlew --stop   # when done
+```
+
+## Changing upstream code
+
+Every upstream merge is reviewed by hand, so Telement doesn't keep unused code just to ease merges
+([TL-FND-002](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-002-fork-principles-delete-what-telement-replaces-hardcode-telements-choices)).
+
+1. **Remove what Telement doesn't use.** When Telement replaces or drops an upstream feature, delete its code with its
+   tests, fakes, previews, DI bindings, navigation targets, Gradle includes and dependencies, and the docs that describe
+   it. Never hide it behind a feature flag, a `BuildTimeConfig` switch or a config value. The same goes for analytics,
+   metrics and anything that contacts Element's servers.
+2. **Hardcode Telement's choices.** Write behavior Telement always wants into the code. A `FeatureFlags.kt` or Labs
+   feature Telement needs is turned on in code.
+3. **Touch no more than the change needs.** Don't reformat, reorder or rename upstream code around a change.
+4. **Mark each modified upstream file once**, at the changed or added code: `// Telement: <why>` in Kotlin and Kotlin
+   script, `<!-- Telement: <why> -->` in XML, `# Telement: <why>` in shell, TOML and properties files. A file with only
+   deleted lines needs no marker. Whole deleted files and modules are listed under
+   [Removed from upstream](#removed-from-upstream) in the same commit.
+5. **Telement's own code goes in `telement` folders** (see [module and package layout](#module-and-package-layout)).
+6. **Strings.** Never edit a `localazy.xml`; every merge takes it from upstream. Telement's strings are named
+   `telement_<group>_<key>` and live in `:telement:libraries:ui-strings`, not in `temporary.xml`.
+7. **Screenshot baselines.** A commit that deletes a preview deletes its baselines (renumbered preview indices
+   included). Baselines of changed or new previews are recorded in one batch, never per commit.
+8. **Spec items.** A commit that removes or changes what a parity entry covers adds its rows to
+   [Removed from upstream](#removed-from-upstream), the [decision log](#decision-log) or [known gaps](#known-gaps) in
+   the same commit.
+
+### Module and package layout
+
+- Telement's own Gradle modules live under `telement/` at the repository root and are included as `:telement:…`:
+    - `telement/appconfig` (`:telement:appconfig`);
+    - `telement/features/<name>/{api,impl,test}` (`:telement:features:<name>:…`);
+    - `telement/libraries/<name>[/{api,impl,test}]`, such as `telement/libraries/ui-strings`.
+- Folders that aren't Gradle modules, such as `telement/branding/` (icon source and script), live there too.
+- Their Kotlin package root is `dev.hloth.telement`: `dev.hloth.telement.appconfig`,
+  `dev.hloth.telement.features.<name>.impl`, `dev.hloth.telement.libraries.<name>`.
+- A Telement file that has to sit inside an upstream module (a test of upstream code, or a class an upstream mechanism
+  needs there) goes in a `telement` subpackage of that module's package, such as `io.element.android.x.telement`.
+- Upstream namespaces and packages stay, including the app's `io.element.android.x`.
+
+## Branding
+
+## License
+
+## Removed from upstream
+
+## Known gaps
+
+## Decision log
+
+| Date       | Decision                                                                                                                                                           | Details                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| 2026-12-18 | The app ID is `dev.hloth.telement`; debug and nightly keep Element X's `.debug` and `.nightly` suffixes.                                                           | TL-FND-004                           |
+| 2026-12-18 | No release before the last milestone. Store listing, Rust and Element Call notices, release signing and Paparazzi recording wait for it.                           | TL-FND-012, TL-FND-013               |
+| 2026-12-18 | Push stays as Element X has it until Milestone 2; only the pusher app ID changes.                                                                                  | TL-FND-010, TL-NTF-016               |
+| 2026-12-18 | Element X's Element Classic session import is deleted.                                                                                                             | TL-FND-018                           |
+| 2026-12-18 | Logs are exported from Settings › Developer options › View logs, file by file, with no new strings.                                                            | TL-FND-017                           |
+| 2026-12-18 | Telement's modules are under `telement/` with package root `dev.hloth.telement`; files in upstream modules use a `telement` subpackage. Default, owner may revise. | [Layout](#module-and-package-layout) |
+| 2026-12-18 | Debug and nightly use the same Telement icon. Default, owner may revise.                                                                                           | TL-FND-008                           |
+| 2026-12-18 | Maps stay off in builds without a MapTiler key. Default, owner may revise.                                                                                         | TL-FND-009, TL-FND-011               |
+
+## Upstream merge log
+
+- `v26.12.3`: the fork point. `main` is the tag plus the `.lfsconfig` commit.
