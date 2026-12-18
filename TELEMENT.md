@@ -317,6 +317,17 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   lists (room IDs only). `VoiceMessageException.PermissionMissing`, which was only built to be reported, goes too.
   Deleted: `appnav/…/di/TimelineBindings.kt` (the room graph's send-message watcher) and
   `services/appnavstate/api/…/IntentNavigationExtras.kt` (the flag that marked a room opened from a notification).
+- TL-FND-015, TL-DAT-014, TL-DAT-018, TL-DAT-019: PostHog (`com.posthog:posthog-android`), which sent the events to
+  Element's `posthog.element.io` from release builds and `posthog.element.dev` from debug and nightly ones (or to
+  `BuildTimeConfig.SERVICES_POSTHOG_HOST` with `SERVICES_POSTHOG_APIKEY` in enterprise builds), and the analytics event
+  plan (`com.github.matrix-org:matrix-analytics-events`, with its JitPack filter and licensee exception); the analytics
+  service with its build switch (`ModulesConfig.analyticsConfig`), its consent store (the `vector_analytics` DataStore,
+  whose analytics ID nothing ever filled) and the SDK's Sentry logging switch and spans; `BuildMeta.isElement()`, the R8
+  rule PostHog needed and the "Sync analytics plan" section of `docs/pull_request.md`. Deleted: the `services/analytics`
+  (api, impl, noop, test) and `services/analyticsproviders` (api, posthog, test) modules,
+  `plugins/…/config/AnalyticsConfig.kt`, `libraries/core/…/extensions/BuildMeta.kt`,
+  `libraries/matrix/impl/…/analytics/RustAnalyticsSdkManager.kt` and `RustAnalyticsSdkSpan.kt`,
+  `libraries/matrix/test/…/analytics/FakeAnalyticsSdkManager.kt`.
 
 ## Known gaps
 

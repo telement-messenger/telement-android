@@ -8,9 +8,6 @@
 
 package extension
 
-import ModulesConfig
-import config.AnalyticsConfig
-import isEnterpriseBuild
 import org.gradle.accessors.dm.LibrariesForLibs
 import org.gradle.api.Action
 import org.gradle.api.Project
@@ -125,26 +122,8 @@ fun DependencyHandlerScope.allLibrariesImpl() {
     implementation(project(":libraries:emoji:impl"))
 }
 
-fun DependencyHandlerScope.allServicesImpl(project: Project) {
-    when (val analyticsConfig = ModulesConfig.analyticsConfig(project.isEnterpriseBuild)) {
-        AnalyticsConfig.Disabled -> {
-            implementation(project(":services:analytics:noop"))
-        }
-        is AnalyticsConfig.Enabled -> {
-            implementation(project(":services:analytics:impl"))
-            if (analyticsConfig.withPosthog) {
-                // F-Droid builds must not include PostHog, see https://github.com/element-hq/element-x-android/issues/7801
-                val posthogConfigurationName = if (project.configurations.findByName("gplayImplementation") != null) {
-                    "gplayImplementation"
-                } else {
-                    // Modules without the store flavors, e.g. tests:uitests
-                    "implementation"
-                }
-                add(posthogConfigurationName, project(":services:analyticsproviders:posthog"))
-            }
-        }
-    }
-
+// Telement: no analytics services, which were the only ones chosen by build config (TL-FND-015)
+fun DependencyHandlerScope.allServicesImpl() {
     implementation(project(":services:apperror:impl"))
     implementation(project(":services:appnavstate:impl"))
     implementation(project(":services:toolbox:impl"))

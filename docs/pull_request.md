@@ -17,7 +17,6 @@
     * [Bots](#bots)
       * [Renovate](#renovate)
       * [Gradle wrapper](#gradle-wrapper)
-      * [Sync analytics plan](#sync-analytics-plan)
 * [Reviewing PR](#reviewing-pr)
   * [Who can review pull requests?](#who-can-review-pull-requests)
   * [What to have in mind when reviewing a PR](#what-to-have-in-mind-when-reviewing-a-pr)
@@ -152,10 +151,6 @@ For some reasons (like for instance a change in package declaration) the tool so
 
 `Update Gradle Wrapper` is a tool which can create PR to upgrade our gradle.properties file.
 Review such PR is the same recipe than for PR from Dependabot
-
-##### Sync analytics plan
-
-This tools imports any update in the analytics plan. See instruction in the PR itself to handle it.
 
 ## Reviewing PR
 

@@ -39,11 +39,6 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
-# Needed for Posthog
--keepclassmembers class android.view.JavaViewSpy {
-    static int windowAttachCount(android.view.View);
-}
-
 # Keep LogSessionId class and related classes (https://github.com/androidx/media/issues/2535)
 -keep class android.media.metrics.LogSessionId { *; }
 -keep class android.media.metrics.** { *; }

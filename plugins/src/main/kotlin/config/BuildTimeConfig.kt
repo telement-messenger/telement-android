@@ -22,8 +22,6 @@ object BuildTimeConfig {
     val SERVICES_MAPTILER_APIKEY: String? = null
     val SERVICES_MAPTILER_LIGHT_MAPID: String? = null
     val SERVICES_MAPTILER_DARK_MAPID: String? = null
-    val SERVICES_POSTHOG_HOST: String? = null
-    val SERVICES_POSTHOG_APIKEY: String? = null
     const val PUSH_CONFIG_INCLUDE_FIREBASE: Boolean = true
     const val PUSH_CONFIG_INCLUDE_UNIFIED_PUSH: Boolean = true
     const val PUSHER_APP_ID_RELEASE = "dev.hloth.telement.android"

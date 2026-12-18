@@ -236,7 +236,7 @@ setupDependencyInjection(generateNodeFactories = false)
 
 dependencies {
     allLibrariesImpl()
-    allServicesImpl(project)
+    allServicesImpl()
     if (isEnterpriseBuild) {
         allEnterpriseImpl(project)
         implementation(projects.appicon.enterprise)
@@ -292,7 +292,6 @@ licensee {
     allowUrl("https://asm.ow2.io/license.html")
     allowUrl("https://www.gnu.org/licenses/agpl-3.0.txt")
     allowUrl("https://github.com/mhssn95/compose-color-picker/blob/main/LICENSE")
-    ignoreDependencies("com.github.matrix-org", "matrix-analytics-events")
     // Ignore dependency that are not third-party licenses to us.
     ignoreDependencies(groupId = "io.element.android")
     // The rustls-platform-verifier dependency does not provide a license file in their maven repo, but there are MIT and Apache licenses in
