@@ -345,6 +345,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   Deleted, with their tests: `features/login/impl/…/classic/` and `screens/classic/`, the Element and Element Pro
   logos those screens showed (`element_foss_logo.png`, `element_pro_logo.png`),
   `libraries/androidutils/…/service/ServiceBinder.kt` and `libraries/matrix/api/…/auth/ElementClassicSession.kt`.
+- TL-FND-009, TL-DAT-014: Element's Copyright, Acceptable use policy and Privacy policy links in Settings › About
+  (`https://element.io/copyright`, `https://element.io/acceptable-use-policy-terms` and `https://element.io/privacy`),
+  with their build config fields and `BuildTimeConfig.URL_COPYRIGHT`, `URL_ACCEPTABLE_USE` and `URL_PRIVACY`. About
+  keeps Open source licenses. Deleted, with their test: `features/preferences/impl/…/about/ElementLegal.kt`,
+  `AboutPresenter.kt`, `AboutState.kt` and `AboutStatePreviewParam.kt`.
 
 ## Known gaps
 

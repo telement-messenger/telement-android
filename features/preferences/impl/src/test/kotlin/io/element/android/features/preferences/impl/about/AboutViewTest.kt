@@ -16,10 +16,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
-import io.element.android.tests.testutils.EnsureNeverCalledWithParam
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
-import io.element.android.tests.testutils.ensureCalledOnceWithParam
 import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
@@ -29,7 +27,6 @@ class AboutViewTest : RobolectricTest() {
     fun `clicking on back invokes back callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
             setAboutView(
-                anAboutState(),
                 onBackClick = callback,
             )
             pressBack()
@@ -37,22 +34,9 @@ class AboutViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `clicking on an item invokes the expected callback`() = runAndroidComposeUiTest {
-        val state = anAboutState()
-        ensureCalledOnceWithParam(state.elementLegals.first()) { callback ->
-            setAboutView(
-                state,
-                onElementLegalClick = callback,
-            )
-            clickOn(state.elementLegals.first().titleRes)
-        }
-    }
-
-    @Test
     fun `clicking on the open source licenses invokes the expected callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
             setAboutView(
-                anAboutState(),
                 onOpenSourceLicensesClick = callback,
             )
             clickOn(CommonStrings.common_open_source_licenses)
@@ -60,16 +44,12 @@ class AboutViewTest : RobolectricTest() {
     }
 }
 
-private fun AndroidComposeUiTest<ComponentActivity>.setAboutView(
-    state: AboutState,
-    onElementLegalClick: (ElementLegal) -> Unit = EnsureNeverCalledWithParam(),
+private fun AndroidComposeUiTest<ComponentActivity>.setAboutView( // Telement: no state, as Element's legal links are gone (TL-FND-009)
     onOpenSourceLicensesClick: () -> Unit = EnsureNeverCalled(),
     onBackClick: () -> Unit = EnsureNeverCalled(),
 ) {
     setContent {
         AboutView(
-            state = state,
-            onElementLegalClick = onElementLegalClick,
             onOpenSourceLicensesClick = onOpenSourceLicensesClick,
             onBackClick = onBackClick,
         )

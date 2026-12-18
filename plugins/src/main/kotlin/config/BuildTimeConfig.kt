@@ -15,9 +15,6 @@ object BuildTimeConfig {
     const val METADATA_HOST_REVERSED = "dev.hloth.telement"
     const val URL_WEBSITE = "https://telement.hloth.dev"
     const val URL_LOGO = "https://telement.hloth.dev/logo.png"
-    val URL_COPYRIGHT: String? = null
-    val URL_ACCEPTABLE_USE: String? = null
-    val URL_PRIVACY: String? = null
     val SERVICES_MAPTILER_BASE_URL: String? = null
     val SERVICES_MAPTILER_APIKEY: String? = null
     val SERVICES_MAPTILER_LIGHT_MAPID: String? = null

@@ -66,9 +66,6 @@ appId: ${MAESTRO_APP_ID}
       text: "About"
 - tapOn:
     text: "About"
-- assertVisible: "Copyright"
-- assertVisible: "Acceptable use policy"
-- assertVisible: "Privacy policy"
 - back
 
 - scrollUntilVisible:
