@@ -23,7 +23,6 @@ import extension.buildConfigFieldStr
 import extension.environmentOrGradleValue
 import extension.locales
 import extension.setupDependencyInjection
-import extension.setupSentryMappingUpload
 import extension.testCommonDependencies
 import java.util.Locale
 
@@ -232,9 +231,6 @@ androidComponents {
     val reportingExtension: ReportingExtension = project.extensions.getByType(ReportingExtension::class.java)
     configureLicensesTasks(reportingExtension)
 }
-
-// Upload the R8 mapping file to Sentry, for GPlay release and nightly builds built on the CI.
-setupSentryMappingUpload()
 
 setupDependencyInjection(generateNodeFactories = false)
 

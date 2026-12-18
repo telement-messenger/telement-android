@@ -258,6 +258,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   the user (`libraries/matrix/impl/…/telement/widget/RageshakeRequestCapabilities.kt`).
 - TL-FND-016: the Rust SDK's Sentry configuration (`TracingConfiguration.sdkSentryDsn` and `AppBindings.sentrySdkDsn`,
   filled from `ELEMENT_SDK_SENTRY_DSN`); `RustTracingService` passes the SDK no `SentryConfig`.
+- TL-FND-016, TL-DAT-018: the Sentry crash reporter (its DSN from `ELEMENT_ANDROID_SENTRY_DSN` or `local.properties`)
+  and the Sentry Gradle plugin, which uploaded R8 mappings to `https://sentry.tools.element.io` when `SENTRY_AUTH_TOKEN`
+  was set; `BuildTimeConfig.SERVICES_SENTRY_DSN` and `SERVICES_SENTRY_DSN_RUST`, `AnalyticsConfig.withSentry`, and the
+  `sentry` and `sentry_gradle_plugin` version catalog entries. Deleted: the `services/analyticsproviders/sentry` module,
+  `plugins/src/main/kotlin/extension/SentryExtensions.kt`, `libraries/di/…/identifiers/SentryDsn.kt` and
+  `SentrySdkDsn.kt`, `services/analytics/noop/…/di/NoopAnalyticsBindingContainer.kt` and `docs/analytics.md`.
 
 ## Known gaps
 

@@ -11,10 +11,10 @@ package config
 sealed interface AnalyticsConfig {
     data class Enabled(
         val withPosthog: Boolean,
-        val withSentry: Boolean,
     ) : AnalyticsConfig {
         init {
-            require(withPosthog || withSentry) {
+            // Telement: PostHog is the only analytics provider left (TL-FND-016)
+            require(withPosthog) {
                 "At least one analytics provider must be enabled"
             }
         }

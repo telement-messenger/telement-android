@@ -143,9 +143,6 @@ fun DependencyHandlerScope.allServicesImpl(project: Project) {
                 }
                 add(posthogConfigurationName, project(":services:analyticsproviders:posthog"))
             }
-            if (analyticsConfig.withSentry) {
-                implementation(project(":services:analyticsproviders:sentry"))
-            }
         }
     }
 
