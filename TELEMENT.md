@@ -337,6 +337,14 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   (`EnterpriseService.isElementProEnforced`), the "Element Pro required" dialog with its Google Play link to
   `io.element.enterprise` (`openGooglePlay`), and `MatrixQrCodeLoginData.serverName`, which only this check read.
   Deleted file: `libraries/matrix/impl/…/auth/qrlogin/SdkQrCodeLoginDataTest.kt`.
+- TL-FND-018, TL-DAT-018: Element X's Element Classic session import (owner, 2026-12-18): the binding to Element
+  Classic's importer service (`im.vector.app` and its `.debug` and `.nightly` variants, with the package query and
+  `BuildConfig.elementClassicPackage`), the "Welcome back" screen that offered to sign in to Element Classic's account,
+  the import of its secrets after signing in (`MatrixAuthenticationService.setElementClassicSession` and
+  `doSecretsContainBackupKey`), and the steps that sent the user to Element Classic to turn on key storage first.
+  Deleted, with their tests: `features/login/impl/…/classic/` and `screens/classic/`, the Element and Element Pro
+  logos those screens showed (`element_foss_logo.png`, `element_pro_logo.png`),
+  `libraries/androidutils/…/service/ServiceBinder.kt` and `libraries/matrix/api/…/auth/ElementClassicSession.kt`.
 
 ## Known gaps
 
@@ -350,7 +358,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   Default" and "Element Fade" notification sounds.
 - Upstream strings of features Telement removed stay in `localazy.xml`, which Telement never edits; nothing uses them
   and lint ignores them there. Among them are the "Element Pro required" error
-  (`screen_change_server_error_element_pro_required_*`), which TL-FND-005 says to delete.
+  (`screen_change_server_error_element_pro_required_*`) and the Element Classic import's `screen_missing_key_backup_*`
+  and `screen_onboarding_welcome_back`, which TL-FND-005 says to delete.
 - OAuth login hasn't been tried against a server yet. The consent page shows `https://telement.hloth.dev/logo.png`,
   which must be served, and links to the site's root (TL-SEC-001).
 - `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow

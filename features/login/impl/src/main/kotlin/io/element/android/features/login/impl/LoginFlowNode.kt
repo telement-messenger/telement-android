@@ -22,7 +22,6 @@ import com.bumble.appyx.core.plugin.Plugin
 import com.bumble.appyx.navmodel.backstack.BackStack
 import com.bumble.appyx.navmodel.backstack.operation.pop
 import com.bumble.appyx.navmodel.backstack.operation.push
-import com.bumble.appyx.navmodel.backstack.operation.replace
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
@@ -30,10 +29,8 @@ import io.element.android.annotations.ContributesNode
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.login.api.LoginEntryPoint
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
-import io.element.android.features.login.impl.classic.ElementClassicConnection
 import io.element.android.features.login.impl.qrcode.QrCodeLoginFlowNode
 import io.element.android.features.login.impl.screens.chooseaccountprovider.ChooseAccountProviderNode
-import io.element.android.features.login.impl.screens.classic.ClassicFlowNode
 import io.element.android.features.login.impl.screens.confirmaccountprovider.ConfirmAccountProviderNode
 import io.element.android.features.login.impl.screens.loginpassword.LoginPasswordNode
 import io.element.android.features.login.impl.screens.onboarding.OnBoardingNode
@@ -61,11 +58,10 @@ class LoginFlowNode(
     private val oAuthActionFlow: OAuthActionFlow,
     @AppCoroutineScope
     private val appCoroutineScope: CoroutineScope,
-    private val elementClassicConnection: ElementClassicConnection,
     private val preferencesEntryPoint: PreferencesEntryPoint,
 ) : BaseFlowNode<LoginFlowNode.NavTarget>(
     backstack = BackStack(
-        initialElement = NavTarget.CheckClassicFlow,
+        initialElement = NavTarget.OnBoarding(showBackButton = false), // Telement: no Element Classic session to check first (TL-FND-018)
         savedStateMap = buildContext.savedStateMap,
     ),
     buildContext = buildContext,
@@ -98,9 +94,6 @@ class LoginFlowNode(
 
     sealed interface NavTarget : Parcelable {
         @Parcelize
-        data object CheckClassicFlow : NavTarget
-
-        @Parcelize
         data class OnBoarding(
             val showBackButton: Boolean,
         ) : NavTarget
@@ -127,26 +120,6 @@ class LoginFlowNode(
 
     override fun resolve(navTarget: NavTarget, buildContext: BuildContext): Node {
         return when (navTarget) {
-            NavTarget.CheckClassicFlow -> {
-                val callback = object : ClassicFlowNode.Callback {
-                    override fun navigateToOnBoarding(allowBackNavigation: Boolean) {
-                        if (allowBackNavigation) {
-                            backstack.push(NavTarget.OnBoarding(showBackButton = true))
-                        } else {
-                            backstack.replace(NavTarget.OnBoarding(showBackButton = false))
-                        }
-                    }
-
-                    override fun navigateToLoginPassword() {
-                        backstack.push(NavTarget.LoginPassword())
-                    }
-
-                    override fun navigateToOAuth(oAuthDetails: OAuthDetails) {
-                        navigateToMas(oAuthDetails)
-                    }
-                }
-                createNode<ClassicFlowNode>(buildContext, listOf(callback))
-            }
             is NavTarget.OnBoarding -> {
                 val callback = object : OnBoardingNode.Callback {
                     override fun navigateToSignUpFlow() {
@@ -261,13 +234,6 @@ class LoginFlowNode(
     override fun View(modifier: Modifier) {
         activity = requireNotNull(LocalActivity.current)
         darkTheme = !ElementTheme.isLightTheme
-
-        DisposableEffect(Unit) {
-            elementClassicConnection.start()
-            onDispose {
-                elementClassicConnection.stop()
-            }
-        }
 
         DisposableEffect(Unit) {
             onDispose {

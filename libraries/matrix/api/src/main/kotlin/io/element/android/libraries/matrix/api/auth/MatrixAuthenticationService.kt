@@ -13,10 +13,9 @@ import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.auth.qrlogin.MatrixQrCodeLoginData
 import io.element.android.libraries.matrix.api.auth.qrlogin.QrCodeLoginStep
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.core.UserId
 
 /**
- * Creates and restores sessions: password login, OAuth login, QR code login, and importing a session from another client.
+ * Creates and restores sessions: password login, OAuth login and QR code login.
  *
  * [setHomeserver] must be called before any login attempt, since it is what tells the SDK which server to authenticate against.
  * Every successful login stores the session and notifies the listeners registered through [listenToNewMatrixClients].
@@ -64,27 +63,7 @@ interface MatrixAuthenticationService {
     /**
      * Cancel OAuth login sequence.
      */
-    suspend fun cancelOAuthLogin(): Result<Unit>
-
-    /**
-     * Set the existing data about Element Classic session, if any.
-     *
-     * @param session the session found in a local Element Classic install, or `null` when there is none to migrate.
-     */
-    fun setElementClassicSession(session: ElementClassicSession?)
-
-    /**
-     * Check if the provided secrets from Element Classic session contain a key backup.
-     *
-     * @param userId the user the secrets belong to.
-     * @param secrets the raw secrets exported from Element Classic.
-     * @param backupInfo the raw backup description exported alongside them.
-     */
-    fun doSecretsContainBackupKey(
-        userId: UserId,
-        secrets: String,
-        backupInfo: String,
-    ): Boolean
+    suspend fun cancelOAuthLogin(): Result<Unit> // Telement: no session import from Element Classic (TL-FND-018)
 
     /**
      * Attempt to log in using the [callbackUrl] provided by the OAuth page.

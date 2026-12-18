@@ -1,4 +1,3 @@
-import extension.buildConfigFieldStr
 import extension.setupDependencyInjection
 import extension.testCommonDependencies
 
@@ -22,30 +21,6 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-        }
-    }
-
-    buildFeatures {
-        buildConfig = true
-    }
-
-    buildTypes {
-        val elementClassicPackageKey = "elementClassicPackage"
-        val elementClassicPackage = "im.vector.app"
-        val elementClassicPackageDebug = "$elementClassicPackage.debug"
-        val elementClassicPackageNightly = "$elementClassicPackage.nightly"
-        getByName("release") {
-            manifestPlaceholders[elementClassicPackageKey] = elementClassicPackage
-            buildConfigFieldStr(elementClassicPackageKey, elementClassicPackage)
-        }
-        getByName("debug") {
-            manifestPlaceholders[elementClassicPackageKey] = elementClassicPackageDebug
-            buildConfigFieldStr(elementClassicPackageKey, elementClassicPackageDebug)
-        }
-        register("nightly") {
-            matchingFallbacks += listOf("release")
-            manifestPlaceholders[elementClassicPackageKey] = elementClassicPackageNightly
-            buildConfigFieldStr(elementClassicPackageKey, elementClassicPackageNightly)
         }
     }
 }

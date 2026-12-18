@@ -21,7 +21,6 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.auth.AuthenticationException
-import io.element.android.libraries.matrix.api.auth.ElementClassicSession
 import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
 import io.element.android.libraries.matrix.api.auth.MatrixHomeServerDetails
 import io.element.android.libraries.matrix.api.auth.OAuthDetails
@@ -30,7 +29,6 @@ import io.element.android.libraries.matrix.api.auth.SessionRestorationException
 import io.element.android.libraries.matrix.api.auth.qrlogin.MatrixQrCodeLoginData
 import io.element.android.libraries.matrix.api.auth.qrlogin.QrCodeLoginStep
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.network.HttpClient
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.paths.UnusedSessionPathsCleaner
@@ -60,7 +58,6 @@ import org.matrix.rustcomponents.sdk.QrCodeData
 import org.matrix.rustcomponents.sdk.QrCodeDecodeException
 import org.matrix.rustcomponents.sdk.QrLoginProgress
 import org.matrix.rustcomponents.sdk.QrLoginProgressListener
-import org.matrix.rustcomponents.sdk.SecretsBundleWithUserId
 import timber.log.Timber
 import uniffi.matrix_sdk.OAuthAuthorizationData
 import kotlin.time.Duration.Companion.seconds
@@ -80,9 +77,6 @@ class RustMatrixAuthenticationService(
     private val unusedSessionPathsCleaner: UnusedSessionPathsCleaner,
     private val httpClientFactory: HttpClient.Factory,
 ) : MatrixAuthenticationService {
-    // Any existing Element Classic session that we want to try to import secrets from during login.
-    private var elementClassicSession: ElementClassicSession? = null
-
     // Passphrase which will be used for new sessions. Existing sessions will use the passphrase
     // stored in the SessionData.
     private val pendingKey by lazy { getDatabaseKey() }
@@ -191,7 +185,6 @@ class RustMatrixAuthenticationService(
                 )
                 // Ensure that the user is not already logged in with the same account
                 ensureNotAlreadyLoggedIn(client)
-                tryToImportSecretForElementClassicSession(client)
                 val sessionData = client.session()
                     .toSessionData(
                         isTokenValid = true,
@@ -205,53 +198,6 @@ class RustMatrixAuthenticationService(
                 failure.mapAuthenticationException()
             }
         }
-
-    private suspend fun tryToImportSecretForElementClassicSession(client: Client) {
-        elementClassicSession
-            ?.takeIf {
-                // Note: the SDK will also do this check
-                it.userId.value == client.userId()
-            }
-            ?.let { session ->
-                val secrets = session.secrets
-                val roomKeysVersion = session.roomKeysVersion
-                if (secrets == null || roomKeysVersion == null) {
-                    Timber.d("No secrets or roomKeysVersion found for Element Classic session ${session.userId}, skipping import")
-                } else {
-                    Timber.d("Trying to import secrets for Element Classic session ${session.userId}")
-                    runCatchingExceptions {
-                        SecretsBundleWithUserId.fromStr(
-                            userId = session.userId.value,
-                            bundle = secrets,
-                            backupInfo = roomKeysVersion,
-                        ).use { secretsBundle ->
-                            client.encryption().use { it.importSecretsBundle(secretsBundle) }
-                        }
-                    }.onFailure { failure ->
-                        Timber.e(failure, "Failed to import secrets for Element Classic session ${session.userId}")
-                    }
-                }
-            }
-    }
-
-    override fun doSecretsContainBackupKey(
-        userId: UserId,
-        secrets: String,
-        backupInfo: String,
-    ): Boolean {
-        return try {
-            SecretsBundleWithUserId.fromStr(
-                userId = userId.value,
-                bundle = secrets,
-                backupInfo = backupInfo,
-            ).use { secretsBundle ->
-                secretsBundle.containsBackupKey()
-            }
-        } catch (failure: Exception) {
-            Timber.e(failure, "Failed to parse secrets for Element Classic session $userId")
-            false
-        }
-    }
 
     override suspend fun getOAuthUrl(
         prompt: OAuthPrompt,
@@ -300,10 +246,6 @@ class RustMatrixAuthenticationService(
         }
     }
 
-    override fun setElementClassicSession(session: ElementClassicSession?) {
-        elementClassicSession = session
-    }
-
     /**
      * callbackUrl should be the `url` from `OAuthAction` (with all the parameters).
      */
@@ -320,7 +262,6 @@ class RustMatrixAuthenticationService(
                 pendingOAuthAuthorizationData = null
                 // Ensure that the user is not already logged in with the same account
                 ensureNotAlreadyLoggedIn(client)
-                tryToImportSecretForElementClassicSession(client)
                 val sessionData = client.session().toSessionData(
                     isTokenValid = true,
                     loginType = LoginType.OIDC,
