@@ -1,0 +1,15 @@
+Telement
+
+Copyright (c) 2026 Viktor Shchelochkov
+Copyright (c) 2020-2026 New Vector Ltd
+Copyright (c) 2025-2026 Element Creations Ltd.
+
+Telement is a fork of Element X Android (https://github.com/element-hq/element-x-android). The headers of its source files name further authors.
+
+Telement as a whole is licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only), whose text follows. Each source file's SPDX header states its own license: Element X Android's files also allow Element's commercial license, and Telement's own files also allow GPL-3.0-only. Telement comes with no warranty; see the license for details.
+
+The licenses of the third-party libraries in Telement are listed under Open source licenses, in About.
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+Source code: https://git.hloth.dev/telement/telement-android

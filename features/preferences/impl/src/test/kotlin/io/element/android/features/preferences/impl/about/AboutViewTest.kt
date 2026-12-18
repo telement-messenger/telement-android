@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
 import io.element.android.tests.testutils.clickOn
@@ -34,6 +35,26 @@ class AboutViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `clicking on copyright invokes the expected callback`() = runAndroidComposeUiTest {
+        ensureCalledOnce { callback ->
+            setAboutView(
+                onCopyrightClick = callback,
+            )
+            clickOn(CommonStrings.common_copyright)
+        }
+    }
+
+    @Test
+    fun `clicking on source code invokes the expected callback`() = runAndroidComposeUiTest {
+        ensureCalledOnce { callback ->
+            setAboutView(
+                onSourceCodeClick = callback,
+            )
+            clickOn(TelementStrings.telement_about_source_code)
+        }
+    }
+
+    @Test
     fun `clicking on the open source licenses invokes the expected callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
             setAboutView(
@@ -44,12 +65,17 @@ class AboutViewTest : RobolectricTest() {
     }
 }
 
-private fun AndroidComposeUiTest<ComponentActivity>.setAboutView( // Telement: no state, as Element's legal links are gone (TL-FND-009)
+// Telement: Telement's copyright, license and source code instead of Element's legal links (TL-FND-009, TL-FND-013)
+private fun AndroidComposeUiTest<ComponentActivity>.setAboutView(
+    onCopyrightClick: () -> Unit = EnsureNeverCalled(),
+    onSourceCodeClick: () -> Unit = EnsureNeverCalled(),
     onOpenSourceLicensesClick: () -> Unit = EnsureNeverCalled(),
     onBackClick: () -> Unit = EnsureNeverCalled(),
 ) {
     setContent {
         AboutView(
+            onCopyrightClick = onCopyrightClick,
+            onSourceCodeClick = onSourceCodeClick,
             onOpenSourceLicensesClick = onOpenSourceLicensesClick,
             onBackClick = onBackClick,
         )

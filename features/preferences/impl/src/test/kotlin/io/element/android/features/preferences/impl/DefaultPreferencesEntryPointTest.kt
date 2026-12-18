@@ -12,6 +12,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.testing.junit4.util.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.features.license.test.FakeTelementLicenseEntryPoint
 import io.element.android.features.deactivation.test.FakeAccountDeactivationEntryPoint
 import io.element.android.features.licenses.test.FakeOpenSourceLicensesEntryPoint
 import io.element.android.features.lockscreen.test.FakeLockScreenEntryPoint
@@ -48,6 +49,7 @@ class DefaultPreferencesEntryPointTest {
                 fileViewerEntryPoint = FakeFileViewerEntryPoint(),
                 logoutEntryPoint = FakeLogoutEntryPoint(),
                 openSourceLicensesEntryPoint = FakeOpenSourceLicensesEntryPoint(),
+                telementLicenseEntryPoint = FakeTelementLicenseEntryPoint(), // Telement: Telement's copyright and license (TL-FND-013)
                 accountDeactivationEntryPoint = FakeAccountDeactivationEntryPoint(),
             )
         }

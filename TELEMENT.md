@@ -262,6 +262,14 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   A file with Telement's header has exactly one and no `Element Creations Ltd.` line.
 - Android Studio inserts Telement's header in new files: `.idea/copyright/Telement.xml` is the default profile in
   `profiles_settings.xml`. Check what it adds; the IDE may also rewrite these files without the `Telement:` comment.
+- Settings › About lists Copyright, Source code and Open source licenses:
+    - Copyright opens Telement's license screen (`:telement:features:license`): the copyright notice
+      (`telement/features/license/impl/src/main/assets/COPYRIGHT`, which names Telement's author and Element X
+      Android's holders, New Vector Ltd and Element Creations Ltd.), then the AGPL-3.0 text. The build copies the text
+      from `LICENSE` into the module's assets as `LICENSE-AGPL-3.0`, so git holds it once.
+    - Source code, the AGPL's source offer, opens `https://git.hloth.dev/telement/telement-android`
+      (`AboutConfig.SOURCE_CODE_URL` in `:telement:appconfig`; string `telement_about_source_code`).
+    - Open source licenses is Element X's screen, fed by licensee's report of the app's Maven dependencies.
 
 ## Removed from upstream
 
@@ -427,6 +435,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   which must be served, and links to the site's root (TL-SEC-001).
 - `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow
   and Element's release scripts read it; regenerate it with `tools/manifest/aaptDump.sh` from a Telement release build.
+- Open source licenses shows each library's license name and link, not its text, and lists no works that aren't Maven
+  dependencies: the Rust crates in `libmatrix_sdk_ffi.so` and the rich text editor, Element Call's web bundle and
+  libopus. TL-FND-013 asks for every text and notice; the Rust and Element Call notices wait for the first release.
 - The Rust SDK's Sentry client is compiled into `libmatrix_sdk_ffi.so` (sdk-android). It stays off because the app
   passes no `SentryConfig` (`RustTracingService.kt`); removing it needs Telement's own SDK build (TL-FND-016). An
   upstream merge that passes the SDK a Sentry DSN again must drop it.

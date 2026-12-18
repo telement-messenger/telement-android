@@ -66,6 +66,9 @@ appId: ${MAESTRO_APP_ID}
       text: "About"
 - tapOn:
     text: "About"
+# Telement: Telement's copyright and source code instead of Element's legal links (TL-FND-009, TL-FND-013)
+- assertVisible: "Copyright"
+- assertVisible: "Source code"
 - back
 
 - scrollUntilVisible:

@@ -67,6 +67,10 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.serialization.json)
     api(projects.features.preferences.api)
+    // Telement: Telement's copyright, license and source code in About (TL-FND-013)
+    implementation(projects.telement.appconfig)
+    implementation(projects.telement.features.license.api)
+    implementation(projects.telement.libraries.uiStrings)
 
     implementation(platform(libs.network.okhttp.bom))
     implementation(libs.network.okhttp)
@@ -87,6 +91,7 @@ dependencies {
     testImplementation(projects.features.enterprise.test)
     testImplementation(projects.features.invite.test)
     testImplementation(projects.features.licenses.test)
+    testImplementation(projects.telement.features.license.test)
     testImplementation(projects.features.location.test)
     testImplementation(projects.features.lockscreen.test)
     testImplementation(projects.features.logout.test)

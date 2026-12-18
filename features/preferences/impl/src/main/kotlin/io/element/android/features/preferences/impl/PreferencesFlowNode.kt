@@ -17,6 +17,7 @@ import com.bumble.appyx.core.plugin.Plugin
 import com.bumble.appyx.navmodel.backstack.BackStack
 import com.bumble.appyx.navmodel.backstack.operation.pop
 import com.bumble.appyx.navmodel.backstack.operation.push
+import dev.hloth.telement.features.license.api.TelementLicenseEntryPoint
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
@@ -67,6 +68,7 @@ class PreferencesFlowNode(
     private val fileViewerEntryPoint: FileViewerEntryPoint,
     private val logoutEntryPoint: LogoutEntryPoint,
     private val openSourceLicensesEntryPoint: OpenSourceLicensesEntryPoint,
+    private val telementLicenseEntryPoint: TelementLicenseEntryPoint, // Telement: Telement's copyright and license, from About (TL-FND-013)
     private val accountDeactivationEntryPoint: AccountDeactivationEntryPoint,
 ) : BaseFlowNode<PreferencesFlowNode.NavTarget>(
     backstack = BackStack(
@@ -134,6 +136,9 @@ class PreferencesFlowNode(
 
         @Parcelize
         data object OssLicenses : NavTarget
+
+        @Parcelize
+        data object TelementLicense : NavTarget
     }
 
     private val callback: PreferencesEntryPoint.Callback = callback()
@@ -249,6 +254,10 @@ class PreferencesFlowNode(
             }
             NavTarget.About -> {
                 val callback = object : AboutNode.Callback {
+                    override fun navigateToTelementLicense() {
+                        backstack.push(NavTarget.TelementLicense)
+                    }
+
                     override fun navigateToOssLicenses() {
                         backstack.push(NavTarget.OssLicenses)
                     }
@@ -382,6 +391,9 @@ class PreferencesFlowNode(
             }
             is NavTarget.OssLicenses -> {
                 openSourceLicensesEntryPoint.createNode(this, buildContext)
+            }
+            is NavTarget.TelementLicense -> {
+                telementLicenseEntryPoint.createNode(this, buildContext)
             }
             NavTarget.AccountDeactivation -> {
                 accountDeactivationEntryPoint.createNode(this, buildContext)
