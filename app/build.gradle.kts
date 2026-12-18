@@ -22,6 +22,7 @@ import extension.buildConfigFieldStr
 import extension.environmentOrGradleValue
 import extension.locales
 import extension.setupDependencyInjection
+import extension.telement.allTelementImpl
 import extension.testCommonDependencies
 import java.util.Locale
 
@@ -238,6 +239,7 @@ dependencies {
     implementation(projects.features.enterprise.implFoss)
     implementation(projects.appicon.element)
     allFeaturesImpl(project)
+    allTelementImpl(project)
     implementation(projects.features.migration.api)
     implementation(projects.appnav)
     implementation(projects.appconfig)

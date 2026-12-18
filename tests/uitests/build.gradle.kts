@@ -9,6 +9,7 @@
 import extension.allFeaturesImpl
 import extension.allLibrariesImpl
 import extension.allServicesImpl
+import extension.telement.allTelementImpl
 
 plugins {
     id("io.element.android-compose-library")
@@ -47,6 +48,7 @@ dependencies {
     allLibrariesImpl()
     allServicesImpl() // Telement: no analytics services to choose for the project (TL-FND-015)
     allFeaturesImpl(project)
+    allTelementImpl(project)
     implementation(projects.appicon.element)
 
     testImplementation(libs.test.junit)

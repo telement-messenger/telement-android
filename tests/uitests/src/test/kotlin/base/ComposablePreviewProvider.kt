@@ -23,6 +23,7 @@ private val previewScanner = PreviewScanner(
     "io.element.android.appicon",
     "io.element.android.appnav",
     "io.element.android.x",
+    "dev.hloth.telement", // Telement: Telement's own modules
 )
 
 private const val SHARD_COUNT = 4

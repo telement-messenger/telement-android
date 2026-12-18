@@ -33,6 +33,7 @@ val localAarProjects = listOf(
 
 val excludedKoverSubProjects = listOf(
     ":appconfig",
+    ":telement:appconfig", // Telement: left out like :appconfig; Telement's dev.hloth.telement classes are instrumented and filtered below
     ":annotations",
     ":codegen",
     ":tests:testutils",
@@ -81,6 +82,7 @@ fun Project.setupKover() {
                 // Only instrument our own classes, it makes the instrumented tests significantly faster.
                 includedClasses.addAll(
                     "io.element.*",
+                    "dev.hloth.telement.*",
                     // JNI glue classes in :libraries:matrix:impl
                     "org.matrix.rustsdk.Android*",
                     "org.rustls.platformverifier.*",
@@ -143,6 +145,9 @@ fun Project.setupKover() {
                         $$"io.element.android.*$Metro*",
                         $$"io.element.android.*$Factory*",
                         $$"io.element.android.*$Impl*",
+                        $$"dev.hloth.telement.*$Metro*",
+                        $$"dev.hloth.telement.*$Factory*",
+                        $$"dev.hloth.telement.*$Impl*",
                     )
                     annotatedBy(
                         "androidx.compose.ui.tooling.preview.Preview",

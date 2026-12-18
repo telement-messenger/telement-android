@@ -201,6 +201,8 @@ if (gradle.startParameter.taskNames.any { it.substringAfterLast(":") == "runQual
 includeProjects(File(rootDir, "features"), ":features")
 includeProjects(File(rootDir, "libraries"), ":libraries")
 includeProjects(File(rootDir, "services"), ":services")
+// Telement: Telement's own modules, down to telement/features/<name>/{api,impl,test}
+includeProjects(File(rootDir, "telement"), ":telement", maxDepth = 2)
 
 // Uncomment to include the compound-android module as a local dependency so you can work on it locally.
 // You will also need to clone it in the specified folder.

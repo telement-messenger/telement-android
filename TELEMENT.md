@@ -208,6 +208,18 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 - A Telement file that has to sit inside an upstream module (a test of upstream code, or a class an upstream mechanism
   needs there) goes in a `telement` subpackage of that module's package, such as `io.element.android.x.telement`.
 - Upstream namespaces and packages stay, including the app's `io.element.android.x`.
+- `settings.gradle.kts` includes every folder under `telement/` that has a `build.gradle.kts`, down to
+  `telement/features/<name>/<api|impl|test>`. The app and the screenshot tests depend on every `:telement:…:impl` module
+  through `allTelementImpl` (`plugins/src/main/kotlin/extension/telement/TelementDependencies.kt`), as they do on
+  upstream's features through `allFeaturesImpl`.
+- `:telement:appconfig` holds Telement's constants, as upstream's `:appconfig` does. `:telement:libraries:ui-strings`
+  holds Telement's English strings, read through `TelementStrings` as upstream's are through `CommonStrings`.
+- Upstream checks that list `io.element.android` packages also cover `dev.hloth.telement`: the screenshot tests' preview
+  scan (`tests/uitests/…/ComposablePreviewProvider.kt`), and Kover's instrumented classes and Metro exclusions
+  (`plugins/src/main/kotlin/extension/KoverExtension.kt`, which leaves out `:telement:appconfig` as it leaves out
+  `:appconfig`). Konsist's `TelementModulesTest` checks that the Kotlin files in `telement/` are in `dev.hloth.telement`
+  packages, that the files there carry only Telement's header, and that Telement's files in upstream modules are in a
+  `telement` package.
 
 ## Branding
 
