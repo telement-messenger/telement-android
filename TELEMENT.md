@@ -243,6 +243,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   Deleted files: `docs/nightly_build.md`, `tools/release/ReleaseNotesNightly.md`.
 - TL-DAT-018: Element's installer for the Diawi builds attached to its GitHub pull requests. Deleted file:
   `tools/diawi/install_pr_build.py`.
+- TL-FND-015: the native call's PostHog client, which sent element-call-android's call analytics to Element Call's
+  PostHog project; the call stack keeps the component's no-op analytics. Deleted: the `features/callnative/posthog`
+  module, `features/callnative/api/…/analytics/CallAnalyticsClient.kt`, `features/callnative/impl/…/analytics/`
+  (`ElementXCallAnalytics`, `CallAnalyticsBindings`) and its test.
 
 ## Known gaps
 
