@@ -52,7 +52,6 @@ import io.element.android.appnav.verification.OtherSessionIncomingVerificationNo
 import io.element.android.appnav.verification.OtherSessionVerificationNode
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.login.api.LoginParams
-import io.element.android.features.login.api.accesscontrol.AccountProviderAccessControl
 import io.element.android.features.rageshake.api.bugreport.BugReportEntryPoint
 import io.element.android.features.share.api.ShareEntryPoint
 import io.element.android.features.share.api.ShareIntentData
@@ -66,9 +65,6 @@ import io.element.android.libraries.architecture.waitForChildAttached
 import io.element.android.libraries.core.coroutine.withPreviousValue
 import io.element.android.libraries.deeplink.api.DeeplinkData
 import io.element.android.libraries.di.annotations.AppCoroutineScope
-import io.element.android.libraries.featureflag.api.FeatureFlagService
-import io.element.android.libraries.featureflag.api.FeatureFlags
-import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -107,7 +103,6 @@ class RootFlowNode(
     @Assisted val buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
     private val sessionStore: SessionStore,
-    private val accountProviderAccessControl: AccountProviderAccessControl,
     private val navStateFlowFactory: RootNavStateFlowFactory,
     private val matrixSessionCache: MatrixSessionCache,
     private val presenter: RootPresenter,
@@ -117,7 +112,6 @@ class RootFlowNode(
     private val intentResolver: IntentResolver,
     private val permalinkSessionResolver: PermalinkSessionResolver,
     private val oAuthActionFlow: OAuthActionFlow,
-    private val featureFlagService: FeatureFlagService,
     private val announcementService: AnnouncementService,
     private val analyticsService: AnalyticsService,
     private val analyticsColdStartWatcher: AnalyticsColdStartWatcher,
@@ -610,39 +604,9 @@ class RootFlowNode(
                 }
                 navigateTo(resolvedIntent.deeplinkData)
             }
-            is ResolvedIntent.Login -> onLoginLink(resolvedIntent.params)
             is ResolvedIntent.OAuth -> onOAuthAction(resolvedIntent.oAuthAction)
             is ResolvedIntent.Permalink -> navigateTo(resolvedIntent.permalinkData)
             is ResolvedIntent.IncomingShare -> onIncomingShare(resolvedIntent.shareIntentData)
-        }
-    }
-
-    private suspend fun onLoginLink(params: LoginParams) {
-        val accountProvider = AccountProvider.Generic(params.accountProvider)
-        if (accountProviderAccessControl.isAllowedToConnectToAccountProvider(accountProvider)) {
-            // Is there a session already?
-            val sessions = sessionStore.getAllSessions()
-            if (sessions.isNotEmpty()) {
-                if (featureFlagService.isFeatureEnabled(FeatureFlags.MultiAccount)) {
-                    val loginHintMatrixId = params.loginHint?.removePrefix("mxid:")
-                    val existingAccount = sessions.find { it.userId == loginHintMatrixId }
-                    if (existingAccount != null) {
-                        // We have an existing account matching the login hint, ensure this is the current session
-                        sessionStore.setLatestSession(existingAccount.userId)
-                    } else {
-                        val latestSessionId = sessions.maxBy { it.lastUsageIndex }.userId
-                        attachSession(SessionId(latestSessionId))
-                        backstack.push(NavTarget.NotLoggedInFlow(params))
-                    }
-                } else {
-                    Timber.w("Login link ignored, multi account is disabled")
-                }
-            } else {
-                pendingLoginParams = params
-                switchToNotLoggedInFlow(params)
-            }
-        } else {
-            Timber.w("Login link ignored, we are not allowed to connect to the homeserver")
         }
     }
 

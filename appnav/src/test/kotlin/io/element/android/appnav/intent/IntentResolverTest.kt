@@ -13,8 +13,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.login.api.LoginParams
-import io.element.android.features.login.test.FakeLoginIntentResolver
 import io.element.android.features.share.api.ShareIntentData
 import io.element.android.features.share.api.UriToShare
 import io.element.android.features.share.test.FakeShareIntentHandler
@@ -208,7 +206,6 @@ class IntentResolverTest : RobolectricTest() {
             userId = UserId("@alice:matrix.org")
         )
         val sut = createIntentResolver(
-            loginIntentResolverResult = { null },
             permalinkParserResult = { permalinkData },
             oAuthIntentResolverResult = { null },
         )
@@ -228,7 +225,6 @@ class IntentResolverTest : RobolectricTest() {
     fun `test resolve external permalink, FallbackLink should be ignored`() {
         val sut = createIntentResolver(
             permalinkParserResult = { PermalinkData.FallbackLink(Uri.parse("https://matrix.org")) },
-            loginIntentResolverResult = { null },
             oAuthIntentResolverResult = { null },
         )
         val intent = Intent(RuntimeEnvironment.getApplication(), Activity::class.java).apply {
@@ -292,7 +288,6 @@ class IntentResolverTest : RobolectricTest() {
     fun `test resolve invalid`() {
         val sut = createIntentResolver(
             permalinkParserResult = { PermalinkData.FallbackLink(Uri.parse("https://matrix.org")) },
-            loginIntentResolverResult = { null },
             oAuthIntentResolverResult = { null },
         )
         val intent = Intent(RuntimeEnvironment.getApplication(), Activity::class.java).apply {
@@ -303,33 +298,14 @@ class IntentResolverTest : RobolectricTest() {
         assertThat(result).isNull()
     }
 
-    @Test
-    fun `test resolve login param`() {
-        val aLoginParams = LoginParams("accountProvider", null)
-        val sut = createIntentResolver(
-            loginIntentResolverResult = { aLoginParams },
-            oAuthIntentResolverResult = { null },
-        )
-        val intent = Intent(RuntimeEnvironment.getApplication(), Activity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            data = "".toUri()
-        }
-        val result = sut.resolve(intent)
-        assertThat(result).isEqualTo(ResolvedIntent.Login(aLoginParams))
-    }
-
     private fun createIntentResolver(
         deeplinkParserResult: DeeplinkData? = null,
         permalinkParserResult: (String) -> PermalinkData = { lambdaError() },
-        loginIntentResolverResult: (String) -> LoginParams? = { lambdaError() },
         oAuthIntentResolverResult: (Intent) -> OAuthAction? = { lambdaError() },
         onIncomingShareIntent: (Intent) -> ShareIntentData? = { null },
     ): IntentResolver {
         return IntentResolver(
             deeplinkParser = { deeplinkParserResult },
-            loginIntentResolver = FakeLoginIntentResolver(
-                parseResult = loginIntentResolverResult,
-            ),
             oAuthIntentResolver = FakeOAuthIntentResolver(
                 resolveResult = oAuthIntentResolverResult,
             ),

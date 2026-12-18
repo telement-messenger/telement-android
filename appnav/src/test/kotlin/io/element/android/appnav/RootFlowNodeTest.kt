@@ -31,11 +31,7 @@ import io.element.android.appnav.session.MatrixSessionCache
 import io.element.android.appnav.verification.IncomingVerificationRequestObserver
 import io.element.android.features.announcement.test.FakeAnnouncementService
 import io.element.android.features.login.api.LoginEntryPoint
-import io.element.android.features.login.api.LoginParams
-import io.element.android.features.login.api.accesscontrol.AccountProviderAccessControl
 import io.element.android.features.login.test.FakeLoginEntryPoint
-import io.element.android.features.login.test.FakeLoginIntentResolver
-import io.element.android.features.login.test.accesscontrol.FakeAccountProviderAccessControl
 import io.element.android.features.migration.test.FakeAppMigrationRunner
 import io.element.android.features.preferences.test.FakeCacheService
 import io.element.android.features.rageshake.test.FakeBugReportEntryPoint
@@ -45,8 +41,6 @@ import io.element.android.features.signedout.api.SignedOutEntryPoint
 import io.element.android.features.signedout.test.FakeSignedOutEntryPoint
 import io.element.android.libraries.accountselect.test.FakeAccountSelectEntryPoint
 import io.element.android.libraries.architecture.AssistedNodeFactory
-import io.element.android.libraries.featureflag.api.FeatureFlagService
-import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -88,18 +82,6 @@ import org.junit.Test
 
 private const val A_PERMALINK = "https://matrix.to/#/!aRoomId:domain"
 
-private const val A_LOGIN_LINK = "https://mobile.element.io/element/?account_provider=example.com&login_hint=mxid:@alice:example.com"
-
-private val A_LOGIN_PARAMS = LoginParams(
-    accountProvider = "example.com",
-    loginHint = "mxid:@alice:example.com",
-)
-
-private val A_LOGIN_ENTRY_POINT_PARAMS = LoginEntryPoint.Params(
-    accountProvider = A_LOGIN_PARAMS.accountProvider,
-    loginHint = A_LOGIN_PARAMS.loginHint,
-)
-
 class RootFlowNodeTest : RobolectricTest() {
     @get:Rule
     val instantTaskExecutorRule = InstantTaskExecutorRule()
@@ -108,97 +90,12 @@ class RootFlowNodeTest : RobolectricTest() {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `given no session, when a login link is handled before the nav state is observed, then the login params are kept`() = runTest {
-        var loginEntryPointParams: LoginEntryPoint.Params? = null
-        val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint { buildContext, params ->
-                loginEntryPointParams = params
-                node(buildContext) {}
-            },
-        )
-        rootFlowNode.parentNodeTestHelper()
-        // The intent is handled first, this is what happens when the deep link cold starts the app.
-        rootFlowNode.handleIntent(aLoginIntent())
-        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(A_LOGIN_PARAMS))
-        // Then the first nav state emission lands, it must not override the login params.
-        runCurrent()
-        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(A_LOGIN_PARAMS))
-        assertThat(loginEntryPointParams).isEqualTo(A_LOGIN_ENTRY_POINT_PARAMS)
-    }
-
-    @Test
-    fun `given no session, when a login link is handled after the nav state is observed, then the login params are applied`() = runTest {
-        var loginEntryPointParams: LoginEntryPoint.Params? = null
-        val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint { buildContext, params ->
-                loginEntryPointParams = params
-                node(buildContext) {}
-            },
-        )
-        rootFlowNode.parentNodeTestHelper()
-        // The nav state is observed first, this is what happens when the app is already running.
-        runCurrent()
-        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(null))
-        rootFlowNode.handleIntent(aLoginIntent())
-        runCurrent()
-        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(A_LOGIN_PARAMS))
-        assertThat(loginEntryPointParams).isEqualTo(A_LOGIN_ENTRY_POINT_PARAMS)
-    }
-
-    @Test
-    fun `given a session matching the login hint and multi account enabled, when a login link is handled, then the session becomes the latest one`() = runTest {
-        val setLatestSessionResult = lambdaRecorder<String, Unit> { }
-        val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint(),
-            sessionStore = InMemorySessionStore(
-                initialList = listOf(
-                    aSessionData(sessionId = "@bob:example.com"),
-                    aSessionData(sessionId = "@alice:example.com"),
-                ),
-                setLatestSessionResult = setLatestSessionResult,
-            ),
-            featureFlagService = FakeFeatureFlagService(mapOf(FeatureFlags.MultiAccount.key to true)),
-        )
-        rootFlowNode.parentNodeTestHelper()
-        rootFlowNode.handleIntent(aLoginIntent())
-        setLatestSessionResult.assertions().isCalledOnce().with(value("@alice:example.com"))
-        assertThat(rootFlowNode.backstack.activeElement).isNotEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(A_LOGIN_PARAMS))
-    }
-
-    @Test
-    fun `given a session and multi account disabled, when a login link is handled, then the login link is ignored`() = runTest {
-        val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint(),
-            sessionStore = InMemorySessionStore(
-                initialList = listOf(aSessionData(sessionId = "@alice:example.com")),
-            ),
-            featureFlagService = FakeFeatureFlagService(mapOf(FeatureFlags.MultiAccount.key to false)),
-        )
-        rootFlowNode.parentNodeTestHelper()
-        rootFlowNode.handleIntent(aLoginIntent())
-        assertThat(rootFlowNode.backstack.activeElement).isNotEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(A_LOGIN_PARAMS))
-    }
-
-    @Test
-    fun `given no session, when a login link to a not allowed account provider is handled, then the login link is ignored`() = runTest {
-        val rootFlowNode = createRootFlowNode(
-            loginEntryPoint = FakeLoginEntryPoint { buildContext, _ -> node(buildContext) {} },
-            accountProviderAccessControl = FakeAccountProviderAccessControl { false },
-        )
-        rootFlowNode.parentNodeTestHelper()
-        rootFlowNode.handleIntent(aLoginIntent())
-        runCurrent()
-        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(null))
-    }
-
-    @Test
     fun `given several sessions, when a room permalink is handled and a session has joined the room, then this session is used`() = runTest {
         val setLatestSessionResult = lambdaRecorder<String, Unit> { }
         val resolveResult = lambdaRecorder<RoomIdOrAlias, List<SessionId>, SessionId?> { _, _ -> SessionId("@bob:example.com") }
         val rootFlowNode = createRootFlowNode(
             loginEntryPoint = FakeLoginEntryPoint(),
             sessionStore = twoSessionsStore(setLatestSessionResult),
-            loginIntentResolverResult = { null },
             permalinkParser = FakePermalinkParser { aRoomLink() },
             permalinkSessionResolver = FakePermalinkSessionResolver(
                 resolveForRoomResult = { roomIdOrAlias, sessionIds -> resolveResult(roomIdOrAlias, sessionIds) },
@@ -221,7 +118,6 @@ class RootFlowNodeTest : RobolectricTest() {
         val rootFlowNode = createRootFlowNode(
             loginEntryPoint = FakeLoginEntryPoint(),
             sessionStore = twoSessionsStore(setLatestSessionResult),
-            loginIntentResolverResult = { null },
             permalinkParser = FakePermalinkParser { aRoomLink() },
             permalinkSessionResolver = FakePermalinkSessionResolver(
                 resolveForRoomResult = { roomIdOrAlias, sessionIds -> resolveResult(roomIdOrAlias, sessionIds) },
@@ -241,7 +137,6 @@ class RootFlowNodeTest : RobolectricTest() {
         val rootFlowNode = createRootFlowNode(
             loginEntryPoint = FakeLoginEntryPoint(),
             sessionStore = twoSessionsStore(setLatestSessionResult),
-            loginIntentResolverResult = { null },
             permalinkParser = FakePermalinkParser { PermalinkData.UserLink(A_USER_ID) },
             permalinkSessionResolver = FakePermalinkSessionResolver(
                 resolveForUserResult = { userId, sessionIds -> resolveResult(userId, sessionIds) },
@@ -264,7 +159,6 @@ class RootFlowNodeTest : RobolectricTest() {
         val rootFlowNode = createRootFlowNode(
             loginEntryPoint = FakeLoginEntryPoint(),
             sessionStore = twoSessionsStore(setLatestSessionResult),
-            loginIntentResolverResult = { null },
             permalinkParser = FakePermalinkParser { PermalinkData.UserLink(A_USER_ID) },
             permalinkSessionResolver = FakePermalinkSessionResolver(
                 resolveForUserResult = { userId, sessionIds -> resolveResult(userId, sessionIds) },
@@ -337,14 +231,9 @@ class RootFlowNodeTest : RobolectricTest() {
 
     private fun aPermalinkIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(A_PERMALINK))
 
-    private fun aLoginIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(A_LOGIN_LINK))
-
     private fun TestScope.createRootFlowNode(
         loginEntryPoint: LoginEntryPoint,
         sessionStore: SessionStore = InMemorySessionStore(),
-        featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
-        accountProviderAccessControl: AccountProviderAccessControl = FakeAccountProviderAccessControl { true },
-        loginIntentResolverResult: (String) -> LoginParams? = { A_LOGIN_PARAMS },
         permalinkParser: PermalinkParser = FakePermalinkParser(),
         permalinkSessionResolver: PermalinkSessionResolver = FakePermalinkSessionResolver(),
         signedOutEntryPoint: SignedOutEntryPoint = FakeSignedOutEntryPoint { buildContext -> node(buildContext) {} },
@@ -380,7 +269,6 @@ class RootFlowNodeTest : RobolectricTest() {
             ),
             plugins = emptyList(),
             sessionStore = sessionStore,
-            accountProviderAccessControl = accountProviderAccessControl,
             navStateFlowFactory = RootNavStateFlowFactory(
                 sessionStore = sessionStore,
                 cacheService = FakeCacheService(),
@@ -401,14 +289,12 @@ class RootFlowNodeTest : RobolectricTest() {
             accountSelectEntryPoint = FakeAccountSelectEntryPoint(),
             intentResolver = IntentResolver(
                 deeplinkParser = { null },
-                loginIntentResolver = FakeLoginIntentResolver(loginIntentResolverResult),
                 oAuthIntentResolver = FakeOAuthIntentResolver { null },
                 permalinkParser = permalinkParser,
                 shareIntentHandler = FakeShareIntentHandler(),
             ),
             permalinkSessionResolver = permalinkSessionResolver,
             oAuthActionFlow = FakeOAuthActionFlow(),
-            featureFlagService = featureFlagService,
             announcementService = FakeAnnouncementService(),
             analyticsService = FakeAnalyticsService(),
             analyticsColdStartWatcher = FakeAnalyticsColdStartWatcher(),

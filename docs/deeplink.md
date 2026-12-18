@@ -20,7 +20,6 @@ Each verified domain serves its own asset links file:
 - https://app.element.io/.well-known/assetlinks.json
 - https://develop.element.io/.well-known/assetlinks.json
 - https://staging.element.io/.well-known/assetlinks.json
-- https://mobile.element.io/.well-known/assetlinks.json
 
 Note: `*.element.io` is not used in the manifest, because it would also intercept links to `mas.element.io`.
 
@@ -39,9 +38,6 @@ Link to a room with a specific event:
 Note that it will also work with these domains:
 > https://develop.element.io
 > https://staging.element.io
-
-Mobile configuration link (used to configure the account provider during login):
-> https://mobile.element.io/element/?account_provider=example.org&login_hint=mxid:@alice:example.org
 
 `matrix:` URIs ([MSC2312](https://github.com/matrix-org/matrix-spec-proposals/pull/2312)):
 > matrix:r/element-android:matrix.org
@@ -84,5 +80,4 @@ adb shell pm get-app-links io.element.android.x.debug
       app.element.io: verified
       develop.element.io: verified
       staging.element.io: verified
-      mobile.element.io: verified
 ```

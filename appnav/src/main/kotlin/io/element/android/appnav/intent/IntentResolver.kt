@@ -10,8 +10,6 @@ package io.element.android.appnav.intent
 
 import android.content.Intent
 import dev.zacsweers.metro.Inject
-import io.element.android.features.login.api.LoginIntentResolver
-import io.element.android.features.login.api.LoginParams
 import io.element.android.features.share.api.ShareIntentData
 import io.element.android.features.share.api.ShareIntentHandler
 import io.element.android.libraries.deeplink.api.DeeplinkData
@@ -26,14 +24,12 @@ sealed interface ResolvedIntent {
     data class Navigation(val deeplinkData: DeeplinkData) : ResolvedIntent
     data class OAuth(val oAuthAction: OAuthAction) : ResolvedIntent
     data class Permalink(val permalinkData: PermalinkData) : ResolvedIntent
-    data class Login(val params: LoginParams) : ResolvedIntent
     data class IncomingShare(val shareIntentData: ShareIntentData) : ResolvedIntent
 }
 
 @Inject
 class IntentResolver(
     private val deeplinkParser: DeeplinkParser,
-    private val loginIntentResolver: LoginIntentResolver,
     private val oAuthIntentResolver: OAuthIntentResolver,
     private val permalinkParser: PermalinkParser,
     private val shareIntentHandler: ShareIntentHandler,
@@ -52,11 +48,6 @@ class IntentResolver(
         val actionViewData = intent
             .takeIf { it.action == Intent.ACTION_VIEW }
             ?.dataString
-
-        // Mobile configuration link clicked? (mobile.element.io)
-        val mobileLoginData = actionViewData
-            ?.let { loginIntentResolver.parse(it) }
-        if (mobileLoginData != null) return ResolvedIntent.Login(mobileLoginData)
 
         // External link clicked? (matrix.to, element.io, etc.)
         val permalinkData = actionViewData

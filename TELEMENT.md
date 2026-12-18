@@ -211,9 +211,17 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 
 - TL-SEC-001: the OAuth client URL path (`BuildTimeConfig.OAUTH_CLIENT_URL_PATH`, `apps/android`), the element.io
   fallbacks for the client, logo, terms and privacy URIs, and Third Room's static `elementx` client registration.
+- TL-SEC-002: Element's mobile login links (`https://mobile.element.io/element/?account_provider=…&login_hint=…`): their
+  intent filter, `BuildTimeConfig.ELEMENT_MOBILE_LINK_PATH`, `ResolvedIntent.Login` and `RootFlowNode.onLoginLink`.
+  Deleted files: `features/login/api/…/LoginIntentResolver.kt`, `features/login/impl/…/DefaultLoginIntentResolver.kt`
+  and its test, `features/login/test/…/FakeLoginIntentResolver.kt`, `tools/adb/deeplink_mobile.sh`.
 
 ## Known gaps
 
+- Nothing sets login parameters any more (an account provider and login hint to pre-fill), but their path stays:
+  `RootFlowNode.pendingLoginParams`, `NotLoggedInFlowNode`'s `loginParams`, `LoginEntryPoint.Params` and
+  `LoginFlowNode.Params`. Delete it, or keep it for links on telement.hloth.dev (porting guide open question 9): the
+  owner decides.
 - OAuth login hasn't been tried against a server yet. The consent page shows `https://telement.hloth.dev/logo.png`,
   which must be served, and links to the site's root (TL-SEC-001).
 - `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow
