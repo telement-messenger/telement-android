@@ -21,4 +21,9 @@ class TelementIdentityTest {
     fun `does not claim Element's app ID`() {
         assertThat(BuildConfig.APPLICATION_ID).doesNotContain("io.element")
     }
+
+    @Test
+    fun `numbers the version as Element X's version plus a Telement release`() {
+        assertThat(BuildConfig.VERSION_NAME).matches("""\d+\.\d{2}\.\d+-[1-9]\d*(-nightly)?""")
+    }
 }

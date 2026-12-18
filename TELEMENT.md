@@ -70,6 +70,7 @@ git merge --no-ff -S299E9A450132A28C -m "Merge upstream vX.Y.Z" vX.Y.Z
 Then build and test with the [local build](#local-builds) settings: `:app:assembleGplayDebug`, `:tests:konsist:test`
 and the unit tests of the modules Telement changed.
 
+- Set `TelementVersion.RELEASE_NUMBER` back to 1 (see [versions](#versions-and-release-tags)).
 - Take upstream's version of every `localazy.xml`, and the screenshot baselines of screens Telement doesn't change.
 - Files Telement deleted stay deleted (see [Removed from upstream](#removed-from-upstream)); delete them again if the
   merge brings them back, and drop new upstream code that uses them.
@@ -126,6 +127,16 @@ of commits whose history references LFS objects missing locally doesn't fail.
 
 ### Versions and release tags
 
+- A Telement version is Element X's version plus Telement's release number on it, counted from 1
+  ([TL-FND-012](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-012-version-numbering-and-release-tags)):
+  26.12.3-1 is the first Telement release on Element X 26.12.3. The nightly build adds Element's `-nightly`.
+- The release number is `TelementVersion.RELEASE_NUMBER` (`plugins/src/main/kotlin/config/telement/TelementVersion.kt`);
+  Element's year, month and patch stay in `plugins/src/main/kotlin/Versions.kt`, which Element's release script
+  rewrites. Merging an upstream release brings its numbers; set the release number back to 1 in the merge.
+- `versionCode` is ((yy·100 + mm)·100 + patch)·100 + release: 26,120,301 for 26.12.3-1. The app build multiplies it by
+  10 and adds an ABI digit (0 for the bundle and the universal APK, 1 to 4 for split APKs), giving 261,203,010 to
+  261,203,014, under Google Play's 2,100,000,000. It stays valid while patch and release are below 100, which
+  `Versions.kt` checks.
 - Tag the released `main` commit `telement-android-v<version>` (the porting guide's recommendation, open question 5),
   for example `git tag -s -u 299E9A450132A28C -m "Telement Android v26.12.3-1" telement-android-v26.12.3-1`.
 - Plain `vX.Y.Z` names belong to upstream: `git fetch upstream` puts its tags in the same local namespace. Push tags by

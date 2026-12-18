@@ -6,6 +6,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
+import config.telement.TelementVersion
 import org.gradle.api.JavaVersion
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 
@@ -54,8 +55,9 @@ object Versions {
      * AAB will have a ABI code of 0.
      * See comment above for the calculation method.
      */
-    const val VERSION_CODE = (2000 + versionYear) * 10_000 + versionMonth * 100 + versionReleaseNumber
-    val VERSION_NAME = "$versionYear.${versionMonth.toString().padStart(2, '0')}.$versionReleaseNumber"
+    // Telement: Element X's version plus Telement's release number on it, so 26.12.3-1 has the code 26_12_03_01 (see TELEMENT.md)
+    const val VERSION_CODE = ((versionYear * 100 + versionMonth) * 100 + versionReleaseNumber) * 100 + TelementVersion.RELEASE_NUMBER
+    val VERSION_NAME = "$versionYear.${versionMonth.toString().padStart(2, '0')}.$versionReleaseNumber-${TelementVersion.RELEASE_NUMBER}"
 
     /**
      * Compile SDK version. Must be updated when a new Android version is released.
@@ -108,6 +110,7 @@ object Versions {
     init {
         require(versionMonth in 1..12) { "versionMonth must be in [1,12]" }
         require(versionReleaseNumber in 0..99) { "versionReleaseNumber must be in [0,99]" }
+        require(TelementVersion.RELEASE_NUMBER in 1..99) { "TelementVersion.RELEASE_NUMBER must be in [1,99]" }
         require(BUILD_TOOLS_VERSION.startsWith(COMPILE_SDK.toString())) { "When updating COMPILE_SDK, please also update BUILD_TOOLS_VERSION" }
     }
 }
