@@ -120,7 +120,8 @@ class RustMatrixAuthenticationServiceTest {
                 },
                 {
                     events.add("build session client")
-                    FakeFfiClient(withUtdHook = {})
+                    // Telement: no decryption failure delegate, so FakeFfiClient fails a test that sets one (TL-FND-015)
+                    FakeFfiClient()
                 },
             ),
         )
@@ -146,7 +147,7 @@ class RustMatrixAuthenticationServiceTest {
                 },
                 {
                     events.add("build session client")
-                    FakeFfiClient(withUtdHook = {})
+                    FakeFfiClient()
                 },
             ),
         )
@@ -266,7 +267,7 @@ class RustMatrixAuthenticationServiceTest {
         val sut = createRustMatrixAuthenticationService(
             clientBuilderProvider = FakeSequentialClientBuilderProvider(
                 { FakeFfiClient(newLoginWithQrCodeHandlerResult = { FakeFfiLoginWithQrCodeHandler() }) },
-                { FakeFfiClient(withUtdHook = {}, closeResult = sessionClientCloseResult) },
+                { FakeFfiClient(closeResult = sessionClientCloseResult) },
             ),
             clientEnterpriseHook = { throw IllegalStateException("Failed to apply the enterprise hook") },
         )
@@ -298,7 +299,7 @@ class RustMatrixAuthenticationServiceTest {
         val sut = createRustMatrixAuthenticationService(
             clientBuilderProvider = FakeSequentialClientBuilderProvider(
                 { aLoginFakeFfiClient() },
-                { FakeFfiClient(withUtdHook = {}) },
+                { FakeFfiClient() },
                 { aLoginFakeFfiClient() },
             ),
             sessionPathsFactory = SessionPathsFactory(temporaryFolder.newFolder("base"), temporaryFolder.newFolder("cache")),
@@ -387,7 +388,7 @@ class RustMatrixAuthenticationServiceTest {
             sessionStore = sessionStore,
             clientBuilderProvider = FakeSequentialClientBuilderProvider(
                 { aLoginFakeFfiClient() },
-                { FakeFfiClient(withUtdHook = {}) },
+                { FakeFfiClient() },
                 { aLoginFakeFfiClient() },
             ),
             sessionPathsFactory = sessionPathsFactory,

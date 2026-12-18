@@ -20,7 +20,6 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.paths.SessionPaths
-import io.element.android.libraries.matrix.impl.analytics.UtdTracker
 import io.element.android.libraries.matrix.impl.paths.getSessionPaths
 import io.element.android.libraries.matrix.impl.scanner.RustContentScanner
 import io.element.android.libraries.matrix.impl.storage.SqliteStoreBuilderProvider
@@ -126,8 +125,6 @@ class RustMatrixClientFactory(
         client.restoreSession(sessionData.toSession())
 
         val (anonymizedAccessToken, anonymizedRefreshToken) = client.session().anonymizedTokens()
-
-        client.setUtdDelegate(UtdTracker(analyticsService))
 
         // Each builder method returns a new builder instance, so all of them need to be closed
         val syncService = client.syncService()

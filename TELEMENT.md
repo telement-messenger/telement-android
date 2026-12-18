@@ -292,6 +292,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `URL_POLICY` build config field and `BuildTimeConfig.URL_POLICY`). Deleted: the `features/analytics` modules (api and
   impl), `features/preferences/impl/…/analytics/` and its test, `appconfig/…/AnalyticsConfig.kt` and
   `.maestro/tests/assertions/assertAnalyticsDisplayed.yaml`.
+- TL-FND-015, TL-DAT-019: the decryption failure reports, Element X's counterpart of `DecryptionFailureTracker`: an
+  `Error` event for each message that couldn't be decrypted, with its cause, the time to decrypt and whether the sender
+  was on another server or on matrix.org. Deleted: `libraries/matrix/impl/…/analytics/UtdTracker.kt` and its test. The
+  timelines' `reportUtds = true` stays; with no delegate on the client, the SDK reports to nothing.
 
 ## Known gaps
 

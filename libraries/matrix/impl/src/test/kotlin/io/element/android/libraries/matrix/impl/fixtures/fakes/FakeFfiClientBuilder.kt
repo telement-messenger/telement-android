@@ -23,7 +23,8 @@ import uniffi.matrix_sdk_crypto.CollectStrategy
 import uniffi.matrix_sdk_crypto.DecryptionSettings
 
 class FakeFfiClientBuilder(
-    val buildResult: () -> Client = { FakeFfiClient(withUtdHook = {}) }
+    // Telement: no decryption failure delegate, so FakeFfiClient fails a test that sets one (TL-FND-015)
+    val buildResult: () -> Client = { FakeFfiClient() }
 ) : ClientBuilder(NoHandle) {
     override fun autoEnableBackups(autoEnableBackups: Boolean) = this
     override fun autoEnableCrossSigning(autoEnableCrossSigning: Boolean) = this

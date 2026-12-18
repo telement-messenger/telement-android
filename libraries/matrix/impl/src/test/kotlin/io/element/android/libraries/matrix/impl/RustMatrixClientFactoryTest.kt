@@ -83,7 +83,6 @@ class RustMatrixClientFactoryTest {
                     buildResult = {
                         FakeFfiClient(
                             userId = userId,
-                            withUtdHook = {},
                             setDelegateResult = { delegates[userId] = it },
                         )
                     }
