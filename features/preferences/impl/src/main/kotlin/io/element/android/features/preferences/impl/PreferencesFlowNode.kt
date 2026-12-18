@@ -186,10 +186,6 @@ class PreferencesFlowNode(
                         backstack.push(NavTarget.Labs)
                     }
 
-                    override fun navigateToBugReport() {
-                        callback.navigateToBugReport()
-                    }
-
                     override fun navigateToSecureBackup() {
                         callback.navigateToSecureBackup()
                     }

@@ -8,11 +8,6 @@
 
 package io.element.android.features.viewfolder.impl.file
 
-class FakeFileShare : FileShare {
-    var hasBeenCalled = false
-        private set
-
-    override suspend fun share(path: String) {
-        hasBeenCalled = true
-    }
+enum class ColorationMode {
+    None,
 }

@@ -10,8 +10,8 @@ import extension.testCommonDependencies
  */
 
 plugins {
-    id("io.element.android-compose-library")
-    id("kotlin-parcelize")
+    // Telement: only the local log files and the crash logging are left, with no UI (TL-FND-017)
+    id("io.element.android-library")
 }
 
 android {
@@ -27,30 +27,11 @@ android {
 setupDependencyInjection()
 
 dependencies {
-    implementation(projects.appconfig)
-    implementation(projects.features.enterprise.api)
-    implementation(projects.features.viewfolder.api)
     implementation(projects.libraries.androidutils)
     implementation(projects.libraries.core)
-    implementation(projects.libraries.network)
     implementation(projects.libraries.architecture)
-    implementation(projects.libraries.designsystem)
-    implementation(projects.libraries.preferences.api)
-    implementation(projects.libraries.uiStrings)
-    implementation(projects.libraries.sessionStorage.api)
-    implementation(projects.libraries.matrix.api)
     api(projects.features.rageshake.api)
-    implementation(libs.androidx.datastore.preferences)
-    implementation(platform(libs.network.okhttp.bom))
-    implementation(libs.network.okhttp.okhttp)
-    implementation(libs.coil)
-    implementation(libs.coil.compose)
 
     testCommonDependencies(libs)
-    testImplementation(projects.features.enterprise.test)
     testImplementation(projects.libraries.matrix.test)
-    testImplementation(projects.libraries.sessionStorage.test)
-    testImplementation(projects.features.viewfolder.test)
-    testImplementation(projects.libraries.preferences.test)
-    testImplementation(libs.network.mockwebserver)
 }

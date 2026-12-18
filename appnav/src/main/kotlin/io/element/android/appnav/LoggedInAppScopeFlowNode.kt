@@ -58,7 +58,6 @@ class LoggedInAppScopeFlowNode(
     plugins = plugins
 ), DependencyInjectionGraphOwner {
     interface Callback : Plugin {
-        fun navigateToBugReport()
         fun navigateToAddAccount()
         fun navigateToSession(sessionId: SessionId)
     }
@@ -86,10 +85,6 @@ class LoggedInAppScopeFlowNode(
 
     override fun resolve(navTarget: NavTarget, buildContext: BuildContext): Node {
         val callback = object : LoggedInFlowNode.Callback {
-            override fun navigateToBugReport() {
-                callback.navigateToBugReport()
-            }
-
             override fun navigateToAddAccount() {
                 callback.navigateToAddAccount()
             }

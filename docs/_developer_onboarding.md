@@ -24,7 +24,6 @@
   * [Other points](#other-points)
     * [Logging](#logging)
     * [Translations](#translations)
-    * [Rageshake](#rageshake)
     * [Developer options](#developer-options)
   * [Tips](#tips)
 * [Happy coding!](#happy-coding)
@@ -419,21 +418,6 @@ Last point, note that `Timber.v` function may have no effect on some devices. Pr
 
 Translations are handled through localazy. See [the dedicated README.md file](../tools/localazy/README.md) for information on how
 to configure new modules etc.
-
-#### Rageshake
-
-Rageshake is a feature to send bug report directly from the application. Just shake your phone and you will be prompted to send a bug report.
-
-Bug reports can contain:
-
-- a screenshot of the current application state
-- the application logs from up to 15 application starts
-- the logcat logs
-
-The data will be sent to an internal server, which is not publicly accessible. A GitHub issue will also be created to a private GitHub repository.
-
-Rageshake can be very useful to get logs from a release version of the application.
-
 
 #### Developer options
 

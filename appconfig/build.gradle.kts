@@ -28,22 +28,6 @@ android {
                 "https://element.io/cookie-policy"
             },
         )
-        buildConfigFieldStr(
-            name = "BUG_REPORT_URL",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_URL ?: ""
-            } else {
-                "https://rageshakes.element.io/api/submit"
-            },
-        )
-        buildConfigFieldStr(
-            name = "BUG_REPORT_APP_NAME",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_APP_NAME ?: ""
-            } else {
-                "element-x-android"
-            },
-        )
     }
 }
 

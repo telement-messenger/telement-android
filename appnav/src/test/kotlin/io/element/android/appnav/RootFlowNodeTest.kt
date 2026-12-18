@@ -34,7 +34,6 @@ import io.element.android.features.login.api.LoginEntryPoint
 import io.element.android.features.login.test.FakeLoginEntryPoint
 import io.element.android.features.migration.test.FakeAppMigrationRunner
 import io.element.android.features.preferences.test.FakeCacheService
-import io.element.android.features.rageshake.test.FakeBugReportEntryPoint
 import io.element.android.features.share.api.ShareEntryPoint
 import io.element.android.features.share.test.FakeShareIntentHandler
 import io.element.android.features.signedout.api.SignedOutEntryPoint
@@ -281,7 +280,6 @@ class RootFlowNodeTest : RobolectricTest() {
                 analyticsService = FakeAnalyticsService(),
                 sdkMetadata = FakeSdkMetadata("sha"),
             ),
-            bugReportEntryPoint = FakeBugReportEntryPoint(),
             signedOutEntryPoint = signedOutEntryPoint,
             accountSelectEntryPoint = FakeAccountSelectEntryPoint(),
             intentResolver = IntentResolver(

@@ -66,7 +66,6 @@ class NotLoggedInFlowNode(
     ) : NodeInputs
 
     interface Callback : Plugin {
-        fun navigateToBugReport()
         fun onDone()
     }
 
@@ -99,10 +98,6 @@ class NotLoggedInFlowNode(
         return when (navTarget) {
             NavTarget.Root -> {
                 val callback = object : LoginEntryPoint.Callback {
-                    override fun navigateToBugReport() {
-                        callback.navigateToBugReport()
-                    }
-
                     override fun onDone() {
                         callback.onDone()
                     }

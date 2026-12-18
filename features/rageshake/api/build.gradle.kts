@@ -6,7 +6,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 plugins {
-    id("io.element.android-compose-library")
+    // Telement: only the local log files are left, with no UI (TL-FND-017)
+    id("io.element.android-library")
 }
 
 android {
@@ -14,6 +15,5 @@ android {
 }
 
 dependencies {
-    implementation(projects.libraries.architecture)
     implementation(projects.libraries.matrix.api)
 }

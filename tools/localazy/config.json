@@ -8,12 +8,6 @@
       ]
     },
     {
-      "name" : ":features:rageshake:impl",
-      "includeRegex" : [
-        "screen_bug_report_.*"
-      ]
-    },
-    {
       "name" : ":libraries:roomselect:impl",
       "includeRegex" : [
         "screen\\.room_select\\..*"

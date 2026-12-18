@@ -19,9 +19,9 @@ import java.io.File
 
 /**
  * Name of the legacy directory, in the cache directory, containing the log files of all the accounts.
- * The log files are now written in another directory, see DefaultBugReporter.
+ * The log files are now written in another directory, see LOG_DIRECTORY_NAME.
  */
-internal const val LEGACY_LOG_DIRECTORY_NAME = "logs"
+internal const val LEGACY_LOG_DIRECTORY_NAME = "logs" // Telement: the KDoc named the deleted bug reporter class (TL-FND-017)
 
 @ContributesBinding(AppScope::class)
 class DefaultLogFilesRemover(

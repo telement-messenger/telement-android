@@ -272,6 +272,21 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `screenshot/Screenshot.kt` and the module's strings (`src/main/res/`); `features/rageshake/impl/…/`
   `DefaultRageshakeFeatureAvailability.kt`, `crash/DefaultCrashDetectionPresenter.kt`, `detection/`, `preferences/`,
   `rageshake/` and `di/RageshakeBindingContainer.kt`.
+- TL-FND-017, TL-DAT-019: the bug report screen and its upload to `https://rageshakes.element.io/api/submit` (app name
+  `element-x-android`, with the user and device IDs, device keys, push rules, logcat, a screenshot, the crash data and
+  the logs), with its configuration (`BuildTimeConfig.BUG_REPORT_URL` and `BUG_REPORT_APP_NAME`, appconfig's
+  `RageshakeConfig` and build config fields, `EnterpriseService.bugReportUrlFlow`) and the log folders per bug report
+  server, with `TracingService.updateWriteToFilesConfiguration`, which switched between them. Only debuggable builds
+  write log files (owner, 2026-12-18, TL-FND-017). Element X's log viewer, which the bug report screen opened (a folder
+  and file browser with Share and Save), goes with it; the text file viewer for text attachments stays. Deleted, with
+  their tests: `features/rageshake/api/…/bugreport/` and `reporter/`; `features/rageshake/impl/…/bugreport/`,
+  `reporter/`, `screenshot/`, `crash/CrashDataStore.kt`, `crash/PreferencesCrashDataStore.kt`, `di/` and the module's
+  strings (`src/main/res/`); `features/rageshake/test/…/FakeBugReportEntryPoint.kt`;
+  `libraries/matrix/test/…/tracing/FakeTracingService.kt`; `appconfig/…/RageshakeConfig.kt`;
+  `features/enterprise/api/…/BugReportUrl.kt`; `features/viewfolder/api/…/ViewFolderEntryPoint.kt`, all of
+  `features/viewfolder/impl` but `DefaultTextFileViewer.kt`, `file/FileContent.kt` and `ColorationMode` (moved from
+  `file/ViewFileState.kt` to `file/ColorationMode.kt`, without the log viewer's `Logcat` and `RustLogs` colorings), and
+  the `features/viewfolder/test` module.
 
 ## Known gaps
 
@@ -303,7 +318,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-18 | No release before the last milestone. Store listing, Rust and Element Call notices, release signing and Paparazzi recording wait for it.                           | TL-FND-012, TL-FND-013               |
 | 2026-12-18 | Push stays as Element X has it until Milestone 2; pushers use the app ID `dev.hloth.telement.android`.                                                             | TL-FND-010, TL-NTF-016               |
 | 2026-12-18 | Element X's Element Classic session import is deleted.                                                                                                             | TL-FND-018                           |
-| 2026-12-18 | Logs are exported from Settings › Developer options › View logs, file by file, with no new strings.                                                            | TL-FND-017                           |
+| 2026-12-18 | Android has no log export; Element X's log viewing and sharing goes with the bug report screen.                                                                    | TL-FND-017                           |
 | 2026-12-18 | Telement's modules are under `telement/` with package root `dev.hloth.telement`; files in upstream modules use a `telement` subpackage. Default, owner may revise. | [Layout](#module-and-package-layout) |
 | 2026-12-18 | Debug and nightly use the same Telement icon. Default, owner may revise.                                                                                           | TL-FND-008                           |
 | 2026-12-18 | Maps stay off in builds without a MapTiler key. Default, owner may revise.                                                                                         | TL-FND-009, TL-FND-011               |

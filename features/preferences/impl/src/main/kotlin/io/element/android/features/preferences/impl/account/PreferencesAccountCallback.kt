@@ -10,7 +10,6 @@ package io.element.android.features.preferences.impl.account
 import io.element.android.libraries.matrix.api.user.MatrixUser
 
 interface PreferencesAccountCallback {
-    fun navigateToBugReport()
     fun navigateToSecureBackup()
     fun navigateToModerationAndSafety()
     fun navigateToNotificationSettings()

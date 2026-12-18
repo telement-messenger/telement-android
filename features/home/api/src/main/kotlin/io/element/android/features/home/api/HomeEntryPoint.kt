@@ -32,7 +32,6 @@ interface HomeEntryPoint : FeatureEntryPoint {
         fun navigateToSetUpRecovery()
         fun navigateToEnterRecoveryKey()
         fun navigateToRoomSettings(roomId: RoomId)
-        fun navigateToBugReport()
         fun navigateToAddAccount()
         fun navigateToSession(sessionId: SessionId)
     }

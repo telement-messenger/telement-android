@@ -47,7 +47,6 @@ interface PreferencesEntryPoint : FeatureEntryPoint {
         fun navigateToAddAccount()
         fun navigateToSession(sessionId: SessionId)
         fun navigateToLinkNewDevice()
-        fun navigateToBugReport()
         fun navigateToSecureBackup()
         fun navigateToRoomNotificationSettings(roomId: RoomId)
         fun navigateToEvent(roomId: RoomId, eventId: EventId)

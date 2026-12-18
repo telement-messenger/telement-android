@@ -88,13 +88,6 @@ interface EnterpriseService {
     fun unifiedPushDefaultPushGateway(): String?
 
     /**
-     * Where bug reports should be submitted, which an enterprise deployment can redirect or disable entirely.
-     *
-     * @param sessionId the session to read the setting of, or `null` for the setting used when no session is active.
-     */
-    fun bugReportUrlFlow(sessionId: SessionId?): Flow<BugReportUrl>
-
-    /**
      * Gets Notification Channel to use for the noisy notifications of the provided session.
      * Returns `null` when the session has no dedicated channel and the app-wide one should be used.
      *

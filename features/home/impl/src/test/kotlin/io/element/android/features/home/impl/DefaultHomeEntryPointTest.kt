@@ -52,7 +52,6 @@ class DefaultHomeEntryPointTest : RobolectricTest() {
             override fun navigateToSetUpRecovery() = lambdaError()
             override fun navigateToEnterRecoveryKey() = lambdaError()
             override fun navigateToRoomSettings(roomId: RoomId) = lambdaError()
-            override fun navigateToBugReport() = lambdaError()
             override fun navigateToAddAccount() = lambdaError()
             override fun navigateToSession(sessionId: SessionId) = lambdaError()
         }

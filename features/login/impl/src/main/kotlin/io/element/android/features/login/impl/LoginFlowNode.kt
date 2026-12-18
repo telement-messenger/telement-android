@@ -176,10 +176,6 @@ class LoginFlowNode(
                         backstack.push(NavTarget.QrCode)
                     }
 
-                    override fun navigateToBugReport() {
-                        callback.navigateToBugReport()
-                    }
-
                     override fun navigateToOAuth(oAuthDetails: OAuthDetails) {
                         navigateToMas(oAuthDetails)
                     }

@@ -14,7 +14,6 @@ android {
 }
 
 dependencies {
-    implementation(projects.libraries.architecture)
     implementation(projects.features.rageshake.api)
     implementation(projects.tests.testutils)
 }

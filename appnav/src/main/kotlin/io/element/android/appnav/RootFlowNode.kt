@@ -52,7 +52,6 @@ import io.element.android.appnav.verification.OtherSessionIncomingVerificationNo
 import io.element.android.appnav.verification.OtherSessionVerificationNode
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.login.api.LoginParams
-import io.element.android.features.rageshake.api.bugreport.BugReportEntryPoint
 import io.element.android.features.share.api.ShareEntryPoint
 import io.element.android.features.share.api.ShareIntentData
 import io.element.android.features.signedout.api.SignedOutEntryPoint
@@ -106,7 +105,6 @@ class RootFlowNode(
     private val navStateFlowFactory: RootNavStateFlowFactory,
     private val matrixSessionCache: MatrixSessionCache,
     private val presenter: RootPresenter,
-    private val bugReportEntryPoint: BugReportEntryPoint,
     private val signedOutEntryPoint: SignedOutEntryPoint,
     private val accountSelectEntryPoint: AccountSelectEntryPoint,
     private val intentResolver: IntentResolver,
@@ -370,7 +368,6 @@ class RootFlowNode(
                     is NavTarget.NotLoggedInFlow -> backstackFader
                     is NavTarget.AccountSelect,
                     NavTarget.SignedOutSessions,
-                    NavTarget.BugReport,
                     is NavTarget.IncomingShare,
                     is NavTarget.OtherAccountIncomingVerificationRequest,
                     is NavTarget.OtherAccountSessionVerification -> backstackSlider
@@ -409,8 +406,6 @@ class RootFlowNode(
          */
         @Parcelize data object SignedOutSessions : NavTarget
 
-        @Parcelize data object BugReport : NavTarget
-
         @Parcelize data class IncomingShare(
             val sessionId: SessionId,
             val shareIntentData: ShareIntentData,
@@ -435,10 +430,6 @@ class RootFlowNode(
                     }
                 val inputs = LoggedInAppScopeFlowNode.Inputs(matrixClient)
                 val callback = object : LoggedInAppScopeFlowNode.Callback {
-                    override fun navigateToBugReport() {
-                        backstack.push(NavTarget.BugReport)
-                    }
-
                     override fun navigateToAddAccount() {
                         backstack.push(NavTarget.NotLoggedInFlow(null))
                     }
@@ -460,10 +451,6 @@ class RootFlowNode(
             }
             is NavTarget.NotLoggedInFlow -> {
                 val callback = object : NotLoggedInFlowNode.Callback {
-                    override fun navigateToBugReport() {
-                        backstack.push(NavTarget.BugReport)
-                    }
-
                     override fun onDone() {
                         pendingLoginParams = null
                         backstack.pop()
@@ -545,18 +532,6 @@ class RootFlowNode(
                         sessionId = navTarget.sessionId,
                         shareIntentData = navTarget.shareIntentData,
                     ),
-                    callback = callback,
-                )
-            }
-            NavTarget.BugReport -> {
-                val callback = object : BugReportEntryPoint.Callback {
-                    override fun onDone() {
-                        backstack.pop()
-                    }
-                }
-                bugReportEntryPoint.createNode(
-                    parentNode = this,
-                    buildContext = buildContext,
                     callback = callback,
                 )
             }

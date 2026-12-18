@@ -10,7 +10,6 @@ package io.element.android.features.enterprise.test
 
 import androidx.compose.ui.graphics.Color
 import io.element.android.compound.colors.SemanticColorsLightDark
-import io.element.android.features.enterprise.api.BugReportUrl
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -34,7 +33,6 @@ class FakeEnterpriseService(
     private val getNoisyNotificationChannelIdResult: (SessionId?) -> String? = { lambdaError() },
     private val tweakMasUrlResult: (String, HttpClient) -> String = { _, _ -> lambdaError() },
     private val isElementProEnforcedResult: (String) -> Boolean = { lambdaError() },
-    private val bugReportUrlFlowResult: ((SessionId?) -> Flow<BugReportUrl>)? = null,
 ) : EnterpriseService {
     private val brandColorState = MutableStateFlow(initialBrandColor)
     private val semanticColorsState = MutableStateFlow(initialSemanticColors)
@@ -81,11 +79,6 @@ class FakeEnterpriseService(
 
     override fun unifiedPushDefaultPushGateway(): String? {
         return unifiedPushDefaultPushGatewayResult()
-    }
-
-    val bugReportUrlMutableFlow = MutableStateFlow<BugReportUrl>(BugReportUrl.UseDefault)
-    override fun bugReportUrlFlow(sessionId: SessionId?): Flow<BugReportUrl> {
-        return bugReportUrlFlowResult?.invoke(sessionId) ?: bugReportUrlMutableFlow.asStateFlow()
     }
 
     override fun getNoisyNotificationChannelId(sessionId: SessionId): String? {

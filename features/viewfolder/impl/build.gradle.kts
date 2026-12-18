@@ -1,5 +1,4 @@
 import extension.setupDependencyInjection
-import extension.testCommonDependencies
 
 /*
  * Copyright (c) 2025 Element Creations Ltd.
@@ -11,7 +10,6 @@ import extension.testCommonDependencies
 
 plugins {
     id("io.element.android-compose-library")
-    id("kotlin-parcelize")
 }
 
 android {
@@ -22,12 +20,7 @@ setupDependencyInjection()
 
 dependencies {
     implementation(projects.libraries.androidutils)
-    implementation(projects.libraries.architecture)
-    implementation(projects.libraries.core)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.uiStrings)
     api(projects.features.viewfolder.api)
-
-    testCommonDependencies(libs)
-    testImplementation(projects.libraries.matrix.test)
 }

@@ -171,7 +171,6 @@ class LoggedInFlowNode(
     plugins = plugins
 ) {
     interface Callback : Plugin {
-        fun navigateToBugReport()
         fun navigateToAddAccount()
         fun navigateToSession(sessionId: SessionId)
     }
@@ -357,10 +356,6 @@ class LoggedInFlowNode(
                         }
                     }
 
-                    override fun navigateToBugReport() {
-                        callback.navigateToBugReport()
-                    }
-
                     override fun navigateToAddAccount() {
                         callback.navigateToAddAccount()
                     }
@@ -466,10 +461,6 @@ class LoggedInFlowNode(
 
                     override fun navigateToLinkNewDevice() {
                         backstack.push(NavTarget.LinkNewDevice)
-                    }
-
-                    override fun navigateToBugReport() {
-                        callback.navigateToBugReport()
                     }
 
                     override fun navigateToSecureBackup() {

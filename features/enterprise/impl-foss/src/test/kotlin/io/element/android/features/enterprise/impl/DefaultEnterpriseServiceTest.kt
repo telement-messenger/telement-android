@@ -11,7 +11,6 @@ package io.element.android.features.enterprise.impl
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.colors.SemanticColorsLightDark
-import io.element.android.features.enterprise.api.BugReportUrl
 import io.element.android.libraries.androidutils.json.JsonProvider
 import io.element.android.libraries.core.uri.ensureProtocol
 import io.element.android.libraries.matrix.api.network.HttpClient
@@ -99,15 +98,6 @@ class DefaultEnterpriseServiceTest {
     fun `unifiedPushDefaultPushGateway returns null`() = runTest {
         val defaultEnterpriseService = createDefaultEnterpriseService()
         assertThat(defaultEnterpriseService.unifiedPushDefaultPushGateway()).isNull()
-    }
-
-    @Test
-    fun `bugReportUrlFlow only emits UseDefault`() = runTest {
-        val defaultEnterpriseService = createDefaultEnterpriseService()
-        defaultEnterpriseService.bugReportUrlFlow(A_SESSION_ID).test {
-            assertThat(awaitItem()).isEqualTo(BugReportUrl.UseDefault)
-            awaitComplete()
-        }
     }
 
     @Test

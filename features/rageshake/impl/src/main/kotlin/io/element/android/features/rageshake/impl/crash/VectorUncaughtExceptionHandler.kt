@@ -16,9 +16,8 @@ import timber.log.Timber
 import java.io.PrintWriter
 import java.io.StringWriter
 
-class VectorUncaughtExceptionHandler(
-    private val preferencesCrashDataStore: PreferencesCrashDataStore,
-) : Thread.UncaughtExceptionHandler {
+// Telement: the crash is only logged (to the log files in debuggable builds), with no crash report prompt on the next start (TL-FND-017)
+class VectorUncaughtExceptionHandler : Thread.UncaughtExceptionHandler {
     private var previousHandler: Thread.UncaughtExceptionHandler? = null
 
     /**
@@ -73,7 +72,6 @@ class VectorUncaughtExceptionHandler(
             append(sw.buffer.toString())
         }
         Timber.e("FATAL EXCEPTION $bugDescription")
-        preferencesCrashDataStore.setCrashData(bugDescription)
         // Show the classical system popup
         previousHandler?.uncaughtException(thread, throwable)
     }

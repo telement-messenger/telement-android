@@ -20,11 +20,4 @@ interface TracingService {
      * @param target the tracing target name the logs are attributed to, used to tell subsystems apart in the output.
      */
     fun createTimberTree(target: String): Timber.Tree
-
-    /**
-     * Turns writing logs to files on or off at runtime, which is how the user-facing logging toggle is applied.
-     *
-     * @param config where to write the log files, or the disabled configuration to stop writing them.
-     */
-    fun updateWriteToFilesConfiguration(config: WriteToFilesConfiguration)
 }

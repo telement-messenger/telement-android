@@ -39,19 +39,18 @@ class PlatformInitializer : Initializer<Unit> {
         val appBindings = context.bindings<AppBindings>()
         val tracingService = appBindings.tracingService()
         val platformService = appBindings.platformService()
-        val bugReporter = appBindings.bugReporter()
         Timber.plant(tracingService.createTimberTree(ELEMENT_X_TARGET))
         val preferencesStore = appBindings.preferencesStore()
         val featureFlagService = appBindings.featureFlagService()
         val logLevel = runBlocking { preferencesStore.getTracingLogLevelFlow().first() }
         val tracingConfiguration = TracingConfiguration(
             writesToLogcat = runBlocking { featureFlagService.isFeatureEnabled(FeatureFlags.PrintLogsToLogcat) },
-            writesToFilesConfiguration = bugReporter.createWriteToFilesConfiguration(),
+            // Telement: only debuggable builds write log files, to <cacheDir>/logs2, with no bug report to send them (TL-FND-017)
+            writesToFilesConfiguration = createWriteToFilesConfiguration(context.cacheDir, isDebuggable = appBindings.buildMeta().isDebuggable),
             logLevel = logLevel,
             extraTargets = listOf(ELEMENT_X_TARGET),
             traceLogPacks = runBlocking { preferencesStore.getTracingLogPacksFlow().first() },
         )
-        bugReporter.setCurrentTracingLogLevel(logLevel.name)
 
         // Init the tracing service with the configuration so we have logging enabled as soon as possible
         platformService.init(tracingConfiguration)

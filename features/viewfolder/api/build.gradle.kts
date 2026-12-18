@@ -12,7 +12,3 @@ plugins {
 android {
     namespace = "io.element.android.features.viewfolder.api"
 }
-
-dependencies {
-    implementation(projects.libraries.architecture)
-}

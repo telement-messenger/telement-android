@@ -38,7 +38,6 @@ class OnBoardingNode(
         fun navigateToSignUpFlow()
         fun navigateToSignInFlow(mustChooseAccountProvider: Boolean)
         fun navigateToQrCode()
-        fun navigateToBugReport()
         fun navigateToLoginPassword()
         fun navigateToOAuth(oAuthDetails: OAuthDetails)
         fun navigateToDeveloperSettings()
