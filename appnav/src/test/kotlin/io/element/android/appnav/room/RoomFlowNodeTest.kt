@@ -39,7 +39,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import java.util.Optional
-import im.vector.app.features.analytics.plan.JoinedRoom as JoinedRoomAnalyticsEvent
 
 class RoomFlowNodeTest : RobolectricTest() {
     @get:Rule
@@ -65,7 +64,6 @@ class RoomFlowNodeTest : RobolectricTest() {
             RoomFlowNode.NavTarget.JoinRoom(
                 roomId = A_ROOM_ID,
                 serverNames = emptyList(),
-                trigger = JoinedRoomAnalyticsEvent.Trigger.Invite,
             )
         )
     }
@@ -121,7 +119,6 @@ class RoomFlowNodeTest : RobolectricTest() {
             roomIdOrAlias = roomIdOrAlias,
             roomDescription = Optional.empty(),
             serverNames = emptyList(),
-            trigger = Optional.empty(),
             initialElement = RoomNavigationTarget.Root(),
         )
         return RoomFlowNode(

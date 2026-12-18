@@ -9,7 +9,6 @@
 package io.element.android.libraries.matrix.impl.room.join
 
 import dev.zacsweers.metro.ContributesBinding
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.libraries.core.extensions.mapFailure
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -17,20 +16,16 @@ import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
 import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.matrix.api.exception.ErrorKind
 import io.element.android.libraries.matrix.api.room.join.JoinRoom
-import io.element.android.libraries.matrix.impl.analytics.toAnalyticsJoinedRoom
-import io.element.android.services.analytics.api.AnalyticsService
 
 @ContributesBinding(SessionScope::class)
 class DefaultJoinRoom(
     private val client: MatrixClient,
-    private val analyticsService: AnalyticsService,
 ) : JoinRoom {
     // ErrorKind has many entries, only Forbidden is mapped to a specific failure
     @Suppress("ElseCaseInsteadOfExhaustiveWhen")
     override suspend fun invoke(
         roomIdOrAlias: RoomIdOrAlias,
         serverNames: List<String>,
-        trigger: JoinedRoom.Trigger
     ): Result<Unit> {
         return when (roomIdOrAlias) {
             is RoomIdOrAlias.Id -> {
@@ -42,10 +37,6 @@ class DefaultJoinRoom(
             }
             is RoomIdOrAlias.Alias -> {
                 client.joinRoomByIdOrAlias(roomIdOrAlias, serverNames = emptyList())
-            }
-        }.onSuccess { roomInfo ->
-            if (roomInfo != null) {
-                analyticsService.capture(roomInfo.toAnalyticsJoinedRoom(trigger))
             }
         }.mapFailure {
             if (it is ClientException.MatrixApi) {

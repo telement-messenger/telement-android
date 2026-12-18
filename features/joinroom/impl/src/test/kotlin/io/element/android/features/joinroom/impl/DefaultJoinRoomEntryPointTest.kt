@@ -12,7 +12,6 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.testing.junit4.util.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.features.invite.test.declineandblock.FakeDeclineInviteAndBlockEntryPoint
 import io.element.android.features.joinroom.api.JoinRoomEntryPoint
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
@@ -37,7 +36,7 @@ class DefaultJoinRoomEntryPointTest {
             JoinRoomFlowNode(
                 buildContext = buildContext,
                 plugins = plugins,
-                presenterFactory = { _, _, _, _, _ -> createJoinRoomPresenter() },
+                presenterFactory = { _, _, _, _ -> createJoinRoomPresenter() }, // Telement: no join trigger (TL-FND-015)
                 acceptDeclineInviteView = { _, _, _, _ -> lambdaError() },
                 declineAndBlockEntryPoint = FakeDeclineInviteAndBlockEntryPoint(),
             )
@@ -47,7 +46,6 @@ class DefaultJoinRoomEntryPointTest {
             roomIdOrAlias = A_ROOM_ID.toRoomIdOrAlias(),
             roomDescription = Optional.ofNullable(null),
             serverNames = emptyList(),
-            trigger = JoinedRoom.Trigger.RoomDirectory,
         )
         val result = entryPoint.createNode(
             parentNode = parentNode,

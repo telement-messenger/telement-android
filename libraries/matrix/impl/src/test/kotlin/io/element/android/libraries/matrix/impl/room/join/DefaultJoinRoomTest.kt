@@ -8,20 +8,16 @@
 
 package io.element.android.libraries.matrix.impl.room.join
 
-import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
-import io.element.android.libraries.matrix.impl.analytics.toAnalyticsJoinedRoom
 import io.element.android.libraries.matrix.test.A_ROOM_ALIAS
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SERVER_LIST
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import kotlinx.coroutines.test.runTest
@@ -36,7 +32,6 @@ class DefaultJoinRoomTest {
         val roomResult = FakeBaseRoom().apply {
             givenRoomInfo(aRoomInfo())
         }
-        val aTrigger = JoinedRoom.Trigger.MobilePermalink
         val client: MatrixClient = FakeMatrixClient().also {
             it.joinRoomLambda = joinRoomLambda
             it.joinRoomByIdOrAliasLambda = joinRoomByIdOrAliasLambda
@@ -45,12 +40,10 @@ class DefaultJoinRoomTest {
                 result = roomResult
             )
         }
-        val analyticsService = FakeAnalyticsService()
         val sut = DefaultJoinRoom(
             client = client,
-            analyticsService = analyticsService,
         )
-        sut.invoke(A_ROOM_ID.toRoomIdOrAlias(), emptyList(), aTrigger)
+        sut.invoke(A_ROOM_ID.toRoomIdOrAlias(), emptyList()) // Telement: no join trigger or analytics event (TL-FND-015)
         joinRoomByIdOrAliasLambda
             .assertions()
             .isNeverCalled()
@@ -60,9 +53,6 @@ class DefaultJoinRoomTest {
             .with(
                 value(A_ROOM_ID)
             )
-        assertThat(analyticsService.capturedEvents).containsExactly(
-            roomResult.toAnalyticsJoinedRoom(aTrigger)
-        )
     }
 
     @Test
@@ -73,7 +63,6 @@ class DefaultJoinRoomTest {
         val roomResult = FakeBaseRoom().apply {
             givenRoomInfo(aRoomInfo())
         }
-        val aTrigger = JoinedRoom.Trigger.MobilePermalink
         val client: MatrixClient = FakeMatrixClient().also {
             it.joinRoomLambda = joinRoomLambda
             it.joinRoomByIdOrAliasLambda = joinRoomByIdOrAliasLambda
@@ -82,12 +71,10 @@ class DefaultJoinRoomTest {
                 result = roomResult
             )
         }
-        val analyticsService = FakeAnalyticsService()
         val sut = DefaultJoinRoom(
             client = client,
-            analyticsService = analyticsService,
         )
-        sut.invoke(A_ROOM_ID.toRoomIdOrAlias(), A_SERVER_LIST, aTrigger)
+        sut.invoke(A_ROOM_ID.toRoomIdOrAlias(), A_SERVER_LIST)
         joinRoomByIdOrAliasLambda
             .assertions()
             .isCalledOnce()
@@ -98,9 +85,6 @@ class DefaultJoinRoomTest {
         joinRoomLambda
             .assertions()
             .isNeverCalled()
-        assertThat(analyticsService.capturedEvents).containsExactly(
-            roomResult.toAnalyticsJoinedRoom(aTrigger)
-        )
     }
 
     @Test
@@ -111,7 +95,6 @@ class DefaultJoinRoomTest {
         val roomResult = FakeBaseRoom().apply {
             givenRoomInfo(aRoomInfo())
         }
-        val aTrigger = JoinedRoom.Trigger.MobilePermalink
         val client: MatrixClient = FakeMatrixClient().also {
             it.joinRoomLambda = joinRoomLambda
             it.joinRoomByIdOrAliasLambda = joinRoomByIdOrAliasLambda
@@ -120,12 +103,10 @@ class DefaultJoinRoomTest {
                 result = roomResult
             )
         }
-        val analyticsService = FakeAnalyticsService()
         val sut = DefaultJoinRoom(
             client = client,
-            analyticsService = analyticsService,
         )
-        sut.invoke(A_ROOM_ALIAS.toRoomIdOrAlias(), A_SERVER_LIST, aTrigger)
+        sut.invoke(A_ROOM_ALIAS.toRoomIdOrAlias(), A_SERVER_LIST)
         joinRoomByIdOrAliasLambda
             .assertions()
             .isCalledOnce()
@@ -136,8 +117,5 @@ class DefaultJoinRoomTest {
         joinRoomLambda
             .assertions()
             .isNeverCalled()
-        assertThat(analyticsService.capturedEvents).containsExactly(
-            roomResult.toAnalyticsJoinedRoom(aTrigger)
-        )
     }
 }

@@ -55,7 +55,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
-import im.vector.app.features.analytics.plan.JoinedRoom as AnalyticsJoinedRoom
 
 @RunWith(TestParameterInjector::class)
 class SpacePresenterTest {
@@ -152,7 +151,8 @@ class SpacePresenterTest {
 
     @Test
     fun `present - join a room success`() = runTest {
-        val joinRoom = lambdaRecorder<RoomIdOrAlias, List<String>, AnalyticsJoinedRoom.Trigger, Result<Unit>> { _, _, _ ->
+        // Telement: no join trigger, which only fed analytics (TL-FND-015)
+        val joinRoom = lambdaRecorder<RoomIdOrAlias, List<String>, Result<Unit>> { _, _ ->
             Result.success(Unit)
         }
         val serverNames = listOf("via1", "via2")
@@ -203,7 +203,6 @@ class SpacePresenterTest {
             assert(joinRoom).isCalledOnce().with(
                 value(A_ROOM_ID_2.toRoomIdOrAlias()),
                 value(serverNames),
-                value(AnalyticsJoinedRoom.Trigger.SpaceHierarchy),
             )
         }
     }
@@ -227,7 +226,7 @@ class SpacePresenterTest {
         val presenter = createSpacePresenter(
             spaceRoomList = fakeSpaceRoomList,
             joinRoom = FakeJoinRoom(
-                lambda = { _, _, _ -> Result.failure(AN_EXCEPTION) },
+                lambda = { _, _ -> Result.failure(AN_EXCEPTION) },
             ),
         )
         presenter.test {
@@ -681,7 +680,7 @@ class SpacePresenterTest {
         ),
         seenInvitesStore: SeenInvitesStore = InMemorySeenInvitesStore(),
         joinRoom: JoinRoom = FakeJoinRoom(
-            lambda = { _, _, _ -> Result.success(Unit) },
+            lambda = { _, _ -> Result.success(Unit) },
         ),
         acceptDeclineInvitePresenter: Presenter<AcceptDeclineInviteState> = Presenter { anAcceptDeclineInviteState() },
         spaceService: FakeSpaceService = FakeSpaceService(),

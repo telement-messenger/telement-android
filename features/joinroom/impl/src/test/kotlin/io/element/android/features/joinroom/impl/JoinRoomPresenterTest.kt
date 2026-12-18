@@ -10,7 +10,6 @@ package io.element.android.features.joinroom.impl
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.features.invite.api.InviteData
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
@@ -403,8 +402,8 @@ class JoinRoomPresenterTest {
 
     @Test
     fun `present - when room is joined with success, all the parameters are provided`() = runTest {
-        val aTrigger = JoinedRoom.Trigger.MobilePermalink
-        val joinRoomLambda = lambdaRecorder { _: RoomIdOrAlias, _: List<String>, _: JoinedRoom.Trigger ->
+        // Telement: no join trigger, which only fed analytics (TL-FND-015)
+        val joinRoomLambda = lambdaRecorder { _: RoomIdOrAlias, _: List<String> ->
             Result.success(Unit)
         }
         val matrixClient = FakeMatrixClient(
@@ -415,7 +414,6 @@ class JoinRoomPresenterTest {
         )
         val presenter = createJoinRoomPresenter(
             matrixClient = matrixClient,
-            trigger = aTrigger,
             serverNames = A_SERVER_LIST,
             joinRoomLambda = joinRoomLambda,
         )
@@ -432,7 +430,7 @@ class JoinRoomPresenterTest {
             }
             joinRoomLambda.assertions()
                 .isCalledOnce()
-                .with(value(A_ROOM_ID.toRoomIdOrAlias()), value(A_SERVER_LIST), value(aTrigger))
+                .with(value(A_ROOM_ID.toRoomIdOrAlias()), value(A_SERVER_LIST))
         }
     }
 
@@ -446,7 +444,7 @@ class JoinRoomPresenterTest {
         )
         val presenter = createJoinRoomPresenter(
             matrixClient = matrixClient,
-            joinRoomLambda = { _, _, _ ->
+            joinRoomLambda = { _, _ ->
                 Result.failure(AN_EXCEPTION)
             },
         )
@@ -473,7 +471,7 @@ class JoinRoomPresenterTest {
         val roomDescription = aRoomDescription()
         val presenter = createJoinRoomPresenter(
             roomDescription = Optional.of(roomDescription),
-            joinRoomLambda = { _, _, _ ->
+            joinRoomLambda = { _, _ ->
                 Result.failure(JoinRoom.Failures.UnauthorizedJoin)
             },
         )
@@ -1314,13 +1312,12 @@ internal fun createJoinRoomPresenter(
     roomId: RoomId = A_ROOM_ID,
     roomDescription: Optional<RoomDescription> = Optional.empty(),
     serverNames: List<String> = emptyList(),
-    trigger: JoinedRoom.Trigger = JoinedRoom.Trigger.Invite,
     matrixClient: MatrixClient = FakeMatrixClient(
         spaceService = FakeSpaceService(
             spaceRoomListResult = { FakeSpaceRoomList() },
         ),
     ),
-    joinRoomLambda: (RoomIdOrAlias, List<String>, JoinedRoom.Trigger) -> Result<Unit> = { _, _, _ ->
+    joinRoomLambda: (RoomIdOrAlias, List<String>) -> Result<Unit> = { _, _ ->
         Result.success(Unit)
     },
     knockRoom: KnockRoom = FakeKnockRoom(),
@@ -1335,7 +1332,6 @@ internal fun createJoinRoomPresenter(
         roomIdOrAlias = roomId.toRoomIdOrAlias(),
         roomDescription = roomDescription,
         serverNames = serverNames,
-        trigger = trigger,
         matrixClient = matrixClient,
         joinRoom = FakeJoinRoom(joinRoomLambda),
         knockRoom = knockRoom,

@@ -34,13 +34,13 @@ object JoinRoomBindingContainer {
         buildMeta: BuildMeta,
         seenInvitesStore: SeenInvitesStore,
     ): JoinRoomPresenter.Factory {
-        return JoinRoomPresenter.Factory { roomId, roomIdOrAlias, roomDescription, serverNames, trigger ->
+        // Telement: no join trigger, which only fed analytics (TL-FND-015)
+        return JoinRoomPresenter.Factory { roomId, roomIdOrAlias, roomDescription, serverNames ->
             JoinRoomPresenter(
                 roomId = roomId,
                 roomIdOrAlias = roomIdOrAlias,
                 roomDescription = roomDescription,
                 serverNames = serverNames,
-                trigger = trigger,
                 matrixClient = client,
                 joinRoom = joinRoom,
                 knockRoom = knockRoom,

@@ -23,7 +23,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.features.invite.api.InviteData
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
@@ -63,7 +62,6 @@ class JoinRoomPresenter(
     @Assisted private val roomIdOrAlias: RoomIdOrAlias,
     @Assisted private val roomDescription: Optional<RoomDescription>,
     @Assisted private val serverNames: List<String>,
-    @Assisted private val trigger: JoinedRoom.Trigger,
     private val matrixClient: MatrixClient,
     private val joinRoom: JoinRoom,
     private val knockRoom: KnockRoom,
@@ -79,7 +77,6 @@ class JoinRoomPresenter(
             roomIdOrAlias: RoomIdOrAlias,
             roomDescription: Optional<RoomDescription>,
             serverNames: List<String>,
-            trigger: JoinedRoom.Trigger,
         ): JoinRoomPresenter
     }
 
@@ -207,7 +204,6 @@ class JoinRoomPresenter(
             joinRoom.invoke(
                 roomIdOrAlias = roomIdOrAlias,
                 serverNames = serverNames,
-                trigger = trigger
             )
         }
     }

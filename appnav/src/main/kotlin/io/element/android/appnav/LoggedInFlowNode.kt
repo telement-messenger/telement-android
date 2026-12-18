@@ -114,7 +114,6 @@ import java.util.Optional
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import im.vector.app.features.analytics.plan.JoinedRoom as JoinedRoomAnalyticsEvent
 
 // The maximum number of room nodes that should be kept in the backstack at the same time.
 // Having 5 rooms in the backstack seems reasonable and shouldn't grow the saved state size too much.
@@ -258,7 +257,6 @@ class LoggedInFlowNode(
         data class Room(
             val roomIdOrAlias: RoomIdOrAlias,
             val serverNames: List<String> = emptyList(),
-            val trigger: JoinedRoomAnalyticsEvent.Trigger? = null,
             val roomDescription: RoomDescription? = null,
             val initialElement: RoomNavigationTarget = RoomNavigationTarget.Root(),
             val targetId: UUID = UUID.randomUUID(),
@@ -394,7 +392,6 @@ class LoggedInFlowNode(
                                         attachRoom(
                                             roomIdOrAlias = data.roomIdOrAlias,
                                             serverNames = data.viaParameters,
-                                            trigger = JoinedRoomAnalyticsEvent.Trigger.Timeline,
                                             initialElement = RoomNavigationTarget.Root(data.eventId),
                                             clearBackstack = false
                                         )
@@ -404,7 +401,6 @@ class LoggedInFlowNode(
                                         NavTarget.Room(
                                             roomIdOrAlias = data.roomIdOrAlias,
                                             serverNames = data.viaParameters,
-                                            trigger = JoinedRoomAnalyticsEvent.Trigger.Timeline,
                                             initialElement = RoomNavigationTarget.Root(data.eventId),
                                         )
                                     )
@@ -429,7 +425,6 @@ class LoggedInFlowNode(
                     roomIdOrAlias = navTarget.roomIdOrAlias,
                     roomDescription = Optional.ofNullable(navTarget.roomDescription),
                     serverNames = navTarget.serverNames,
-                    trigger = Optional.ofNullable(navTarget.trigger),
                     initialElement = navTarget.initialElement
                 )
                 createNode<RoomFlowNode>(buildContext, plugins = listOf(inputs, joinedRoomCallback))
@@ -579,7 +574,6 @@ class LoggedInFlowNode(
                                 attachRoom(
                                     roomIdOrAlias = roomDescription.roomId.toRoomIdOrAlias(),
                                     roomDescription = roomDescription,
-                                    trigger = JoinedRoomAnalyticsEvent.Trigger.RoomDirectory,
                                 )
                             }
                         }
@@ -613,7 +607,6 @@ class LoggedInFlowNode(
     suspend fun attachRoom(
         roomIdOrAlias: RoomIdOrAlias,
         serverNames: List<String> = emptyList(),
-        trigger: JoinedRoomAnalyticsEvent.Trigger? = null,
         roomDescription: RoomDescription? = null,
         initialElement: RoomNavigationTarget = RoomNavigationTarget.Root(),
         clearBackstack: Boolean = false,
@@ -626,7 +619,6 @@ class LoggedInFlowNode(
                 roomIdOrAlias = roomIdOrAlias,
                 serverNames = serverNames,
                 roomDescription = roomDescription,
-                trigger = trigger,
                 initialElement = initialElement,
             )
             backstack.accept(AttachRoomOperation(roomNavTarget, clearBackstack))

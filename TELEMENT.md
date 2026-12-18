@@ -296,6 +296,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `Error` event for each message that couldn't be decrypted, with its cause, the time to decrypt and whether the sender
   was on another server or on matrix.org. Deleted: `libraries/matrix/impl/…/analytics/UtdTracker.kt` and its test. The
   timelines' `reportUtds = true` stays; with no delegate on the client, the SDK reports to nothing.
+- TL-FND-015: the analytics event for joining a room (`JoinedRoom`: whether the room is a DM or a space, its size and
+  what led to the join), with the join trigger that `JoinRoom`, `JoinRoomEntryPoint.Inputs` and the room navigation
+  targets carried for it. Deleted: `libraries/matrix/impl/…/analytics/JoinedRoomExt.kt` and its test.
 
 ## Known gaps
 

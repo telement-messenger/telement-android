@@ -8,19 +8,18 @@
 
 package io.element.android.libraries.matrix.test.room.join
 
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
 import io.element.android.libraries.matrix.api.room.join.JoinRoom
 import io.element.android.tests.testutils.simulateLongTask
 
 class FakeJoinRoom(
-    var lambda: (RoomIdOrAlias, List<String>, JoinedRoom.Trigger) -> Result<Unit>
+    // Telement: no join trigger, which only fed analytics (TL-FND-015)
+    var lambda: (RoomIdOrAlias, List<String>) -> Result<Unit>
 ) : JoinRoom {
     override suspend fun invoke(
         roomIdOrAlias: RoomIdOrAlias,
         serverNames: List<String>,
-        trigger: JoinedRoom.Trigger,
     ): Result<Unit> = simulateLongTask {
-        lambda(roomIdOrAlias, serverNames, trigger)
+        lambda(roomIdOrAlias, serverNames)
     }
 }

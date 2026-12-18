@@ -52,7 +52,6 @@ class JoinRoomFlowNode(
         inputs.roomIdOrAlias,
         inputs.roomDescription,
         inputs.serverNames,
-        inputs.trigger,
     )
 
     sealed interface NavTarget : Parcelable {

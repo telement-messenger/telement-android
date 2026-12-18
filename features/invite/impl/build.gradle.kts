@@ -35,12 +35,10 @@ dependencies {
     implementation(projects.libraries.sessionStorage.api)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.uiStrings)
-    implementation(projects.services.analytics.api)
     implementation(projects.libraries.push.api)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.features.invite.test)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.push.test)
-    testImplementation(projects.services.analytics.test)
 }

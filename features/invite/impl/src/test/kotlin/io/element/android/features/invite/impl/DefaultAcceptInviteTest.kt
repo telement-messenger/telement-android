@@ -9,7 +9,6 @@
 package io.element.android.features.invite.impl
 
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.features.invite.test.InMemorySeenInvitesStore
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
@@ -40,7 +39,8 @@ class DefaultAcceptInviteTest {
     @Test
     fun `accept invite success scenario`() = runTest {
         val joinRoomLambda =
-            lambdaRecorder<RoomIdOrAlias, List<String>, JoinedRoom.Trigger, Result<Unit>> { _, _, _ ->
+            // Telement: no join trigger, which only fed analytics (TL-FND-015)
+            lambdaRecorder<RoomIdOrAlias, List<String>, Result<Unit>> { _, _ ->
                 Result.success(Unit)
             }
 
@@ -57,7 +57,7 @@ class DefaultAcceptInviteTest {
 
         assert(joinRoomLambda)
             .isCalledOnce()
-            .with(value(roomId.toRoomIdOrAlias()), any(), any())
+            .with(value(roomId.toRoomIdOrAlias()), any())
 
         assert(clearMembershipNotificationForRoomLambda)
             .isCalledOnce()
@@ -69,7 +69,7 @@ class DefaultAcceptInviteTest {
     @Test
     fun `accept invite failure scenario`() = runTest {
         val joinRoomLambda =
-            lambdaRecorder<RoomIdOrAlias, List<String>, JoinedRoom.Trigger, Result<Unit>> { _, _, _ ->
+            lambdaRecorder<RoomIdOrAlias, List<String>, Result<Unit>> { _, _ ->
                 Result.failure(RuntimeException("Join room failed"))
             }
 
@@ -86,7 +86,7 @@ class DefaultAcceptInviteTest {
 
         assert(joinRoomLambda)
             .isCalledOnce()
-            .with(value(roomId.toRoomIdOrAlias()), any(), any())
+            .with(value(roomId.toRoomIdOrAlias()), any())
 
         assert(clearMembershipNotificationForRoomLambda).isNeverCalled()
 

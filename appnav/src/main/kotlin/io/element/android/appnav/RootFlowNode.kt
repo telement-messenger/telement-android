@@ -35,7 +35,6 @@ import com.bumble.appyx.navmodel.backstack.transitionhandler.rememberBackstackSl
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.JoinedRoom
 import io.element.android.annotations.ContributesNode
 import io.element.android.appnav.intent.IntentResolver
 import io.element.android.appnav.intent.PermalinkSessionResolver
@@ -671,7 +670,6 @@ class RootFlowNode(
                 }
                 attachRoom(
                     roomIdOrAlias = permalinkData.roomIdOrAlias,
-                    trigger = JoinedRoom.Trigger.MobilePermalink,
                     serverNames = permalinkData.viaParameters,
                     initialElement = RoomNavigationTarget.Root(eventId = focusedEventId),
                     clearBackstack = true
