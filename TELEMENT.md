@@ -247,6 +247,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   PostHog project; the call stack keeps the component's no-op analytics. Deleted: the `features/callnative/posthog`
   module, `features/callnative/api/…/analytics/CallAnalyticsClient.kt`, `features/callnative/impl/…/analytics/`
   (`ElementXCallAnalytics`, `CallAnalyticsBindings`) and its test.
+- TL-DAT-019, TL-FND-015, TL-FND-016: Element Call's `posthogUserId` (with the legacy `analyticsId` the SDK derives
+  from it), `posthogApiHost`, `posthogApiKey`, `rageshakeSubmitUrl`, `sentryDsn` and `sentryEnvironment` widget
+  parameters, and the build settings that filled them (`ELEMENT_CALL_SENTRY_DSN`, `ELEMENT_CALL_POSTHOG_USER_ID`,
+  `ELEMENT_CALL_POSTHOG_API_HOST`, `ELEMENT_CALL_POSTHOG_API_KEY` and `ELEMENT_CALL_RAGESHAKE_URL`, or `features.call.*`
+  in `local.properties`). Deleted files: `libraries/matrix/api/…/widget/CallAnalyticCredentialsProvider.kt`,
+  `features/call/impl/…/utils/DefaultCallAnalyticCredentialsProvider.kt`.
 
 ## Known gaps
 
