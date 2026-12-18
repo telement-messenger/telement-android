@@ -51,6 +51,7 @@ import io.element.android.libraries.matrix.impl.room.location.timedByExpiry
 import io.element.android.libraries.matrix.impl.room.member.RoomMemberListFetcher
 import io.element.android.libraries.matrix.impl.room.threads.RustThreadsListService
 import io.element.android.libraries.matrix.impl.roomdirectory.map
+import io.element.android.libraries.matrix.impl.telement.widget.withoutRageshakeRequests
 import io.element.android.libraries.matrix.impl.timeline.RustTimeline
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
 import io.element.android.libraries.matrix.impl.util.MessageEventContent
@@ -479,7 +480,8 @@ class JoinedRustRoom(
                 room = innerRoom,
                 widgetCapabilitiesProvider = object : WidgetCapabilitiesProvider {
                     override suspend fun acquireCapabilities(capabilities: WidgetCapabilities): WidgetCapabilities {
-                        return getElementCallRequiredPermissions(sessionId.value, baseRoom.deviceId.value)
+                        // Telement: refuse Element Call's rageshake requests (TL-DAT-019)
+                        return getElementCallRequiredPermissions(sessionId.value, baseRoom.deviceId.value).withoutRageshakeRequests()
                     }
                 },
                 ioDispatcher = coroutineDispatchers.io,

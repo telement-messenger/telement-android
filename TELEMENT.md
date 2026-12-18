@@ -253,6 +253,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `ELEMENT_CALL_POSTHOG_API_HOST`, `ELEMENT_CALL_POSTHOG_API_KEY` and `ELEMENT_CALL_RAGESHAKE_URL`, or `features.call.*`
   in `local.properties`). Deleted files: `libraries/matrix/api/…/widget/CallAnalyticCredentialsProvider.kt`,
   `features/call/impl/…/utils/DefaultCallAnalyticCredentialsProvider.kt`.
+- TL-DAT-019, TL-FND-017: Element Call's capabilities to read and send `org.matrix.rageshake_request` events, which
+  `JoinedRustRoom` granted with the rest of `getElementCallRequiredPermissions`; Telement refuses both without asking
+  the user (`libraries/matrix/impl/…/telement/widget/RageshakeRequestCapabilities.kt`).
 
 ## Known gaps
 
