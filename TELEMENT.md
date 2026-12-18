@@ -192,6 +192,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   stays, as upstream's headers name it.
 - `KonsistLicenseTest` accepts upstream's header or Telement's ([header forms](#commits-tags-and-upstream-contributions)).
   A file with Telement's header has exactly one and no `Element Creations Ltd.` line.
+- Android Studio inserts Telement's header in new files: `.idea/copyright/Telement.xml` is the default profile in
+  `profiles_settings.xml`. Check what it adds; the IDE may also rewrite these files without the `Telement:` comment.
 
 ## Removed from upstream
 
