@@ -237,6 +237,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   (`BuildTimeConfig.ELEMENT_LINKS_ENABLED`). Deleted files: `tools/adb/deeplink_element.sh`,
   `tools/adb/deeplink_external.sh`.
 - TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
+- TL-DAT-018: the upload of nightly builds to Element's Firebase App Distribution (app IDs
+  `1:912726360885:android:e17435e0beb0303000427c` and `…3f7e1fe644d99d5a00427c`): the nightly build type's
+  `firebaseAppDistribution` block, the `com.google.firebase.appdistribution` plugin and its version catalog entries.
+  Deleted files: `docs/nightly_build.md`, `tools/release/ReleaseNotesNightly.md`.
+- TL-DAT-018: Element's installer for the Diawi builds attached to its GitHub pull requests. Deleted file:
+  `tools/diawi/install_pr_build.py`.
 
 ## Known gaps
 
