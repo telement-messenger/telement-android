@@ -9,7 +9,7 @@
 package config
 
 object BuildTimeConfig {
-    // Telement: Telement's own app ID, name and OAuth client, whose URL scheme is the client URI's host reversed
+    // Telement: Telement's own app ID, name, OAuth client (its URL scheme is the client URI's host reversed) and pusher app ID
     const val APPLICATION_ID = "dev.hloth.telement"
     const val APPLICATION_NAME = "Telement"
     const val METADATA_HOST_REVERSED = "dev.hloth.telement"
@@ -31,8 +31,8 @@ object BuildTimeConfig {
     val BUG_REPORT_APP_NAME: String? = null
     const val PUSH_CONFIG_INCLUDE_FIREBASE: Boolean = true
     const val PUSH_CONFIG_INCLUDE_UNIFIED_PUSH: Boolean = true
-    val PUSHER_APP_ID_RELEASE: String? = null
-    val PUSHER_APP_ID_DEBUG: String? = null
-    val PUSHER_APP_ID_NIGHTLY: String? = null
+    const val PUSHER_APP_ID_RELEASE = "dev.hloth.telement.android"
+    const val PUSHER_APP_ID_DEBUG = "dev.hloth.telement.android"
+    const val PUSHER_APP_ID_NIGHTLY = "dev.hloth.telement.android"
     const val MATRIX_SCHEME_LINKS_ENABLED: Boolean = false
 }

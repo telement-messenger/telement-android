@@ -23,25 +23,25 @@ android {
         buildConfig = true
     }
 
+    // Telement: Telement's pusher app ID for every build type, never Element's im.vector.app.android
     buildTypes {
-        val defaultPusherAppId = "im.vector.app.android"
         getByName("release") {
             buildConfigFieldStr(
                 name = "PUSHER_APP_ID",
-                value = BuildTimeConfig.PUSHER_APP_ID_RELEASE ?: defaultPusherAppId,
+                value = BuildTimeConfig.PUSHER_APP_ID_RELEASE,
             )
         }
         getByName("debug") {
             buildConfigFieldStr(
                 name = "PUSHER_APP_ID",
-                value = BuildTimeConfig.PUSHER_APP_ID_DEBUG ?: defaultPusherAppId,
+                value = BuildTimeConfig.PUSHER_APP_ID_DEBUG,
             )
         }
         register("nightly") {
             matchingFallbacks += listOf("release")
             buildConfigFieldStr(
                 name = "PUSHER_APP_ID",
-                value = BuildTimeConfig.PUSHER_APP_ID_NIGHTLY ?: defaultPusherAppId,
+                value = BuildTimeConfig.PUSHER_APP_ID_NIGHTLY,
             )
         }
     }

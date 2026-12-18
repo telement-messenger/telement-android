@@ -236,9 +236,15 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   verified App Links for app.element.io, develop.element.io and staging.element.io
   (`BuildTimeConfig.ELEMENT_LINKS_ENABLED`). Deleted files: `tools/adb/deeplink_element.sh`,
   `tools/adb/deeplink_external.sh`.
+- TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
 
 ## Known gaps
 
+- Push stays as Element X has it until milestone 2 (TL-NTF-016), except that pushers register with Telement's app ID
+  `dev.hloth.telement.android`. The Firebase provider still carries Element's Firebase project (`vector-alpha`, sender
+  912726360885, in `libraries/pushproviders/firebase/src/*/res/values/firebase.xml`) and registers pushers with
+  matrix.org's gateway, which holds credentials only for Element's app IDs, so Firebase push can't reach Telement.
+  UnifiedPush goes through the distributor's gateway or `matrix.gateway.unifiedpush.org`.
 - Upstream English strings that name Element's apps stay until Telement's English overrides arrive (TL-FND-019,
   milestone 3): "Be in your element", `screen_room_timeline_legacy_call` ("the new Element X app") and the "Element
   Default" and "Element Fade" notification sounds.
@@ -257,7 +263,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
 | 2026-12-18 | The app ID is `dev.hloth.telement`; debug and nightly keep Element X's `.debug` and `.nightly` suffixes.                                                           | TL-FND-004                           |
 | 2026-12-18 | No release before the last milestone. Store listing, Rust and Element Call notices, release signing and Paparazzi recording wait for it.                           | TL-FND-012, TL-FND-013               |
-| 2026-12-18 | Push stays as Element X has it until Milestone 2; only the pusher app ID changes.                                                                                  | TL-FND-010, TL-NTF-016               |
+| 2026-12-18 | Push stays as Element X has it until Milestone 2; pushers use the app ID `dev.hloth.telement.android`.                                                             | TL-FND-010, TL-NTF-016               |
 | 2026-12-18 | Element X's Element Classic session import is deleted.                                                                                                             | TL-FND-018                           |
 | 2026-12-18 | Logs are exported from Settings › Developer options › View logs, file by file, with no new strings.                                                            | TL-FND-017                           |
 | 2026-12-18 | Telement's modules are under `telement/` with package root `dev.hloth.telement`; files in upstream modules use a `telement` subpackage. Default, owner may revise. | [Layout](#module-and-package-layout) |
