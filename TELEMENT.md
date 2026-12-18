@@ -209,6 +209,9 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 
 ## Known gaps
 
+- `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow
+  and Element's release scripts read it; regenerate it with `tools/manifest/aaptDump.sh` from a Telement release build.
+
 ## Decision log
 
 | Date       | Decision                                                                                                                                                           | Details                              |

@@ -13,8 +13,9 @@
 # elementx://open/{sessionId}/{roomId}/{threadId} to open a thread
 #
 # There is no intent-filter for this scheme, the Intent has to be explicit, so the component must be provided.
-# Adapt the package name to the installed variant (e.g. io.element.android.x, io.element.android.x.debug, io.element.android.x.nightly).
-PACKAGE="io.element.android.x.debug"
+# Adapt the package name to the installed variant (e.g. dev.hloth.telement, dev.hloth.telement.debug, dev.hloth.telement.nightly).
+# Telement: Telement's app ID
+PACKAGE="dev.hloth.telement.debug"
 COMPONENT="${PACKAGE}/io.element.android.x.MainActivity"
 
 # Open a session

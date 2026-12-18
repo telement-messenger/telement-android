@@ -11,7 +11,8 @@
 echo " => Standby ON"
 
 set -x
-package_name="io.element.android.x.debug"
+# Telement: Telement's app ID
+package_name="dev.hloth.telement.debug"
 adb shell dumpsys battery unplug
 adb shell am set-inactive "${package_name}" true
 adb shell am get-inactive "${package_name}"

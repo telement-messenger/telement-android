@@ -24,9 +24,10 @@ From root dir of the project
 - *`MAESTRO_ROOM_NAME`: the name of a room this account has joined. Note that the test will send messages to this room;*
 - *`MAESTRO_INVITEE1_MXID` and `MAESTRO_INVITEE2_MXID`: the Matrix IDs of 2 other accounts that will be invited to the rooms created by the test. The display name of the first invitee must be the localpart of its Matrix ID.*
 
+<!-- Telement: Telement's debug app ID -->
 ```shell
 maestro test \
-    -e MAESTRO_APP_ID=io.element.android.x.debug \
+    -e MAESTRO_APP_ID=dev.hloth.telement.debug \
     -e MAESTRO_USERNAME=user1 \
     -e MAESTRO_PASSWORD=123 \
     -e MAESTRO_RECOVERY_KEY=ABC \
