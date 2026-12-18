@@ -32,7 +32,6 @@ class DefaultAccountProviderAccessControl(
     suspend fun assertIsAllowedToConnectToAccountProvider(
         accountProvider: AccountProvider,
     ) {
-        assertElementProIsNotRequired(accountProvider)
         if (enterpriseService.isAllowedToConnectToAccountProvider(accountProvider).not()) {
             throw AccountProviderAccessException.UnauthorizedAccountProviderException(
                 unauthorisedAccountProviderTitle = accountProvider.friendlyServerName(),
@@ -40,25 +39,5 @@ class DefaultAccountProviderAccessControl(
                     .map { it.friendlyServerName() },
             )
         }
-    }
-
-    /**
-     * Ensure that the account provider does not enforce the use of Element Pro.
-     * Contrary to [assertIsAllowedToConnectToAccountProvider], the account provider allow list is not checked.
-     */
-    @Throws(AccountProviderAccessException.NeedElementProException::class)
-    suspend fun assertElementProIsNotRequired(
-        accountProvider: AccountProvider,
-    ) {
-        if (enterpriseService.isElementProEnforced(accountProvider.serverNameOrBaseUrl())) {
-            throw AccountProviderAccessException.NeedElementProException(
-                unauthorisedAccountProviderTitle = accountProvider.friendlyServerName(),
-                applicationId = ELEMENT_PRO_APPLICATION_ID,
-            )
-        }
-    }
-
-    companion object {
-        const val ELEMENT_PRO_APPLICATION_ID = "io.element.enterprise"
     }
 }

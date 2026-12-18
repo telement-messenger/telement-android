@@ -16,11 +16,6 @@ sealed class ChangeServerError : Exception() {
         val messageStr: String? = null,
     ) : ChangeServerError()
 
-    data class NeedElementPro(
-        val unauthorisedAccountProviderTitle: String,
-        val applicationId: String,
-    ) : ChangeServerError()
-
     data class UnauthorizedAccountProvider(
         val unauthorisedAccountProviderTitle: String,
         val authorisedAccountProviderTitles: List<String>,
@@ -44,10 +39,6 @@ sealed class ChangeServerError : Exception() {
                     is AuthenticationException.OAuth -> Error(messageStr = error.message)
                 }
             }
-            is AccountProviderAccessException.NeedElementProException -> NeedElementPro(
-                unauthorisedAccountProviderTitle = error.unauthorisedAccountProviderTitle,
-                applicationId = error.applicationId,
-            )
             is AccountProviderAccessException.UnauthorizedAccountProviderException -> UnauthorizedAccountProvider(
                 unauthorisedAccountProviderTitle = error.unauthorisedAccountProviderTitle,
                 authorisedAccountProviderTitles = error.authorisedAccountProviderTitles,

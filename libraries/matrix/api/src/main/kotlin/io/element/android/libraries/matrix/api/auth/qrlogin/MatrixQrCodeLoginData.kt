@@ -13,7 +13,4 @@ package io.element.android.libraries.matrix.api.auth.qrlogin
  *
  * The underlying data is opaque to the app: it is passed back to the SDK to perform the login.
  */
-interface MatrixQrCodeLoginData {
-    /** The homeserver advertised by the QR code, or `null` when it does not carry one. */
-    fun serverName(): String?
-}
+interface MatrixQrCodeLoginData // Telement: the app no longer reads the QR code's homeserver, which only the Element Pro check did (TL-FND-018)

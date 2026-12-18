@@ -59,7 +59,6 @@ class ChangeServerPresenterTest {
             authenticationService = authenticationService,
             enterpriseService = FakeEnterpriseService(
                 isAllowedToConnectToAccountProviderResult = { true },
-                isElementProEnforcedResult = { false },
             ),
         ).test {
             val initialState = awaitItem()
@@ -82,7 +81,6 @@ class ChangeServerPresenterTest {
         createPresenter(
             enterpriseService = FakeEnterpriseService(
                 isAllowedToConnectToAccountProviderResult = { true },
-                isElementProEnforcedResult = { false },
             ),
             authenticationService = authenticationService,
         ).test {
@@ -110,7 +108,6 @@ class ChangeServerPresenterTest {
         createPresenter(
             enterpriseService = FakeEnterpriseService(
                 isAllowedToConnectToAccountProviderResult = { true },
-                isElementProEnforcedResult = { false },
             ),
             authenticationService = authenticationService,
         ).test {
@@ -134,7 +131,6 @@ class ChangeServerPresenterTest {
             enterpriseService = FakeEnterpriseService(
                 isAllowedToConnectToAccountProviderResult = isAllowedToConnectToAccountProviderResult,
                 accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = "element.io")) },
-                isElementProEnforcedResult = { false },
             ),
         ).test {
             val initialState = awaitItem()
@@ -153,29 +149,6 @@ class ChangeServerPresenterTest {
             isAllowedToConnectToAccountProviderResult.assertions()
                 .isCalledOnce()
                 .with(value(AccountProvider.Generic(A_HOMESERVER_URL)))
-        }
-    }
-
-    @Test
-    fun `present - change server element pro required error`() = runTest {
-        createPresenter(
-            enterpriseService = FakeEnterpriseService(
-                isElementProEnforcedResult = { true },
-            )
-        ).test {
-            val initialState = awaitItem()
-            assertThat(initialState.changeServerAction).isEqualTo(AsyncData.Uninitialized)
-            val anAccountProvider = AccountProvider.Generic(A_HOMESERVER_URL)
-            initialState.eventSink.invoke(ChangeServerEvent.ChangeServer(anAccountProvider))
-            // Skip loading state
-            skipItems(1)
-            val failureState = awaitItem()
-            assertThat(
-                (failureState.changeServerAction.errorOrNull() as ChangeServerError.NeedElementPro).unauthorisedAccountProviderTitle
-            ).isEqualTo(anAccountProvider.serverNameOrBaseUrl())
-            assertThat(
-                (failureState.changeServerAction.errorOrNull() as ChangeServerError.NeedElementPro).applicationId
-            ).isEqualTo("io.element.enterprise")
         }
     }
 
@@ -229,7 +202,8 @@ class ChangeServerPresenterTest {
         val permissionsPresenter = FakePermissionsPresenter()
         createPresenter(
             authenticationService = authenticationService,
-            enterpriseService = FakeEnterpriseService(isAllowedToConnectToAccountProviderResult = { true }, isElementProEnforcedResult = { false }),
+            // Telement: no Element Pro check (TL-FND-018)
+            enterpriseService = FakeEnterpriseService(isAllowedToConnectToAccountProviderResult = { true }),
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(shouldPrompt = true),
             permissionsPresenter = permissionsPresenter,
         ).test {

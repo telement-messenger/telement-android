@@ -332,6 +332,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `plugins/…/config/AnalyticsConfig.kt`, `libraries/core/…/extensions/BuildMeta.kt`,
   `libraries/matrix/impl/…/analytics/RustAnalyticsSdkManager.kt` and `RustAnalyticsSdkSpan.kt`,
   `libraries/matrix/test/…/analytics/FakeAnalyticsSdkManager.kt`.
+- TL-FND-018, TL-DAT-018: the Element Pro enforcement: the request for `<server>/.well-known/element/element.json`
+  (`enforce_element_pro`) each time a server was chosen or a QR code named one
+  (`EnterpriseService.isElementProEnforced`), the "Element Pro required" dialog with its Google Play link to
+  `io.element.enterprise` (`openGooglePlay`), and `MatrixQrCodeLoginData.serverName`, which only this check read.
+  Deleted file: `libraries/matrix/impl/…/auth/qrlogin/SdkQrCodeLoginDataTest.kt`.
 
 ## Known gaps
 
@@ -343,6 +348,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - Upstream English strings that name Element's apps stay until Telement's English overrides arrive (TL-FND-019,
   milestone 3): "Be in your element", `screen_room_timeline_legacy_call` ("the new Element X app") and the "Element
   Default" and "Element Fade" notification sounds.
+- Upstream strings of features Telement removed stay in `localazy.xml`, which Telement never edits; nothing uses them
+  and lint ignores them there. Among them are the "Element Pro required" error
+  (`screen_change_server_error_element_pro_required_*`), which TL-FND-005 says to delete.
 - OAuth login hasn't been tried against a server yet. The consent page shows `https://telement.hloth.dev/logo.png`,
   which must be served, and links to the site's root (TL-SEC-001).
 - `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow

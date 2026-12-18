@@ -146,9 +146,6 @@ private fun ColumnScope.Buttons(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = when (error) {
-                                is AccountProviderAccessException.NeedElementProException -> {
-                                    stringResource(R.string.screen_change_server_error_element_pro_required_title)
-                                }
                                 is AccountProviderAccessException.UnauthorizedAccountProviderException -> {
                                     stringResource(
                                         id = R.string.screen_change_server_error_unauthorized_homeserver_title,
@@ -167,12 +164,6 @@ private fun ColumnScope.Buttons(
                     }
                     Text(
                         text = when (error) {
-                            is AccountProviderAccessException.NeedElementProException -> {
-                                stringResource(
-                                    R.string.screen_change_server_error_element_pro_required_message,
-                                    error.unauthorisedAccountProviderTitle,
-                                )
-                            }
                             is AccountProviderAccessException.UnauthorizedAccountProviderException -> {
                                 stringResource(
                                     id = R.string.screen_change_server_error_unauthorized_homeserver_content,

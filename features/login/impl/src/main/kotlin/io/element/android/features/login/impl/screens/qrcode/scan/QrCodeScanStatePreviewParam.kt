@@ -30,15 +30,6 @@ open class QrCodeScanStatePreviewParam : PreviewParameterProvider<QrCodeScanStat
                     )
                 )
             ),
-            aQrCodeScanState(
-                isScanning = false,
-                authenticationAction = AsyncAction.Failure(
-                    AccountProviderAccessException.NeedElementProException(
-                        unauthorisedAccountProviderTitle = "example.com",
-                        applicationId = "applicationId"
-                    )
-                )
-            ),
             // Add other state here
         )
 }

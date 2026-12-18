@@ -9,11 +9,6 @@
 package io.element.android.features.login.impl.changeserver
 
 sealed class AccountProviderAccessException : Exception() {
-    data class NeedElementProException(
-        val unauthorisedAccountProviderTitle: String,
-        val applicationId: String,
-    ) : AccountProviderAccessException()
-
     data class UnauthorizedAccountProviderException(
         val unauthorisedAccountProviderTitle: String,
         val authorisedAccountProviderTitles: List<String>,

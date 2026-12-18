@@ -13,8 +13,4 @@ import org.matrix.rustcomponents.sdk.QrCodeData as RustQrCodeData
 
 class SdkQrCodeLoginData(
     internal val rustQrCodeData: RustQrCodeData,
-) : MatrixQrCodeLoginData {
-    override fun serverName(): String? {
-        return rustQrCodeData.serverName()
-    }
-}
+) : MatrixQrCodeLoginData // Telement: the app no longer reads the QR code's homeserver, which only the Element Pro check did (TL-FND-018)

@@ -11,20 +11,9 @@ package io.element.android.features.enterprise.impl
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.colors.SemanticColorsLightDark
-import io.element.android.libraries.androidutils.json.JsonProvider
-import io.element.android.libraries.core.uri.ensureProtocol
-import io.element.android.libraries.matrix.api.network.HttpClient
-import io.element.android.libraries.matrix.test.A_HOMESERVER_URL
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.accountprovider.anAccountProviderGeneric
-import io.element.android.libraries.matrix.test.network.FakeHttpClient
-import io.element.android.libraries.matrix.test.network.FakeHttpClientFactory
-import io.element.android.tests.testutils.lambda.lambdaRecorder
-import io.element.android.tests.testutils.lambda.value
-import io.element.android.tests.testutils.testCoroutineDispatchers
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import org.junit.Test
 
 class DefaultEnterpriseServiceTest {
@@ -106,40 +95,5 @@ class DefaultEnterpriseServiceTest {
         assertThat(defaultEnterpriseService.getNoisyNotificationChannelId(A_SESSION_ID)).isNull()
     }
 
-    @Test
-    fun `isElementProEnforced checks using an http client for the server`() = runTest {
-        val getUrlLambda = lambdaRecorder<String, Result<ByteArray>> {
-            Result.success("""{"enforce_element_pro": true}""".toByteArray())
-        }
-        val createHttpClientLambda = lambdaRecorder<String, String?, HttpClient> { _, _ ->
-            FakeHttpClient(getUrlResult = getUrlLambda)
-        }
-        val defaultEnterpriseService = createDefaultEnterpriseService(
-            httpClientFactory = FakeHttpClientFactory(createResult = createHttpClientLambda),
-        )
-        assertThat(defaultEnterpriseService.isElementProEnforced(A_HOMESERVER_URL)).isTrue()
-
-        // Verify that an http client was created for the server and used to fetch the well-known file
-        createHttpClientLambda.assertions().isCalledOnce().with(value(A_HOMESERVER_URL), value(A_HOMESERVER_URL))
-        getUrlLambda.assertions().isCalledOnce().with(value("${A_HOMESERVER_URL.ensureProtocol()}/.well-known/element/element.json"))
-    }
-
-    @Test
-    fun `isElementProEnforced returns false when the request fails`() = runTest {
-        val defaultEnterpriseService = createDefaultEnterpriseService(
-            httpClientFactory = FakeHttpClientFactory(createResult = { _, _ ->
-                FakeHttpClient(getUrlResult = { Result.failure(Exception("Network error")) })
-            }),
-        )
-        assertThat(defaultEnterpriseService.isElementProEnforced(A_HOMESERVER_URL)).isFalse()
-    }
-
-    private fun TestScope.createDefaultEnterpriseService(
-        httpClientFactory: HttpClient.Factory = FakeHttpClientFactory(),
-        jsonProvider: JsonProvider = { Json }
-    ) = DefaultEnterpriseService(
-        jsonProvider = jsonProvider,
-        dispatchers = testCoroutineDispatchers(),
-        httpClientFactory = httpClientFactory,
-    )
+    private fun createDefaultEnterpriseService() = DefaultEnterpriseService() // Telement: no Element Pro check, so no dependencies (TL-FND-018)
 }

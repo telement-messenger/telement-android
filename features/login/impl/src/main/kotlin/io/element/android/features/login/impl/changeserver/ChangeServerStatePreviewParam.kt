@@ -30,14 +30,6 @@ open class ChangeServerStatePreviewParam : PreviewParameterProvider<ChangeServer
             ),
             aChangeServerState(
                 changeServerAction = AsyncData.Failure(
-                    ChangeServerError.NeedElementPro(
-                        unauthorisedAccountProviderTitle = "example.com",
-                        applicationId = "applicationId",
-                    ),
-                )
-            ),
-            aChangeServerState(
-                changeServerAction = AsyncData.Failure(
                     ChangeServerError.UnsupportedServer
                 )
             ),

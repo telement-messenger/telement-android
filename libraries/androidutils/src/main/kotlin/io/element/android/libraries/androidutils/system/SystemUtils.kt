@@ -161,22 +161,6 @@ fun Context.openUrlInExternalApp(
     }
 }
 
-/**
- * Open Google Play on the provided application Id.
- */
-fun Context.openGooglePlay(
-    appId: String,
-) {
-    try {
-        openUrlInExternalApp(
-            url = "market://details?id=$appId",
-            throwInCaseOfError = true,
-        )
-    } catch (_: ActivityNotFoundException) {
-        openUrlInExternalApp("https://play.google.com/store/apps/details?id=$appId")
-    }
-}
-
 // Not in KTX anymore
 fun Context.toast(resId: Int) {
     Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()

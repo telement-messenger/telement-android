@@ -596,7 +596,6 @@ class ConfirmAccountProviderPresenterTest {
             defaultAccountProviderAccessControl = DefaultAccountProviderAccessControl(
                 enterpriseService = FakeEnterpriseService(
                     isAllowedToConnectToAccountProviderResult = { true },
-                    isElementProEnforcedResult = { false },
                 ),
             ),
             localNetworkPermissionGate = LocalNetworkPermissionGate(
