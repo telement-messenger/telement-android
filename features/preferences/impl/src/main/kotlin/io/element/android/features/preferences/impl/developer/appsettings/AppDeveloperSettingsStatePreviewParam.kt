@@ -9,7 +9,6 @@ package io.element.android.features.preferences.impl.developer.appsettings
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.features.preferences.impl.developer.tracing.LogLevelItem
-import io.element.android.features.rageshake.api.preferences.aRageshakePreferencesState
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.featureflag.ui.model.aFeatureUiModelList
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
@@ -38,7 +37,6 @@ fun anAppDeveloperSettingsState(
 ) = AppDeveloperSettingsState(
     isDeveloperModeEnabled = isDeveloperModeEnabled,
     features = aFeatureUiModelList(),
-    rageshakeState = aRageshakePreferencesState(),
     customElementCallBaseUrlState = customElementCallBaseUrlState,
     tracingLogLevel = AsyncData.Success(LogLevelItem.INFO),
     tracingLogPacks = traceLogPacks.toImmutableList(),

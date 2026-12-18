@@ -449,8 +449,9 @@ default in debug and nightly builds but are hidden in release versions.
 number at the bottom 7 times. After tapping, a new "Developer options" entry will appear
 at the bottom of the list.
 
+<!-- Telement: no rageshake controls -->
 The developer options include feature flags, notification/push history, Element call
-customization, Rust SDK log levels, per-feature tracing toggles, rageshake controls, app
+customization, Rust SDK log levels, per-feature tracing toggles, app
 crash controls, cache details/controls, persistent storage maintenance tasks.
 
 Keywords: Developer settings, developer mode

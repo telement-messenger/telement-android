@@ -266,6 +266,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `SentrySdkDsn.kt`, `services/analytics/noop/…/di/NoopAnalyticsBindingContainer.kt` and `docs/analytics.md`.
 - TL-FND-017: the "Report a problem" items in Settings, in the chat list's menu (already hidden by
   `RoomListConfig.SHOW_REPORT_PROBLEM_MENU_ITEM`) and on onboarding, where tapping the version seven times revealed it.
+- TL-FND-017: shake to report (the `com.squareup:seismic` shake detector, its dialog, and its switch and threshold in
+  Developer options) and the dialog that offered to send a crash report after a crash. Deleted, with their tests:
+  `features/rageshake/api/…/RageshakeFeatureAvailability.kt`, `crash/`, `detection/`, `preferences/`,
+  `screenshot/Screenshot.kt` and the module's strings (`src/main/res/`); `features/rageshake/impl/…/`
+  `DefaultRageshakeFeatureAvailability.kt`, `crash/DefaultCrashDetectionPresenter.kt`, `detection/`, `preferences/`,
+  `rageshake/` and `di/RageshakeBindingContainer.kt`.
 
 ## Known gaps
 

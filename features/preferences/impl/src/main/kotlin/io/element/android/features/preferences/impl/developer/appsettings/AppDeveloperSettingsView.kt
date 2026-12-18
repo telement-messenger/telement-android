@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.preferences.impl.R
 import io.element.android.features.preferences.impl.developer.tracing.LogLevelItem
-import io.element.android.features.rageshake.api.preferences.RageshakePreferencesView
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.components.preferences.PreferenceDropdown
@@ -92,9 +91,6 @@ fun AppDeveloperSettingsView(
                 )
             }
         }
-        RageshakePreferencesView(
-            state = state.rageshakeState,
-        )
         PreferenceCategory(title = "Crash") {
             ListItem(
                 content = {

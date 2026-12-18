@@ -68,7 +68,6 @@ import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.node.FakeNodeFactoriesBindings
 import io.element.android.tests.testutils.node.FakeParentNode
-import io.element.android.tests.testutils.presenter.NotUsedPresenter
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineStart
@@ -278,8 +277,6 @@ class RootFlowNodeTest : RobolectricTest() {
             ),
             matrixSessionCache = matrixSessionCache,
             presenter = RootPresenter(
-                crashDetectionPresenter = NotUsedPresenter(),
-                rageshakeDetectionPresenter = NotUsedPresenter(),
                 appErrorStateService = FakeAppErrorStateService(),
                 analyticsService = FakeAnalyticsService(),
                 sdkMetadata = FakeSdkMetadata("sha"),

@@ -11,7 +11,6 @@ package io.element.android.features.preferences.impl.developer.appsettings
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.preferences.impl.developer.tracing.LogLevelItem
-import io.element.android.features.rageshake.api.preferences.aRageshakePreferencesState
 import io.element.android.libraries.androidutils.clipboard.ClipboardHelper
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.androidutils.toast.FakeToastHelper
@@ -56,9 +55,6 @@ class AppDeveloperSettingsPresenterTest {
                 assertThat(state.features).isEmpty()
                 assertThat(state.customElementCallBaseUrlState).isNotNull()
                 assertThat(state.customElementCallBaseUrlState.baseUrl).isNull()
-                assertThat(state.rageshakeState.isEnabled).isFalse()
-                assertThat(state.rageshakeState.isSupported).isTrue()
-                assertThat(state.rageshakeState.sensitivity).isEqualTo(0.3f)
                 assertThat(state.tracingLogLevel).isEqualTo(AsyncData.Uninitialized)
                 assertThat(state.gitBranch).isEqualTo("feature/awesome-feature")
                 assertThat(state.gitSha).isEqualTo("1234567890")
@@ -206,7 +202,6 @@ class AppDeveloperSettingsPresenterTest {
     ): AppDeveloperSettingsPresenter {
         return AppDeveloperSettingsPresenter(
             featureFlagService = featureFlagService,
-            rageshakePresenter = { aRageshakePreferencesState() },
             appPreferencesStore = preferencesStore,
             buildMeta = aBuildMeta(
                 gitRevision = "1234567890",

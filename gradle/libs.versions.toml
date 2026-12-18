@@ -139,9 +139,6 @@ coroutines_test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", ve
 # Accompanist
 accompanist_permission = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist" }
 
-# Libraries
-squareup_seismic = "com.squareup:seismic:1.0.3"
-
 # network
 network_okhttp_bom = "com.squareup.okhttp3:okhttp-bom:5.5.1"
 network_okhttp_logging = { module = "com.squareup.okhttp3:logging-interceptor" }

@@ -13,8 +13,6 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appnav.root.RootPresenter
-import io.element.android.features.rageshake.api.crash.aCrashDetectionState
-import io.element.android.features.rageshake.api.detection.aRageshakeDetectionState
 import io.element.android.libraries.matrix.test.FakeSdkMetadata
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.apperror.api.AppErrorState
@@ -36,7 +34,8 @@ class RootPresenterTest {
             presenter.present()
         }.test {
             val initialState = awaitItem()
-            assertThat(initialState.crashDetectionState.crashDetected).isFalse()
+            // Telement: no crash report prompt (TL-FND-017), so check the error state instead
+            assertThat(initialState.errorState).isEqualTo(AppErrorState.NoError)
         }
     }
 
@@ -73,8 +72,6 @@ class RootPresenterTest {
         appErrorService: AppErrorStateService = FakeAppErrorStateService(),
     ): RootPresenter {
         return RootPresenter(
-            crashDetectionPresenter = { aCrashDetectionState() },
-            rageshakeDetectionPresenter = { aRageshakeDetectionState() },
             appErrorStateService = appErrorService,
             analyticsService = FakeAnalyticsService(),
             sdkMetadata = FakeSdkMetadata("sha")

@@ -8,7 +8,6 @@
 package io.element.android.features.preferences.impl.developer.appsettings
 
 import io.element.android.features.preferences.impl.developer.tracing.LogLevelItem
-import io.element.android.features.rageshake.api.preferences.RageshakePreferencesState
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.featureflag.ui.model.FeatureUiModel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
@@ -17,7 +16,6 @@ import kotlinx.collections.immutable.ImmutableList
 data class AppDeveloperSettingsState(
     val isDeveloperModeEnabled: Boolean,
     val features: ImmutableList<FeatureUiModel>,
-    val rageshakeState: RageshakePreferencesState,
     val customElementCallBaseUrlState: CustomElementCallBaseUrlState,
     val tracingLogLevel: AsyncData<LogLevelItem>,
     val tracingLogPacks: ImmutableList<TraceLogPack>,

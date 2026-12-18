@@ -26,15 +26,6 @@
       ]
     },
     {
-      "name" : ":features:rageshake:api",
-      "includeRegex" : [
-        "crash_detection_.*",
-        "rageshake_detection_.*",
-        "settings_rageshake.*",
-        "preference_rageshake"
-      ]
-    },
-    {
       "name" : ":features:announcement:impl",
       "includeRegex" : [
         "screen\\.space_announcement\\..*"

@@ -350,17 +350,12 @@ class RootFlowNode(
         restoreSessionIfNeeded(latestSessionId, onFailure, onSuccess)
     }
 
-    private fun onOpenBugReport() {
-        backstack.push(NavTarget.BugReport)
-    }
-
     @Composable
     override fun View(modifier: Modifier) {
         val state = presenter.present()
         RootView(
             state = state,
             modifier = modifier,
-            onOpenBugReport = this::onOpenBugReport,
         ) {
             val backstackSlider = rememberBackstackSlider<NavTarget>(
                 transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },

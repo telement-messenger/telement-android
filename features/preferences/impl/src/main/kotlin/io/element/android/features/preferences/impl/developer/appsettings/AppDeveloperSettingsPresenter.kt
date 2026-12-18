@@ -21,7 +21,6 @@ import dev.zacsweers.metro.Inject
 import io.element.android.features.preferences.impl.developer.tracing.toLogLevel
 import io.element.android.features.preferences.impl.developer.tracing.toLogLevelItem
 import io.element.android.features.preferences.impl.model.EnabledFeature
-import io.element.android.features.rageshake.api.preferences.RageshakePreferencesState
 import io.element.android.libraries.androidutils.clipboard.ClipboardHelper
 import io.element.android.libraries.androidutils.toast.ToastHelper
 import io.element.android.libraries.architecture.AsyncData
@@ -44,7 +43,6 @@ import java.net.URL
 @Inject
 class AppDeveloperSettingsPresenter(
     private val featureFlagService: FeatureFlagService,
-    private val rageshakePresenter: Presenter<RageshakePreferencesState>,
     private val appPreferencesStore: AppPreferencesStore,
     private val buildMeta: BuildMeta,
     private val clipboardHelper: ClipboardHelper,
@@ -55,7 +53,6 @@ class AppDeveloperSettingsPresenter(
         val isDeveloperModeEnabled by remember {
             appPreferencesStore.isDeveloperModeEnabledFlow()
         }.collectAsState(initial = false)
-        val rageshakeState = rageshakePresenter.present()
         val enabledFeatures = remember {
             mutableStateListOf<EnabledFeature>()
         }
@@ -122,7 +119,6 @@ class AppDeveloperSettingsPresenter(
         return AppDeveloperSettingsState(
             isDeveloperModeEnabled = isDeveloperModeEnabled,
             features = featureUiModels,
-            rageshakeState = rageshakeState,
             customElementCallBaseUrlState = CustomElementCallBaseUrlState(
                 baseUrl = customElementCallBaseUrl,
                 validator = ::customElementCallUrlValidator,
