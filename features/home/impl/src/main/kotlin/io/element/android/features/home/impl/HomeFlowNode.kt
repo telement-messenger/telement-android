@@ -148,9 +148,6 @@ class HomeFlowNode(
             RoomListMenuAction.InviteFriends -> {
                 inviteFriendsUseCase.execute(activity)
             }
-            RoomListMenuAction.ReportBug -> {
-                callback.navigateToBugReport()
-            }
         }
     }
 

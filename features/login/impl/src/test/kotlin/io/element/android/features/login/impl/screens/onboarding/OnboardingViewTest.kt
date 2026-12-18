@@ -159,23 +159,6 @@ class OnboardingViewTest : RobolectricTestParameter() {
     }
 
     @Test
-    fun `clicking on report a problem calls the sign in callback`() = runAndroidComposeUiTest {
-        val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
-        ensureCalledOnce { callback ->
-            setOnboardingView(
-                state = anOnBoardingState(
-                    canReportBug = true,
-                    eventSink = eventSink,
-                ),
-                onReportProblem = callback,
-            )
-            val text = activity!!.getString(CommonStrings.common_report_a_problem)
-            onNodeWithText(text).assertExists()
-            clickOn(CommonStrings.common_report_a_problem)
-        }
-    }
-
-    @Test
     fun `clicking on settings calls the developer settings callback`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
@@ -189,19 +172,6 @@ class OnboardingViewTest : RobolectricTestParameter() {
             val text = activity!!.getString(CommonStrings.common_developer_options)
             onNodeWithContentDescription(text).performClick()
         }
-    }
-
-    @Test
-    fun `cannot report a problem when the feature is disabled`() = runAndroidComposeUiTest {
-        val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
-        setOnboardingView(
-            state = anOnBoardingState(
-                canReportBug = false,
-                eventSink = eventSink,
-            ),
-        )
-        val text = activity!!.getString(CommonStrings.common_report_a_problem)
-        onNodeWithText(text).assertDoesNotExist()
     }
 
     @Test
@@ -242,7 +212,6 @@ class OnboardingViewTest : RobolectricTestParameter() {
         onSignInWithQrCode: () -> Unit = EnsureNeverCalled(),
         onSignIn: (Boolean) -> Unit = EnsureNeverCalledWithParam(),
         onCreateAccount: () -> Unit = EnsureNeverCalled(),
-        onReportProblem: () -> Unit = EnsureNeverCalled(),
         onOAuthDetails: (OAuthDetails) -> Unit = EnsureNeverCalledWithParam(),
         onNeedLoginPassword: () -> Unit = EnsureNeverCalled(),
         onLearnMoreClick: () -> Unit = EnsureNeverCalled(),
@@ -255,7 +224,6 @@ class OnboardingViewTest : RobolectricTestParameter() {
                 onSignInWithQrCode = onSignInWithQrCode,
                 onSignIn = onSignIn,
                 onCreateAccount = onCreateAccount,
-                onReportProblem = onReportProblem,
                 onOAuthDetails = onOAuthDetails,
                 onNeedLoginPassword = onNeedLoginPassword,
                 onLearnMoreClick = onLearnMoreClick,

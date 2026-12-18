@@ -27,11 +27,6 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible: "Your appearance"
 - back
 
-- tapOn:
-    text: "Report a problem"
-- assertVisible: "Report a problem"
-- back
-
 ## App settings section
 - assertVisible: "Appearance"
 

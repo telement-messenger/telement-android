@@ -9,14 +9,10 @@
 package io.element.android.features.login.impl.screens.onboarding
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -26,13 +22,11 @@ import io.element.android.features.login.impl.accesscontrol.DefaultAccountProvid
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.login.LoginModeEvent
 import io.element.android.features.login.impl.login.LoginModeState
-import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.core.meta.BuildType
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import io.element.android.libraries.ui.utils.MultipleTapToUnlock
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -42,7 +36,6 @@ class OnBoardingPresenter(
     private val buildMeta: BuildMeta,
     private val enterpriseService: EnterpriseService,
     private val defaultAccountProviderAccessControl: DefaultAccountProviderAccessControl,
-    private val rageshakeFeatureAvailability: RageshakeFeatureAvailability,
     private val loginModePresenter: Presenter<LoginModeState>,
     private val onBoardingLogoResIdProvider: OnBoardingLogoResIdProvider,
     private val sessionStore: SessionStore,
@@ -54,8 +47,6 @@ class OnBoardingPresenter(
             params: OnBoardingNode.Params,
         ): OnBoardingPresenter
     }
-
-    private val multipleTapToUnlock = MultipleTapToUnlock()
 
     @Composable
     override fun present(): OnBoardingState {
@@ -98,8 +89,6 @@ class OnBoardingPresenter(
         val canLoginWithQrCode by produceState(initialValue = false, linkAccountProvider) {
             value = linkAccountProvider == null
         }
-        val canReportBug by remember { rageshakeFeatureAvailability.isAvailable() }.collectAsState(false)
-        var showReportBug by rememberSaveable { mutableStateOf(false) }
         val onBoardingLogoResId = remember {
             onBoardingLogoResIdProvider.get()
         }
@@ -125,13 +114,6 @@ class OnBoardingPresenter(
                     )
                 }
                 OnBoardingEvent.ClearError -> loginModeState.eventSink(LoginModeEvent.ClearError)
-                OnBoardingEvent.OnVersionClick -> {
-                    if (canReportBug) {
-                        if (multipleTapToUnlock.unlock(localCoroutineScope)) {
-                            showReportBug = true
-                        }
-                    }
-                }
             }
         }
 
@@ -144,7 +126,6 @@ class OnBoardingPresenter(
             mustChooseAccountProvider = mustChooseAccountProvider,
             canLoginWithQrCode = canLoginWithQrCode,
             canCreateAccount = defaultAccountProvider == null && canConnectToAnyAccountProvider && OnBoardingConfig.CAN_CREATE_ACCOUNT,
-            canReportBug = canReportBug && showReportBug,
             loginModeState = loginModeState,
             version = buildMeta.versionName,
             onBoardingLogoResId = onBoardingLogoResId,

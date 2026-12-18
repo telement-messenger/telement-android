@@ -21,7 +21,6 @@ open class PreferencesAccountStatePreviewParam : PreviewParameterProvider<Prefer
                 myUser = aMatrixUser(avatarUrl = "anAvatarUrl"),
                 showSecureBackup = true,
                 accountManagementUrl = "aUrl",
-                canReportBug = true,
                 showLinkNewDevice = true,
                 canDeactivateAccount = false,
             ),
@@ -36,7 +35,6 @@ open class PreferencesAccountStatePreviewParam : PreviewParameterProvider<Prefer
                 showSecureBackupBadge = true,
             ),
             aPreferencesAccountState(
-                canReportBug = true,
                 snackbarMessage = SnackbarMessage(CommonStrings.common_verification_complete),
             ),
             aPreferencesAccountState(
@@ -51,7 +49,6 @@ fun aPreferencesAccountState(
     showSecureBackup: Boolean = false,
     showSecureBackupBadge: Boolean = false,
     accountManagementUrl: String? = null,
-    canReportBug: Boolean = false,
     showLinkNewDevice: Boolean = false,
     canDeactivateAccount: Boolean = false,
     snackbarMessage: SnackbarMessage? = null,
@@ -60,7 +57,6 @@ fun aPreferencesAccountState(
     showSecureBackup = showSecureBackup,
     showSecureBackupBadge = showSecureBackupBadge,
     accountManagementUrl = accountManagementUrl,
-    canReportBug = canReportBug,
     showLinkNewDevice = showLinkNewDevice,
     canDeactivateAccount = canDeactivateAccount,
     snackbarMessage = snackbarMessage,

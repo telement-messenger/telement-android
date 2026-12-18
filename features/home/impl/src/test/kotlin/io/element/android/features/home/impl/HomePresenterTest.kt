@@ -17,7 +17,6 @@ import io.element.android.features.announcement.test.FakeAnnouncementService
 import io.element.android.features.home.impl.roomlist.aRoomListState
 import io.element.android.features.home.impl.spaces.HomeSpacesState
 import io.element.android.features.home.impl.spaces.aHomeSpacesState
-import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -43,7 +42,6 @@ import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -65,7 +63,6 @@ class HomePresenterTest {
         matrixClient.givenGetProfileResult(matrixClient.sessionId, Result.success(MatrixUser(matrixClient.sessionId, A_USER_NAME, AN_AVATAR_URL)))
         val presenter = createHomePresenter(
             client = matrixClient,
-            rageshakeFeatureAvailability = { flowOf(false) },
             sessionStore = InMemorySessionStore(
                 initialList = listOf(
                     aSessionData(
@@ -81,29 +78,12 @@ class HomePresenterTest {
             assertThat(initialState.currentUserAndNeighbors.first()).isEqualTo(
                 MatrixUser(A_USER_ID, null, null)
             )
-            assertThat(initialState.canReportBug).isFalse()
             skipItems(1)
             val withUserState = awaitItem()
             assertThat(withUserState.currentUserAndNeighbors.first()).isEqualTo(
                 MatrixUser(A_USER_ID, A_USER_NAME, AN_AVATAR_URL)
             )
             assertThat(withUserState.showAvatarIndicator).isFalse()
-        }
-    }
-
-    @Test
-    fun `present - can report bug`() = runTest {
-        val presenter = createHomePresenter(
-            rageshakeFeatureAvailability = { flowOf(true) },
-            sessionStore = InMemorySessionStore(
-                updateUserProfileResult = { _, _, _, _ -> },
-            ),
-        )
-        presenter.test {
-            val initialState = awaitItem()
-            assertThat(initialState.canReportBug).isFalse()
-            val finalState = awaitItem()
-            assertThat(finalState.canReportBug).isTrue()
         }
     }
 
@@ -309,7 +289,6 @@ internal fun TestScope.createHomePresenter(
     client: MatrixClient = FakeMatrixClient(),
     syncService: SyncService = FakeSyncService(),
     snackbarDispatcher: SnackbarDispatcher = SnackbarDispatcher(),
-    rageshakeFeatureAvailability: RageshakeFeatureAvailability = RageshakeFeatureAvailability { flowOf(false) },
     indicatorService: IndicatorService = FakeIndicatorService(),
     homeSpacesPresenter: Presenter<HomeSpacesState> = Presenter { aHomeSpacesState() },
     sessionStore: SessionStore = InMemorySessionStore(),
@@ -323,7 +302,6 @@ internal fun TestScope.createHomePresenter(
     indicatorService = indicatorService,
     roomListPresenter = { aRoomListState() },
     homeSpacesPresenter = homeSpacesPresenter,
-    rageshakeFeatureAvailability = rageshakeFeatureAvailability,
     sessionStore = sessionStore,
     announcementService = announcementService,
     featureFlagService = featureFlagService,

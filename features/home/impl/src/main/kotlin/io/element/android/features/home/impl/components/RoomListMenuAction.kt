@@ -10,5 +10,4 @@ package io.element.android.features.home.impl.components
 
 enum class RoomListMenuAction {
     InviteFriends,
-    ReportBug
 }

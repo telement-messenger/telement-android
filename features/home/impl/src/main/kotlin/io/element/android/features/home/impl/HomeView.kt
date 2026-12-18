@@ -226,7 +226,6 @@ private fun HomeScaffold(
                 displayFilters = state.displayRoomListFilters,
                 filtersState = roomListState.filtersState,
                 spaceFiltersState = roomListState.spaceFiltersState,
-                canReportBug = state.canReportBug,
             )
         },
         floatingActionButton = {

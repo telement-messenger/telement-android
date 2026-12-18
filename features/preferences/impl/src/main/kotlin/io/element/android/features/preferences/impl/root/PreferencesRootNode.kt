@@ -84,7 +84,6 @@ class PreferencesRootNode(
             onOpenLabs = callback::navigateToLabs,
             onOpenMessageTextSize = callback::navigateToMessageTextSize,
             onOpenLockScreenSettings = callback::navigateToLockScreenSettings,
-            onOpenRageShake = callback::navigateToBugReport,
             onSecureBackupClick = callback::navigateToSecureBackup,
             onModerationAndSafetyClick = callback::navigateToModerationAndSafety,
             onLinkNewDeviceClick = callback::navigateToLinkNewDevice,

@@ -22,11 +22,9 @@ open class OnBoardingStatePreviewParam : PreviewParameterProvider<OnBoardingStat
             anOnBoardingState(canLoginWithQrCode = true),
             anOnBoardingState(canCreateAccount = true),
             anOnBoardingState(canLoginWithQrCode = true, canCreateAccount = true),
-            anOnBoardingState(canLoginWithQrCode = true, canCreateAccount = true, canReportBug = true),
             anOnBoardingState(
                 defaultAccountProvider = AccountProvider.Generic("element.io"),
                 canCreateAccount = false,
-                canReportBug = true
             ),
             anOnBoardingState(customLogoResId = R.drawable.sample_background),
             anOnBoardingState(
@@ -50,7 +48,6 @@ fun anOnBoardingState(
     mustChooseAccountProvider: Boolean = false,
     canLoginWithQrCode: Boolean = false,
     canCreateAccount: Boolean = false,
-    canReportBug: Boolean = false,
     version: String = "1.0.0",
     @DrawableRes
     customLogoResId: Int? = null,
@@ -65,7 +62,6 @@ fun anOnBoardingState(
     mustChooseAccountProvider = mustChooseAccountProvider,
     canLoginWithQrCode = canLoginWithQrCode,
     canCreateAccount = canCreateAccount,
-    canReportBug = canReportBug,
     version = version,
     loginModeState = loginModeState,
     onBoardingLogoResId = customLogoResId,

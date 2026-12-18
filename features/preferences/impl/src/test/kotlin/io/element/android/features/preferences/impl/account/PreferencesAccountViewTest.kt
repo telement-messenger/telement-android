@@ -104,24 +104,6 @@ class PreferencesAccountViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `click on Report a problem invokes the expected callback`() = runAndroidComposeUiTest {
-        ensureCalledOnce { callback ->
-            setView(
-                aPreferencesAccountState(canReportBug = true),
-                onOpenRageShake = callback,
-            )
-            val text = activity!!.getString(CommonStrings.common_report_a_problem)
-            onNode(hasText(text) and hasClickAction()).performClick()
-        }
-    }
-
-    @Test
-    fun `when canReportBug is false, item is not shown`() = runAndroidComposeUiTest {
-        setView(aPreferencesAccountState(canReportBug = false))
-        onNodeWithText(activity!!.getString(CommonStrings.common_report_a_problem)).assertDoesNotExist()
-    }
-
-    @Test
     fun `click on Remove this device invokes the expected callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
             setView(
@@ -157,7 +139,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onSecureBackupClick: () -> Unit = EnsureNeverCalled(),
     onManageAccountClick: (url: String) -> Unit = EnsureNeverCalledWithParam(),
     onLinkNewDeviceClick: () -> Unit = EnsureNeverCalled(),
-    onOpenRageShake: () -> Unit = EnsureNeverCalled(),
     onModerationAndSafetyClick: () -> Unit = EnsureNeverCalled(),
     onOpenNotificationSettings: () -> Unit = EnsureNeverCalled(),
     onSignOutClick: () -> Unit = EnsureNeverCalled(),
@@ -169,7 +150,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onSecureBackupClick = onSecureBackupClick,
             onManageAccountClick = onManageAccountClick,
             onLinkNewDeviceClick = onLinkNewDeviceClick,
-            onOpenRageShake = onOpenRageShake,
             onModerationAndSafetyClick = onModerationAndSafetyClick,
             onOpenNotificationSettings = onOpenNotificationSettings,
             onSignOutClick = onSignOutClick,

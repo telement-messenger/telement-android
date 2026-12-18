@@ -264,6 +264,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `sentry` and `sentry_gradle_plugin` version catalog entries. Deleted: the `services/analyticsproviders/sentry` module,
   `plugins/src/main/kotlin/extension/SentryExtensions.kt`, `libraries/di/…/identifiers/SentryDsn.kt` and
   `SentrySdkDsn.kt`, `services/analytics/noop/…/di/NoopAnalyticsBindingContainer.kt` and `docs/analytics.md`.
+- TL-FND-017: the "Report a problem" items in Settings, in the chat list's menu (already hidden by
+  `RoomListConfig.SHOW_REPORT_PROBLEM_MENU_ITEM`) and on onboarding, where tapping the version seven times revealed it.
 
 ## Known gaps
 

@@ -32,7 +32,6 @@ fun PreferencesAccountView(
     onSecureBackupClick: () -> Unit,
     onManageAccountClick: (url: String) -> Unit,
     onLinkNewDeviceClick: () -> Unit,
-    onOpenRageShake: () -> Unit,
     onModerationAndSafetyClick: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onSignOutClick: () -> Unit,
@@ -55,7 +54,6 @@ fun PreferencesAccountView(
         GeneralSection(
             state = state,
             onModerationAndSafetyClick = onModerationAndSafetyClick,
-            onOpenRageShake = onOpenRageShake,
             onSignOutClick = onSignOutClick,
             onDeactivateClick = onDeactivateClick,
         )
@@ -115,7 +113,6 @@ private fun ColumnScope.OtherSettingsSection(
 private fun ColumnScope.GeneralSection(
     state: PreferencesAccountState,
     onModerationAndSafetyClick: () -> Unit,
-    onOpenRageShake: () -> Unit,
     onSignOutClick: () -> Unit,
     onDeactivateClick: () -> Unit,
 ) {
@@ -125,14 +122,6 @@ private fun ColumnScope.GeneralSection(
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Admin())),
         onClick = onModerationAndSafetyClick,
     )
-
-    if (state.canReportBug) {
-        ListItem(
-            content = { Text(stringResource(id = CommonStrings.common_report_a_problem)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
-            onClick = onOpenRageShake,
-        )
-    }
     HorizontalDivider()
     ListItem(
         content = { Text(stringResource(id = CommonStrings.action_signout)) },
@@ -157,7 +146,6 @@ internal fun PreferencesAccountViewPreview(@PreviewParameter(PreferencesAccountS
         PreferencesAccountView(
             state = state,
             onModerationAndSafetyClick = {},
-            onOpenRageShake = {},
             onSecureBackupClick = {},
             onManageAccountClick = {},
             onLinkNewDeviceClick = {},

@@ -45,9 +45,7 @@ import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.sessionstorage.test.aSessionData
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.test
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -94,7 +92,6 @@ class OnBoardingPresenterTest {
             assertThat(initialState.canLoginWithQrCode).isFalse()
             assertThat(initialState.productionApplicationName).isEqualTo("B")
             assertThat(initialState.canCreateAccount).isEqualTo(OnBoardingConfig.CAN_CREATE_ACCOUNT)
-            assertThat(initialState.canReportBug).isFalse()
             assertThat(initialState.isAddingAccount).isFalse()
             val finalState = awaitItem()
             assertThat(finalState.canLoginWithQrCode).isTrue()
@@ -142,38 +139,6 @@ class OnBoardingPresenterTest {
             skipItems(1)
             val initialState = awaitItem()
             assertThat(initialState.onBoardingLogoResId).isEqualTo(42)
-        }
-    }
-
-    @Test
-    fun `present - clicking on version 7 times has no effect if rageshake not available`() = runTest {
-        val presenter = createPresenter(
-            rageshakeFeatureAvailability = { flowOf(false) },
-        )
-        presenter.test {
-            skipItems(1)
-            awaitItem().also { state ->
-                assertThat(state.canReportBug).isFalse()
-                repeat(7) {
-                    state.eventSink(OnBoardingEvent.OnVersionClick)
-                }
-            }
-            expectNoEvents()
-        }
-    }
-
-    @Test
-    fun `present - clicking on version 7 times will reveal the report a problem button`() = runTest {
-        val presenter = createPresenter()
-        presenter.test {
-            skipItems(1)
-            awaitItem().also { state ->
-                assertThat(state.canReportBug).isFalse()
-                repeat(7) {
-                    state.eventSink(OnBoardingEvent.OnVersionClick)
-                }
-            }
-            assertThat(awaitItem().canReportBug).isTrue()
         }
     }
 
@@ -347,7 +312,6 @@ private fun createPresenter(
     ),
     buildMeta: BuildMeta = aBuildMeta(),
     enterpriseService: EnterpriseService = FakeEnterpriseService(),
-    rageshakeFeatureAvailability: () -> Flow<Boolean> = { flowOf(true) },
     loginModePresenter: LoginModePresenter = createLoginModePresenter(),
     onBoardingLogoResIdProvider: OnBoardingLogoResIdProvider = OnBoardingLogoResIdProvider { null },
     sessionStore: SessionStore = InMemorySessionStore(),
@@ -359,7 +323,6 @@ private fun createPresenter(
     defaultAccountProviderAccessControl = DefaultAccountProviderAccessControl(
         enterpriseService = enterpriseService,
     ),
-    rageshakeFeatureAvailability = rageshakeFeatureAvailability,
     loginModePresenter = loginModePresenter,
     onBoardingLogoResIdProvider = onBoardingLogoResIdProvider,
     sessionStore = sessionStore,

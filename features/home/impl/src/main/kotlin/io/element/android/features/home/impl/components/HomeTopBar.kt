@@ -105,7 +105,6 @@ fun HomeTopBar(
     onOpenSettings: () -> Unit,
     onAccountSwitch: (SessionId) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
-    canReportBug: Boolean,
     displayFilters: Boolean,
     filtersState: RoomListFiltersState,
     spaceFiltersState: SpaceFiltersState,
@@ -165,7 +164,6 @@ fun HomeTopBar(
                     RoomListMenuItems(
                         onToggleSearch = onToggleSearch,
                         onMenuActionClick = onMenuActionClick,
-                        canReportBug = canReportBug,
                         spaceFiltersState = spaceFiltersState,
                     )
                 }
@@ -193,7 +191,6 @@ fun HomeTopBar(
 private fun RowScope.RoomListMenuItems(
     onToggleSearch: () -> Unit,
     onMenuActionClick: (RoomListMenuAction) -> Unit,
-    canReportBug: Boolean,
     spaceFiltersState: SpaceFiltersState,
 ) {
     IconButton(
@@ -229,22 +226,6 @@ private fun RowScope.RoomListMenuItems(
                     leadingIcon = {
                         Icon(
                             imageVector = CompoundIcons.ShareAndroid(),
-                            tint = ElementTheme.colors.iconSecondary,
-                            contentDescription = null,
-                        )
-                    }
-                )
-            }
-            if (RoomListConfig.SHOW_REPORT_PROBLEM_MENU_ITEM && canReportBug) {
-                DropdownMenuItem(
-                    onClick = {
-                        showMenu = false
-                        onMenuActionClick(RoomListMenuAction.ReportBug)
-                    },
-                    text = { Text(stringResource(id = CommonStrings.common_report_a_problem)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = CompoundIcons.ChatProblem(),
                             tint = ElementTheme.colors.iconSecondary,
                             contentDescription = null,
                         )
@@ -446,7 +427,6 @@ internal fun HomeTopBarPreview() = ElementPreview {
         onOpenSettings = {},
         onAccountSwitch = {},
         onToggleSearch = {},
-        canReportBug = true,
         displayFilters = true,
         filtersState = aRoomListFiltersState(),
         spaceFiltersState = anUnselectedSpaceFiltersState(),
@@ -466,7 +446,6 @@ internal fun HomeTopBarSpaceFiltersSelectedPreview() = ElementPreview {
         onOpenSettings = {},
         onAccountSwitch = {},
         onToggleSearch = {},
-        canReportBug = true,
         displayFilters = true,
         filtersState = aRoomListFiltersState(),
         spaceFiltersState = aSelectedSpaceFiltersState(),
@@ -486,7 +465,6 @@ internal fun HomeTopBarSpacesPreview() = ElementPreview {
         onOpenSettings = {},
         onAccountSwitch = {},
         onToggleSearch = {},
-        canReportBug = true,
         displayFilters = false,
         filtersState = aRoomListFiltersState(),
         spaceFiltersState = anUnselectedSpaceFiltersState(),
@@ -506,7 +484,6 @@ internal fun HomeTopBarWithIndicatorPreview() = ElementPreview {
         onOpenSettings = {},
         onAccountSwitch = {},
         onToggleSearch = {},
-        canReportBug = true,
         displayFilters = true,
         filtersState = aRoomListFiltersState(),
         spaceFiltersState = anUnselectedSpaceFiltersState(),
@@ -532,7 +509,6 @@ internal fun HomeTopBarWithStatusPreview() = ElementPreview {
         onOpenSettings = {},
         onAccountSwitch = {},
         onToggleSearch = {},
-        canReportBug = true,
         displayFilters = true,
         filtersState = aRoomListFiltersState(),
         spaceFiltersState = anUnselectedSpaceFiltersState(),
@@ -552,7 +528,6 @@ internal fun HomeTopBarMultiAccountPreview() = ElementPreview {
         onOpenSettings = {},
         onAccountSwitch = {},
         onToggleSearch = {},
-        canReportBug = true,
         displayFilters = true,
         filtersState = aRoomListFiltersState(),
         spaceFiltersState = anUnselectedSpaceFiltersState(),

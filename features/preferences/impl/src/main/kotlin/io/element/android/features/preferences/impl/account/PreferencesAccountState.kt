@@ -15,7 +15,6 @@ data class PreferencesAccountState(
     val showSecureBackup: Boolean,
     val showSecureBackupBadge: Boolean,
     val accountManagementUrl: String?,
-    val canReportBug: Boolean,
     val showLinkNewDevice: Boolean,
     val canDeactivateAccount: Boolean,
     val snackbarMessage: SnackbarMessage?,

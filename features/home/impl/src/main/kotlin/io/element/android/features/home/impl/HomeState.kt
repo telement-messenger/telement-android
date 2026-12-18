@@ -27,7 +27,6 @@ data class HomeState(
     val roomListState: RoomListState,
     val homeSpacesState: HomeSpacesState,
     val snackbarMessage: SnackbarMessage?,
-    val canReportBug: Boolean,
     val showMultiAccountAnnouncement: Boolean,
     val totalUnreadCount: Long,
     val eventSink: (HomeEvent) -> Unit,
