@@ -24,10 +24,10 @@ suspend fun MatrixClient.startDM(
         .fold(
             onSuccess = { existingDM ->
                 if (existingDM != null) {
-                    StartDMResult.Success(existingDM, isNew = false)
+                    StartDMResult.Success(existingDM)
                 } else if (createIfDmDoesNotExist) {
                     createDM(userId, isEncryped).fold(
-                        { StartDMResult.Success(it, isNew = true) },
+                        { StartDMResult.Success(it) },
                         { StartDMResult.Failure(it) }
                     )
                 } else {
@@ -41,7 +41,7 @@ suspend fun MatrixClient.startDM(
 }
 
 sealed interface StartDMResult {
-    data class Success(val roomId: RoomId, val isNew: Boolean) : StartDMResult
+    data class Success(val roomId: RoomId) : StartDMResult // Telement: whether the DM is new only fed analytics (TL-FND-015)
     data object DmDoesNotExist : StartDMResult
     data class Failure(val throwable: Throwable) : StartDMResult
 }

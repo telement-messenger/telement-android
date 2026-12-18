@@ -32,14 +32,12 @@ dependencies {
     implementation(projects.libraries.matrix.api)
     implementation(projects.libraries.designsystem)
     implementation(projects.services.analytics.api)
-    implementation(projects.features.messages.api)
     implementation(projects.libraries.dateformatter.api)
     implementation(projects.libraries.uiStrings)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.services.analytics.test)
-    testImplementation(projects.features.messages.test)
     testImplementation(projects.libraries.dateformatter.test)
     testImplementation(projects.features.poll.test)
 }

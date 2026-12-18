@@ -299,6 +299,15 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - TL-FND-015: the analytics event for joining a room (`JoinedRoom`: whether the room is a DM or a space, its size and
   what led to the join), with the join trigger that `JoinRoom`, `JoinRoomEntryPoint.Inputs` and the room navigation
   targets carried for it. Deleted: `libraries/matrix/impl/…/analytics/JoinedRoomExt.kt` and its test.
+- TL-FND-015, TL-DAT-019: every analytics event and screen view: screens (`MobileScreen`, through
+  `AnalyticsService.screen` and `ScreenTracker.TrackScreen`); interactions (`Interaction`: call buttons, favourites,
+  unread toggles, pinned messages, text formatting, media upload settings); composer events for text, voice, location
+  and poll messages; poll, room creation, room moderation and pinning events; notification troubleshooting results; room
+  views (`ViewRoom`); the super properties (the crypto SDK and its version); the verification and recovery state as user
+  properties and changes; and the hashed homeserver name added to every event. `StartDMResult.Success.isNew`, which only
+  fed the DM creation event, goes too. Deleted: the `services/analytics/compose` module (`LocalAnalyticsService`),
+  `libraries/matrix/api/…/analytics/ViewRoomExt.kt`, `appnav/…/loggedin/AnalyticsVerificationStateExt.kt` and its test,
+  `features/rolesandpermissions/impl/…/analytics/AnalyticUtils.kt`.
 
 ## Known gaps
 

@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
@@ -63,8 +62,6 @@ import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayoutData
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.analytics.compose.LocalAnalyticsService
-import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import io.element.android.wysiwyg.link.Link
 
 @Composable
@@ -82,11 +79,9 @@ fun PinnedMessagesListView(
     Scaffold(
         modifier = modifier,
         topBar = {
-            val analyticsService = LocalAnalyticsService.current
             PinnedMessagesListTopBar(
                 state = state,
                 onBackClick = {
-                    analyticsService.captureInteraction(Interaction.Name.PinnedMessageBannerCloseListButton)
                     onBackClick()
                 }
             )

@@ -9,7 +9,6 @@
 package io.element.android.features.rolesandpermissions.impl.root
 
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.RoomModeration
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.api.room.RoomMember
@@ -17,7 +16,6 @@ import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomMemberList
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -109,9 +107,7 @@ class RolesAndPermissionPresenterTest {
 
     @Test
     fun `present - ResetPermissions needs confirmation, then resets permissions`() = runTest {
-        val analyticsService = FakeAnalyticsService()
         val presenter = createRolesAndPermissionsPresenter(
-            analyticsService = analyticsService,
             room = FakeJoinedRoom(
                 baseRoom = FakeBaseRoom(updateMembersResult = {}),
                 resetPowerLevelsResult = { Result.success(Unit) }
@@ -125,7 +121,6 @@ class RolesAndPermissionPresenterTest {
 
             assertThat(awaitItem().resetPermissionsAction).isEqualTo(AsyncAction.Loading)
             assertThat(awaitItem().resetPermissionsAction).isEqualTo(AsyncAction.Success(Unit))
-            assertThat(analyticsService.capturedEvents.last()).isEqualTo(RoomModeration(RoomModeration.Action.ResetPermissions))
         }
     }
 
@@ -162,12 +157,10 @@ class RolesAndPermissionPresenterTest {
     private fun TestScope.createRolesAndPermissionsPresenter(
         room: FakeJoinedRoom = FakeJoinedRoom(baseRoom = FakeBaseRoom(updateMembersResult = {})),
         dispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
-        analyticsService: FakeAnalyticsService = FakeAnalyticsService()
     ): RolesAndPermissionsPresenter {
         return RolesAndPermissionsPresenter(
             room = room,
             dispatchers = dispatchers,
-            analyticsService = analyticsService
         )
     }
 }

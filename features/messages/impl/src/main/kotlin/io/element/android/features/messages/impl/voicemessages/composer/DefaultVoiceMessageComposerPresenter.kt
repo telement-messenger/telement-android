@@ -25,7 +25,6 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
-import im.vector.app.features.analytics.plan.Composer
 import io.element.android.features.messages.api.MessageComposerContext
 import io.element.android.features.messages.api.timeline.voicemessages.composer.VoiceMessageComposerEvent
 import io.element.android.features.messages.api.timeline.voicemessages.composer.VoiceMessageComposerPresenter
@@ -171,7 +170,6 @@ class DefaultVoiceMessageComposerPresenter(
             }
             isSending = true
             player.pause()
-            analyticsService.captureComposerEvent()
             sessionCoroutineScope.launch {
                 val result = sendMessage(
                     file = finishedState.file,
@@ -317,16 +315,6 @@ class DefaultVoiceMessageComposerPresenter(
 
         return result
     }
-
-    private fun AnalyticsService.captureComposerEvent() =
-        capture(
-            Composer(
-                inThread = messageComposerContext.composerMode.inThread,
-                isEditing = messageComposerContext.composerMode.isEditing,
-                isReply = messageComposerContext.composerMode.isReply,
-                messageType = Composer.MessageType.VoiceMessage,
-            )
-        )
 }
 
 private fun VoiceRecorderState.finishedWaveform(): ImmutableList<Float> =

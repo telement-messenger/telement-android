@@ -26,14 +26,10 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.Composer
-import im.vector.app.features.analytics.plan.PollCreation
-import io.element.android.features.messages.api.MessageComposerContext
 import io.element.android.features.poll.api.create.CreatePollMode
 import io.element.android.features.poll.impl.data.PollRepository
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.poll.PollAnswer
-import io.element.android.libraries.matrix.api.poll.PollKind
 import io.element.android.libraries.matrix.api.poll.isDisclosed
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.services.analytics.api.AnalyticsService
@@ -46,7 +42,6 @@ import timber.log.Timber
 class CreatePollPresenter(
     repositoryFactory: PollRepository.Factory,
     private val analyticsService: AnalyticsService,
-    private val messageComposerContext: MessageComposerContext,
     @Assisted private val navigateUp: () -> Unit,
     @Assisted private val mode: CreatePollMode,
     @Assisted timelineMode: Timeline.Mode,
@@ -143,12 +138,8 @@ class CreatePollPresenter(
                             answers = poll.answers,
                             pollKind = poll.pollKind,
                             maxSelections = poll.maxSelections,
-                        ).onSuccess {
-                            analyticsService.capturePollSaved(
-                                isUndisclosed = poll.pollKind == PollKind.Undisclosed,
-                                numberOfAnswers = poll.answers.size,
-                            )
-                        }.onFailure {
+                        ).onFailure {
+                            // Telement: no analytics events for a saved poll (TL-FND-015)
                             analyticsService.trackSavePollFailed(it, mode)
                         }
                         navigateUp()
@@ -225,30 +216,6 @@ class CreatePollPresenter(
             showBackConfirmation = showBackConfirmation,
             showDeleteConfirmation = showDeleteConfirmation,
             eventSink = ::handleEvent,
-        )
-    }
-
-    private fun AnalyticsService.capturePollSaved(
-        isUndisclosed: Boolean,
-        numberOfAnswers: Int,
-    ) {
-        capture(
-            Composer(
-                inThread = messageComposerContext.composerMode.inThread,
-                isEditing = mode is CreatePollMode.EditPoll,
-                isReply = messageComposerContext.composerMode.isReply,
-                messageType = Composer.MessageType.Poll,
-            )
-        )
-        capture(
-            PollCreation(
-                action = when (mode) {
-                    is CreatePollMode.EditPoll -> PollCreation.Action.Edit
-                    is CreatePollMode.NewPoll -> PollCreation.Action.Create
-                },
-                isUndisclosed = isUndisclosed,
-                numberOfAnswers = numberOfAnswers,
-            )
         )
     }
 }

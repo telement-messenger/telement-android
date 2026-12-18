@@ -14,7 +14,6 @@ import app.cash.turbine.Event
 import app.cash.turbine.TurbineTestContext
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.RoomModeration
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMember.Role.Admin
@@ -26,7 +25,6 @@ import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.defaultRoomPowerLevelValues
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -160,9 +158,7 @@ class ChangeRoomPermissionsPresenterTest {
 
     @Test
     fun `present - Save updates the current permissions and resets hasChanges`() = runTest {
-        val analyticsService = FakeAnalyticsService()
         val presenter = createChangeRoomPermissionsPresenter(
-            analyticsService = analyticsService,
             room = FakeJoinedRoom(
                 updatePowerLevelsResult = { Result.success(Unit) },
                 baseRoom = FakeBaseRoom(powerLevelsResult = { Result.success(defaultPermissions()) }),
@@ -194,18 +190,6 @@ class ChangeRoomPermissionsPresenterTest {
                 assertThat(currentPermissions?.roomName).isEqualTo(Admin.powerLevel)
                 assertThat(saveAction).isEqualTo(AsyncAction.Success(true))
             }
-            assertThat(analyticsService.capturedEvents).containsExactlyElementsIn(
-                listOf(
-                    RoomModeration(RoomModeration.Action.ChangePermissionsRoomName, RoomModeration.Role.Administrator),
-                    RoomModeration(RoomModeration.Action.ChangePermissionsRoomAvatar, RoomModeration.Role.Administrator),
-                    RoomModeration(RoomModeration.Action.ChangePermissionsRoomTopic, RoomModeration.Role.Administrator),
-                    RoomModeration(RoomModeration.Action.ChangePermissionsSendMessages, RoomModeration.Role.Administrator),
-                    RoomModeration(RoomModeration.Action.ChangePermissionsRedactMessages, RoomModeration.Role.Administrator),
-                    RoomModeration(RoomModeration.Action.ChangePermissionsKickMembers, RoomModeration.Role.Administrator),
-                    RoomModeration(RoomModeration.Action.ChangePermissionsBanMembers, RoomModeration.Role.Administrator),
-                    RoomModeration(RoomModeration.Action.ChangePermissionsInviteUsers, RoomModeration.Role.Administrator),
-                )
-            )
         }
     }
 
@@ -301,10 +285,8 @@ class ChangeRoomPermissionsPresenterTest {
                 powerLevelsResult = { Result.success(defaultPermissions()) }
             ),
         ),
-        analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
     ) = ChangeRoomPermissionsPresenter(
         room = room,
-        analyticsService = analyticsService,
     )
 
     private fun initialRoomInfo(role: RoomMember.Role = Admin) = aRoomInfo(

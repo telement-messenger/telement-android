@@ -17,8 +17,6 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.Composer
-import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
@@ -318,15 +316,15 @@ class MessageComposerPresenterTest : RobolectricTest() {
             state.eventSink.invoke(MessageComposerEvent.SendMessage)
             val messageSentState = awaitItem()
             assertThat(messageSentState.textEditorState.messageMarkdown(mentionLinkBuilder)).isEqualTo("")
-            waitForPredicate { analyticsService.capturedEvents.size == 1 }
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Composer(
-                    inThread = false,
-                    isEditing = true,
-                    isReply = false,
-                    messageType = Composer.MessageType.Text,
-                )
-            )
+            // Telement: wait for the caption to be sent, which the analytics event used to signal (TL-FND-015)
+            waitForPredicate {
+                try {
+                    editCaptionLambda.assertions().isCalledOnce()
+                    true
+                } catch (ignored: AssertionError) {
+                    false
+                }
+            }
             assert(editCaptionLambda)
                 .isCalledOnce()
                 .with(value(AN_EVENT_ID.toEventOrTransactionId()), value(A_CAPTION), value(null))
@@ -428,15 +426,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             withMessageState.eventSink.invoke(MessageComposerEvent.SendMessage)
             val messageSentState = awaitItem()
             assertThat(messageSentState.textEditorState.messageHtml()).isEqualTo("")
-            waitForPredicate { analyticsService.capturedEvents.size == 1 }
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Composer(
-                    inThread = false,
-                    isEditing = false,
-                    isReply = false,
-                    messageType = Composer.MessageType.Text,
-                )
-            )
         }
     }
 
@@ -468,15 +457,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             withMessageState.eventSink.invoke(MessageComposerEvent.SendMessage)
             val messageSentState = awaitItem()
             assertThat(messageSentState.textEditorState.messageMarkdown(mentionLinkBuilder)).isEqualTo("")
-            waitForPredicate { analyticsService.capturedEvents.size == 1 }
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Composer(
-                    inThread = false,
-                    isEditing = false,
-                    isReply = false,
-                    messageType = Composer.MessageType.Text,
-                )
-            )
         }
     }
 
@@ -519,15 +499,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             assert(editMessageLambda)
                 .isCalledOnce()
                 .with(value(AN_EVENT_ID.toEventOrTransactionId()), value(ANOTHER_MESSAGE), value(ANOTHER_MESSAGE), any())
-
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Composer(
-                    inThread = false,
-                    isEditing = true,
-                    isReply = false,
-                    messageType = Composer.MessageType.Text,
-                )
-            )
         }
     }
 
@@ -578,15 +549,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             assert(roomEditMessageLambda)
                 .isCalledOnce()
                 .with(value(AN_EVENT_ID), value(ANOTHER_MESSAGE), value(ANOTHER_MESSAGE), any())
-
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Composer(
-                    inThread = false,
-                    isEditing = true,
-                    isReply = false,
-                    messageType = Composer.MessageType.Text,
-                )
-            )
         }
     }
 
@@ -629,15 +591,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             assert(editMessageLambda)
                 .isCalledOnce()
                 .with(value(A_TRANSACTION_ID.toEventOrTransactionId()), value(ANOTHER_MESSAGE), value(ANOTHER_MESSAGE), any())
-
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Composer(
-                    inThread = false,
-                    isEditing = true,
-                    isReply = false,
-                    messageType = Composer.MessageType.Text,
-                )
-            )
         }
     }
 
@@ -675,15 +628,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             assert(replyMessageLambda)
                 .isCalledOnce()
                 .with(any(), value(A_REPLY), value(A_REPLY), any(), value(false), value(MsgType.MSG_TYPE_TEXT))
-
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Composer(
-                    inThread = false,
-                    isEditing = false,
-                    isReply = true,
-                    messageType = Composer.MessageType.Text,
-                )
-            )
         }
     }
 
@@ -1121,15 +1065,10 @@ class MessageComposerPresenterTest : RobolectricTest() {
             val showTextFormatting = awaitItem()
             assertThat(showTextFormatting.showAttachmentSourcePicker).isFalse()
             assertThat(showTextFormatting.showTextFormatting).isTrue()
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Interaction(index = null, interactionType = null, name = Interaction.Name.MobileRoomComposerFormattingEnabled)
-            )
-            analyticsService.capturedEvents.clear()
             showTextFormatting.eventSink(MessageComposerEvent.ToggleTextFormatting(false))
             skipItems(1)
             val finished = awaitItem()
             assertThat(finished.showTextFormatting).isFalse()
-            assertThat(analyticsService.capturedEvents).isEmpty()
         }
     }
 

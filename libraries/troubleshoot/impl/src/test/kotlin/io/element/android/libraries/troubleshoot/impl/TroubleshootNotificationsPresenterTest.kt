@@ -15,7 +15,6 @@ import io.element.android.libraries.push.test.FakeGetCurrentPushProvider
 import io.element.android.libraries.troubleshoot.api.test.NotificationTroubleshootNavigator
 import io.element.android.libraries.troubleshoot.api.test.NotificationTroubleshootTest
 import io.element.android.libraries.troubleshoot.api.test.NotificationTroubleshootTestState
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.test.TestScope
@@ -176,7 +175,6 @@ private fun createTroubleshootTestSuite(
         sessionId = A_SESSION_ID,
         notificationTroubleshootTests = tests,
         getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider),
-        analyticsService = FakeAnalyticsService(),
     )
 }
 

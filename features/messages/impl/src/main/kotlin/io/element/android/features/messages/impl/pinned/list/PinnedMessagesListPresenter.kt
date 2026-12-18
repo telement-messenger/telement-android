@@ -20,8 +20,6 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.Interaction
-import im.vector.app.features.analytics.plan.PinUnpinAction
 import io.element.android.features.messages.api.timeline.HtmlConverterProvider
 import io.element.android.features.messages.impl.UserEventPermissions
 import io.element.android.features.messages.impl.actionlist.ActionListState
@@ -51,8 +49,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransa
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
@@ -77,7 +73,6 @@ class PinnedMessagesListPresenter(
     private val reactionSummaryPresenter: Presenter<ReactionSummaryState>,
     @SessionCoroutineScope
     private val sessionCoroutineScope: CoroutineScope,
-    private val analyticsService: AnalyticsService,
     private val featureFlagService: FeatureFlagService,
     private val appPreferencesStore: AppPreferencesStore,
     private val htmlConverterProvider: HtmlConverterProvider,
@@ -197,7 +192,6 @@ class PinnedMessagesListPresenter(
             TimelineItemAction.Unpin -> handleUnpinAction(targetEvent)
             TimelineItemAction.ViewInTimeline -> {
                 targetEvent.eventId?.let { eventId ->
-                    analyticsService.captureInteraction(Interaction.Name.PinnedMessageListViewTimeline)
                     navigator.viewInTimeline(eventId)
                 }
             }
@@ -207,12 +201,6 @@ class PinnedMessagesListPresenter(
 
     private suspend fun handleUnpinAction(targetEvent: TimelineItem.Event) {
         if (targetEvent.eventId == null) return
-        analyticsService.capture(
-            PinUnpinAction(
-                from = PinUnpinAction.From.MessagePinningList,
-                kind = PinUnpinAction.Kind.Unpin,
-            )
-        )
         timelineProvider.invokeOnTimeline {
             unpinEvent(targetEvent.eventId)
                 .onFailure {

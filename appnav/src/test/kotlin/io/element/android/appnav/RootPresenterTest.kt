@@ -13,8 +13,6 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appnav.root.RootPresenter
-import io.element.android.libraries.matrix.test.FakeSdkMetadata
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.apperror.api.AppErrorState
 import io.element.android.services.apperror.api.AppErrorStateService
 import io.element.android.services.apperror.test.FakeAppErrorStateService
@@ -73,8 +71,6 @@ class RootPresenterTest {
     ): RootPresenter {
         return RootPresenter(
             appErrorStateService = appErrorService,
-            analyticsService = FakeAnalyticsService(),
-            sdkMetadata = FakeSdkMetadata("sha")
         )
     }
 }

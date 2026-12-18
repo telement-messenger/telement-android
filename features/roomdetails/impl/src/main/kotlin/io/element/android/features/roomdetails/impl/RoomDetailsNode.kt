@@ -15,13 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
-import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
 import io.element.android.features.leaveroom.api.LeaveRoomRenderer
 import io.element.android.libraries.androidutils.system.startSharePlainTextIntent
@@ -32,7 +30,6 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.permalink.ShareableLinkBuilder
 import io.element.android.libraries.matrix.api.room.BaseRoom
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -45,7 +42,6 @@ class RoomDetailsNode(
     @Assisted plugins: List<Plugin>,
     presenterFactory: RoomDetailsPresenter.Factory,
     private val room: BaseRoom,
-    private val analyticsService: AnalyticsService,
     private val leaveRoomRenderer: LeaveRoomRenderer,
     private val shareableLinkBuilder: ShareableLinkBuilder,
 ) : Node(buildContext, plugins = plugins), RoomDetailsNavigator {
@@ -70,14 +66,6 @@ class RoomDetailsNode(
 
     private val presenter = presenterFactory.create(this)
     private val callback: Callback = callback()
-
-    init {
-        lifecycle.subscribe(
-            onResume = {
-                analyticsService.screen(MobileScreen(screenName = MobileScreen.ScreenName.RoomDetails))
-            }
-        )
-    }
 
     private fun CoroutineScope.onShareRoom(context: Context) = launch {
         shareableLinkBuilder.forRoom(room)

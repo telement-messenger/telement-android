@@ -9,7 +9,6 @@
 package io.element.android.features.messages.impl.pinned.list
 
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.PinUnpinAction
 import io.element.android.features.messages.impl.aCustomReactionState
 import io.element.android.features.messages.impl.aReactionSummaryState
 import io.element.android.features.messages.impl.actionlist.anActionListState
@@ -45,8 +44,6 @@ import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.matrix.test.timeline.aMessageContent
 import io.element.android.libraries.matrix.test.timeline.anEventTimelineItem
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -230,7 +227,6 @@ class PinnedMessagesListPresenterTest {
         val successUnpinEventLambda = lambdaRecorder { _: EventId? -> Result.success(true) }
         val failureUnpinEventLambda = lambdaRecorder { _: EventId? -> Result.failure<Boolean>(AN_EXCEPTION) }
         val pinnedEventsTimeline = createPinnedMessagesTimeline()
-        val analyticsService = FakeAnalyticsService()
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(),
@@ -239,7 +235,7 @@ class PinnedMessagesListPresenterTest {
             },
             createTimelineResult = { Result.success(pinnedEventsTimeline) },
         )
-        val presenter = createPinnedMessagesListPresenter(room = room, analyticsService = analyticsService)
+        val presenter = createPinnedMessagesListPresenter(room = room) // Telement: no analytics (TL-FND-015)
         presenter.test {
             skipItems(3)
             val filledState = awaitItem() as PinnedMessagesListState.Filled
@@ -262,11 +258,6 @@ class PinnedMessagesListPresenterTest {
             assert(failureUnpinEventLambda)
                 .isCalledOnce()
                 .with(value(AN_EVENT_ID))
-
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                PinUnpinAction(kind = PinUnpinAction.Kind.Unpin, from = PinUnpinAction.From.MessagePinningList),
-                PinUnpinAction(kind = PinUnpinAction.Kind.Unpin, from = PinUnpinAction.From.MessagePinningList)
-            )
         }
     }
 
@@ -385,7 +376,6 @@ class PinnedMessagesListPresenterTest {
         navigator: PinnedMessagesListNavigator = FakePinnedMessagesListNavigator(),
         room: JoinedRoom = FakeJoinedRoom(),
         syncService: SyncService = FakeSyncService(),
-        analyticsService: AnalyticsService = FakeAnalyticsService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     ): PinnedMessagesListPresenter {
         val timelineProvider = DefaultPinnedEventsTimelineProvider(
@@ -406,7 +396,6 @@ class PinnedMessagesListPresenterTest {
             linkPresenter = { aLinkState() },
             customReactionPresenter = { aCustomReactionState() },
             reactionSummaryPresenter = { aReactionSummaryState() },
-            analyticsService = analyticsService,
             featureFlagService = featureFlagService,
             sessionCoroutineScope = this,
             htmlConverterProvider = FakeHtmlConverterProvider(),

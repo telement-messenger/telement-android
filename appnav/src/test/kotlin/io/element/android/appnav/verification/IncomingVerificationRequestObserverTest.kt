@@ -170,7 +170,6 @@ class IncomingVerificationRequestObserverTest {
                     analyticsService = FakeAnalyticsService(),
                 )
             },
-            analyticsService = FakeAnalyticsService(),
             appMigrationRunner = FakeAppMigrationRunner(),
         )
     }

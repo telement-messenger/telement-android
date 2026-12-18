@@ -12,13 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
-import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
 import io.element.android.features.userprofile.shared.UserProfileNodeHelper
 import io.element.android.features.userprofile.shared.UserProfileView
@@ -28,7 +26,6 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.permalink.ShareableLinkBuilder
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.launch
 
 @ContributesNode(SessionScope::class)
@@ -36,7 +33,6 @@ import kotlinx.coroutines.launch
 class UserProfileNode(
     @Assisted buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
-    private val analyticsService: AnalyticsService,
     private val shareableLinkBuilder: ShareableLinkBuilder,
     presenterFactory: UserProfilePresenter.Factory,
 ) : Node(buildContext, plugins = plugins) {
@@ -48,14 +44,6 @@ class UserProfileNode(
     private val callback = inputs<UserProfileNodeHelper.Callback>()
     private val presenter = presenterFactory.create(userId = inputs.userId)
     private val userProfileNodeHelper = UserProfileNodeHelper(inputs.userId)
-
-    init {
-        lifecycle.subscribe(
-            onResume = {
-                analyticsService.screen(MobileScreen(screenName = MobileScreen.ScreenName.User))
-            }
-        )
-    }
 
     @Composable
     override fun View(modifier: Modifier) {

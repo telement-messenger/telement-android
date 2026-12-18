@@ -126,7 +126,6 @@ fun DependencyHandlerScope.allLibrariesImpl() {
 }
 
 fun DependencyHandlerScope.allServicesImpl(project: Project) {
-    implementation(project(":services:analytics:compose"))
     when (val analyticsConfig = ModulesConfig.analyticsConfig(project.isEnterpriseBuild)) {
         AnalyticsConfig.Disabled -> {
             implementation(project(":services:analytics:noop"))

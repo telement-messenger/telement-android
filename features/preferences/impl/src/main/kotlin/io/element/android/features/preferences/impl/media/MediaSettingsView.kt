@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.preferences.impl.R
 import io.element.android.libraries.designsystem.components.dialogs.ListDialog
@@ -33,8 +32,6 @@ import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarM
 import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.analytics.compose.LocalAnalyticsService
-import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import java.util.Locale
 
 @Composable
@@ -43,8 +40,6 @@ fun MediaSettingsView(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val analyticsService = LocalAnalyticsService.current
-
     val snackbarDispatcher = LocalSnackbarDispatcher.current
     val snackbarMessage by snackbarDispatcher.collectSnackbarMessageAsState()
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = snackbarMessage)
@@ -77,13 +72,6 @@ fun MediaSettingsView(
                     ),
                     onClick = {
                         val newValue = !(compressImages ?: false)
-                        analyticsService.captureInteraction(
-                            if (newValue) {
-                                Interaction.Name.MobileSettingsOptimizeMediaUploadsEnabled
-                            } else {
-                                Interaction.Name.MobileSettingsOptimizeMediaUploadsDisabled
-                            }
-                        )
                         state.eventSink(MediaSettingsEvent.SetCompressMedia(newValue))
                     }
                 )
@@ -101,13 +89,6 @@ fun MediaSettingsView(
                     ),
                     onClick = {
                         val newValue = !(compressImages ?: false)
-                        analyticsService.captureInteraction(
-                            if (newValue) {
-                                Interaction.Name.MobileSettingsOptimizeMediaUploadsEnabled
-                            } else {
-                                Interaction.Name.MobileSettingsOptimizeMediaUploadsDisabled
-                            }
-                        )
                         state.eventSink(MediaSettingsEvent.SetCompressMedia(newValue))
                     }
                 )

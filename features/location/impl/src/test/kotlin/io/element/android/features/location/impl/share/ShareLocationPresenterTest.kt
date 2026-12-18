@@ -18,7 +18,6 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.Composer
 import io.element.android.features.enterprise.test.remoteconfig.aMapTilerConfig
 import io.element.android.features.location.api.Location
 import io.element.android.features.location.api.LocationService
@@ -54,7 +53,6 @@ import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermiss
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.preferences.api.store.PreferenceDataStoreFactory
 import io.element.android.libraries.preferences.test.FakePreferenceDataStoreFactory
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -75,7 +73,6 @@ class ShareLocationPresenterTest {
     val warmUpRule = WarmUpRule()
 
     private val fakePermissionsPresenter = FakePermissionsPresenter()
-    private val fakeAnalyticsService = FakeAnalyticsService()
     private val fakeMessageComposerContext = FakeMessageComposerContext()
     private val fakeLocationActions = FakeLocationActions()
     private val fakeBuildMeta = aBuildMeta(applicationName = "app name")
@@ -95,7 +92,6 @@ class ShareLocationPresenterTest {
         permissionsPresenterFactory = { fakePermissionsPresenter },
         room = joinedRoom,
         timelineMode = timelineMode,
-        analyticsService = fakeAnalyticsService,
         messageComposerContext = fakeMessageComposerContext,
         locationActions = locationActions,
         buildMeta = fakeBuildMeta,
@@ -593,16 +589,6 @@ class ShareLocationPresenterTest {
                     value(AssetType.SENDER),
                     value(null),
                 )
-
-            assertThat(fakeAnalyticsService.capturedEvents.size).isEqualTo(1)
-            assertThat(fakeAnalyticsService.capturedEvents.last()).isEqualTo(
-                Composer(
-                    inThread = false,
-                    isEditing = false,
-                    isReply = false,
-                    messageType = Composer.MessageType.LocationUser,
-                )
-            )
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -645,16 +631,6 @@ class ShareLocationPresenterTest {
                     value(AssetType.PIN),
                     value(null),
                 )
-
-            assertThat(fakeAnalyticsService.capturedEvents.size).isEqualTo(1)
-            assertThat(fakeAnalyticsService.capturedEvents.last()).isEqualTo(
-                Composer(
-                    inThread = false,
-                    isEditing = false,
-                    isReply = false,
-                    messageType = Composer.MessageType.LocationPin,
-                )
-            )
             cancelAndIgnoreRemainingEvents()
         }
     }

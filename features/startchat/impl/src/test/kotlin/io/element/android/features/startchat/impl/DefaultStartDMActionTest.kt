@@ -10,7 +10,6 @@ package io.element.android.features.startchat.impl
 
 import androidx.compose.runtime.mutableStateOf
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.CreatedRoom
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.startchat.api.ConfirmingStartDmWithMatrixUser
@@ -24,13 +23,10 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.ui.components.aMatrixUser
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import im.vector.app.features.analytics.plan.CreatedRoom.JoinRule as AnalyticsJoinRule
 
 class DefaultStartDMActionTest {
     @Test
@@ -38,12 +34,10 @@ class DefaultStartDMActionTest {
         val matrixClient = FakeMatrixClient().apply {
             givenFindDmResult(Result.success(A_ROOM_ID))
         }
-        val analyticsService = FakeAnalyticsService()
-        val action = createStartDMAction(matrixClient, analyticsService)
+        val action = createStartDMAction(matrixClient)
         val state = mutableStateOf<AsyncAction<RoomId>>(AsyncAction.Uninitialized)
         action.execute(aMatrixUser(), true, state)
         assertThat(state.value).isEqualTo(AsyncAction.Success(A_ROOM_ID))
-        assertThat(analyticsService.capturedEvents).isEmpty()
     }
 
     @Test
@@ -51,26 +45,23 @@ class DefaultStartDMActionTest {
         val matrixClient = FakeMatrixClient().apply {
             givenFindDmResult(Result.failure(AN_EXCEPTION))
         }
-        val analyticsService = FakeAnalyticsService()
-        val action = createStartDMAction(matrixClient, analyticsService)
+        val action = createStartDMAction(matrixClient)
         val state = mutableStateOf<AsyncAction<RoomId>>(AsyncAction.Uninitialized)
         action.execute(aMatrixUser(), true, state)
         assertThat(state.value).isEqualTo(AsyncAction.Failure(AN_EXCEPTION))
-        assertThat(analyticsService.capturedEvents).isEmpty()
     }
 
+    // Telement: no analytics event when a DM is created (TL-FND-015)
     @Test
-    fun `when dm is not found, assert dm is created, state is updated with given room id and analytics get called`() = runTest {
+    fun `when dm is not found, assert dm is created and state is updated with given room id`() = runTest {
         val matrixClient = FakeMatrixClient().apply {
             givenFindDmResult(Result.success(null))
             givenCreateDmResult(Result.success(A_ROOM_ID))
         }
-        val analyticsService = FakeAnalyticsService()
-        val action = createStartDMAction(matrixClient, analyticsService)
+        val action = createStartDMAction(matrixClient)
         val state = mutableStateOf<AsyncAction<RoomId>>(AsyncAction.Uninitialized)
         action.execute(aMatrixUser(), true, state)
         assertThat(state.value).isEqualTo(AsyncAction.Success(A_ROOM_ID))
-        assertThat(analyticsService.capturedEvents).containsExactly(CreatedRoom(isDM = true, joinRule = AnalyticsJoinRule.Invite))
     }
 
     @Test
@@ -84,13 +75,11 @@ class DefaultStartDMActionTest {
             givenFindDmResult(Result.success(null))
             givenCreateDmResult(Result.success(A_ROOM_ID))
         }
-        val analyticsService = FakeAnalyticsService()
-        val action = createStartDMAction(matrixClient, analyticsService)
+        val action = createStartDMAction(matrixClient)
         val state = mutableStateOf<AsyncAction<RoomId>>(AsyncAction.Uninitialized)
         val matrixUser = aMatrixUser()
         action.execute(matrixUser, false, state)
         assertThat(state.value).isEqualTo(ConfirmingStartDmWithMatrixUser(matrixUser, isUserIdentityUnknown = true))
-        assertThat(analyticsService.capturedEvents).isEmpty()
     }
 
     @Test
@@ -99,12 +88,10 @@ class DefaultStartDMActionTest {
             givenFindDmResult(Result.success(null))
             givenCreateDmResult(Result.failure(AN_EXCEPTION))
         }
-        val analyticsService = FakeAnalyticsService()
-        val action = createStartDMAction(matrixClient, analyticsService)
+        val action = createStartDMAction(matrixClient)
         val state = mutableStateOf<AsyncAction<RoomId>>(AsyncAction.Uninitialized)
         action.execute(aMatrixUser(), true, state)
         assertThat(state.value).isEqualTo(AsyncAction.Failure(AN_EXCEPTION))
-        assertThat(analyticsService.capturedEvents).isEmpty()
     }
 
     @Test
@@ -154,12 +141,10 @@ class DefaultStartDMActionTest {
 
     private fun createStartDMAction(
         matrixClient: MatrixClient = FakeMatrixClient(),
-        analyticsService: AnalyticsService = FakeAnalyticsService(),
         sessionEnterpriseService: SessionEnterpriseService = FakeSessionEnterpriseService(isEncryptionDisabledResult = { false }),
     ): DefaultStartDMAction {
         return DefaultStartDMAction(
             matrixClient = matrixClient,
-            analyticsService = analyticsService,
             sessionEnterpriseService = sessionEnterpriseService,
         )
     }

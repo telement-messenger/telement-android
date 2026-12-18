@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.core.net.toUri
 import app.cash.turbine.TurbineTestContext
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.CreatedRoom
 import io.element.android.features.createroom.impl.configureroom.ConfigureRoomEvent
 import io.element.android.features.createroom.impl.configureroom.ConfigureRoomPresenter
 import io.element.android.features.createroom.impl.configureroom.ConfigureRoomState
@@ -57,8 +56,6 @@ import io.element.android.libraries.permissions.api.PermissionsPresenter
 import io.element.android.libraries.permissions.test.FakePermissionsPresenter
 import io.element.android.libraries.permissions.test.FakePermissionsPresenterFactory
 import io.element.android.libraries.previewutils.room.aSpaceRoom
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.fake.FakeTemporaryUriDeleter
@@ -339,39 +336,14 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - record analytics when creating room`() = runTest {
-        val matrixClient = createMatrixClient()
-        val analyticsService = FakeAnalyticsService()
-        val presenter = createConfigureRoomPresenter(
-            matrixClient = matrixClient,
-            analyticsService = analyticsService
-        )
-        presenter.test {
-            val initialState = initialState()
-            val createRoomResult = Result.success(RoomId("!createRoomResult:domain"))
-
-            matrixClient.givenCreateRoomResult(createRoomResult)
-
-            initialState.eventSink(ConfigureRoomEvent.CreateRoom)
-            skipItems(2)
-
-            val analyticsEvent = analyticsService.capturedEvents.filterIsInstance<CreatedRoom>().firstOrNull()
-            assertThat(analyticsEvent).isNotNull()
-            assertThat(analyticsEvent?.isDM).isFalse()
-        }
-    }
-
-    @Test
     fun `present - trigger create room with upload error and retry`() = runTest {
         val matrixClient = createMatrixClient()
-        val analyticsService = FakeAnalyticsService()
         val mediaPreProcessor = FakeMediaPreProcessor()
         val dataStore = CreateRoomConfigStore(FakeRoomAliasHelper())
         val presenter = createConfigureRoomPresenter(
             dataStore = dataStore,
             mediaPreProcessor = mediaPreProcessor,
             matrixClient = matrixClient,
-            analyticsService = analyticsService
         )
         presenter.test {
             val initialState = initialState()
@@ -386,7 +358,6 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
                 assertThat(awaitItem().createRoomAction).isInstanceOf(AsyncAction.Loading::class.java)
                 val stateAfterCreateRoom = awaitItem()
                 assertThat(stateAfterCreateRoom.createRoomAction).isInstanceOf(AsyncAction.Failure::class.java)
-                assertThat(analyticsService.capturedEvents.filterIsInstance<CreatedRoom>()).isEmpty()
 
                 matrixClient.givenUploadMediaResult(Result.success(AN_AVATAR_URL))
                 stateAfterCreateRoom.eventSink(ConfigureRoomEvent.CreateRoom)
@@ -694,7 +665,6 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
         mediaPreProcessor: MediaPreProcessor = FakeMediaPreProcessor(),
         outgoingFiles: OutgoingFiles = OutgoingFiles(temporaryFolder.root),
         temporaryUriDeleter: TemporaryUriDeleter = FakeTemporaryUriDeleter {},
-        analyticsService: AnalyticsService = FakeAnalyticsService(),
         permissionsPresenter: PermissionsPresenter = FakePermissionsPresenter(),
         isKnockFeatureEnabled: Boolean = true,
         mediaOptimizationConfigProvider: FakeMediaOptimizationConfigProvider = FakeMediaOptimizationConfigProvider(),
@@ -711,7 +681,6 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
         mediaPreProcessor = mediaPreProcessor,
         outgoingFiles = outgoingFiles,
         temporaryUriDeleter = temporaryUriDeleter,
-        analyticsService = analyticsService,
         permissionsPresenterFactory = FakePermissionsPresenterFactory(permissionsPresenter),
         roomAliasHelper = roomAliasHelper,
         featureFlagService = FakeFeatureFlagService(

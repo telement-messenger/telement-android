@@ -12,7 +12,7 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 
 /**
- * Sends the current user's answer(s) to a poll, wrapping the timeline call so the analytics are captured in one place.
+ * Sends the current user's answer(s) to a poll.
  */
 interface SendPollResponseAction {
     /**
@@ -24,5 +24,5 @@ interface SendPollResponseAction {
         timeline: Timeline,
         pollStartId: EventId,
         answerIds: List<String>,
-    ): Result<Unit>
+    ): Result<Unit> // Telement: captures no analytics (TL-FND-015)
 }

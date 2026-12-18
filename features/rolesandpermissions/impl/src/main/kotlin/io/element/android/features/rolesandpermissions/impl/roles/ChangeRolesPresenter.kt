@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.RoomModeration
 import io.element.android.features.rolesandpermissions.impl.RoomMemberListDataSource
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
@@ -40,7 +39,6 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.powerLevelOf
 import io.element.android.libraries.matrix.ui.model.roleOf
 import io.element.android.libraries.matrix.ui.room.PowerLevelRoomMemberComparator
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -62,7 +60,6 @@ class ChangeRolesPresenter(
     @Assisted private val role: RoomMember.Role,
     private val room: JoinedRoom,
     private val dataSource: RoomMemberListDataSource,
-    private val analyticsService: AnalyticsService,
     @RoomCoroutineScope private val roomCoroutineScope: CoroutineScope,
 ) : Presenter<ChangeRolesState> {
     @AssistedFactory
@@ -217,11 +214,9 @@ class ChangeRolesPresenter(
             val toRemove = usersWithRole - selectedUsers.value
             val changes: List<UserRoleChange> = buildList {
                 for (selectedUser in toAdd) {
-                    analyticsService.capture(RoomModeration(RoomModeration.Action.ChangeMemberRole, role.toAnalyticsMemberRole()))
                     add(UserRoleChange(selectedUser.userId, role))
                 }
                 for (selectedUser in toRemove) {
-                    analyticsService.capture(RoomModeration(RoomModeration.Action.ChangeMemberRole, RoomModeration.Role.User))
                     add(UserRoleChange(selectedUser.userId, RoomMember.Role.User))
                 }
             }
@@ -239,12 +234,5 @@ class ChangeRolesPresenter(
                 true
             }
         }
-    }
-
-    internal fun RoomMember.Role.toAnalyticsMemberRole(): RoomModeration.Role = when (this) {
-        is RoomMember.Role.Owner -> RoomModeration.Role.Administrator // TODO - distinguish creator from admin
-        RoomMember.Role.Admin -> RoomModeration.Role.Administrator
-        RoomMember.Role.Moderator -> RoomModeration.Role.Moderator
-        RoomMember.Role.User -> RoomModeration.Role.User
     }
 }

@@ -152,12 +152,10 @@ class MatrixSessionCacheTest {
     private fun TestScope.createMatrixSessionCache(
         authenticationService: FakeMatrixAuthenticationService = FakeMatrixAuthenticationService(),
         syncOrchestratorFactory: SyncOrchestrator.Factory = createSyncOrchestratorFactory(),
-        analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
         appMigrationRunner: AppMigrationRunner = FakeAppMigrationRunner(),
     ) = MatrixSessionCache(
         authenticationService = authenticationService,
         syncOrchestratorFactory = syncOrchestratorFactory,
-        analyticsService = analyticsService,
         appMigrationRunner = appMigrationRunner,
     )
 

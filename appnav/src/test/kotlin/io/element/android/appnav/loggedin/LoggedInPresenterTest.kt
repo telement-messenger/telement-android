@@ -12,14 +12,10 @@ package io.element.android.appnav.loggedin
 
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.CryptoSessionStateChange
-import im.vector.app.features.analytics.plan.UserProperties
 import io.element.android.features.networkmonitor.api.NetworkStatus
 import io.element.android.features.networkmonitor.test.FakeNetworkMonitor
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.encryption.EncryptionService
-import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.sync.SyncState
@@ -29,7 +25,6 @@ import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeHomeserverCapabilitiesProvider
 import io.element.android.libraries.matrix.test.FakeMatrixClient
-import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.libraries.matrix.test.sync.FakeSyncService
 import io.element.android.libraries.matrix.test.verification.FakeSessionVerificationService
@@ -41,8 +36,6 @@ import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.assert
@@ -121,45 +114,6 @@ class LoggedInPresenterTest {
         ).test {
             consumeItemsUntilPredicate { it.syncIndicatorState == SyncIndicatorState.Hidden }
             cancelAndConsumeRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `present - report crypto status analytics`() = runTest {
-        val analyticsService = FakeAnalyticsService()
-        val roomListService = FakeRoomListService()
-        val verificationService = FakeSessionVerificationService()
-        val encryptionService = FakeEncryptionService()
-        val networkMonitor = FakeNetworkMonitor()
-        LoggedInPresenter(
-            matrixClient = FakeMatrixClient(
-                roomListService = roomListService,
-                encryptionService = encryptionService,
-            ),
-            syncService = FakeSyncService(initialSyncState = SyncState.Running),
-            pushService = FakePushService(
-                ensurePusherIsRegisteredResult = { Result.success(Unit) },
-            ),
-            sessionVerificationService = verificationService,
-            analyticsService = analyticsService,
-            encryptionService = encryptionService,
-            networkMonitor = networkMonitor,
-            localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(),
-            permissionsPresenterFactory = FakePermissionsPresenterFactory(),
-        ).test {
-            encryptionService.emitRecoveryState(RecoveryState.UNKNOWN)
-            encryptionService.emitRecoveryState(RecoveryState.INCOMPLETE)
-            verificationService.emitVerifiedStatus(SessionVerifiedStatus.Verified)
-            skipItems(2)
-            assertThat(analyticsService.capturedEvents.size).isEqualTo(1)
-            assertThat(analyticsService.capturedEvents[0]).isInstanceOf(CryptoSessionStateChange::class.java)
-            assertThat(analyticsService.capturedUserProperties.size).isEqualTo(1)
-            assertThat(analyticsService.capturedUserProperties[0].recoveryState).isEqualTo(UserProperties.RecoveryState.Incomplete)
-            assertThat(analyticsService.capturedUserProperties[0].verificationState).isEqualTo(UserProperties.VerificationState.Verified)
-            // ensure a sync status change does not trigger a new capture
-            roomListService.postSyncIndicator(RoomListService.SyncIndicator.Show)
-            skipItems(1)
-            assertThat(analyticsService.capturedEvents.size).isEqualTo(1)
         }
     }
 
@@ -368,9 +322,7 @@ class LoggedInPresenterTest {
 
     private fun createLoggedInPresenter(
         syncState: SyncState = SyncState.Running,
-        analyticsService: AnalyticsService = FakeAnalyticsService(),
         sessionVerificationService: SessionVerificationService = FakeSessionVerificationService(),
-        encryptionService: EncryptionService = FakeEncryptionService(),
         pushService: PushService = FakePushService(),
         matrixClient: MatrixClient = FakeMatrixClient(
             accountManagementUrlResult = { Result.success(null) },
@@ -382,8 +334,6 @@ class LoggedInPresenterTest {
             syncService = FakeSyncService(initialSyncState = syncState),
             pushService = pushService,
             sessionVerificationService = sessionVerificationService,
-            analyticsService = analyticsService,
-            encryptionService = encryptionService,
             networkMonitor = networkMonitor,
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(),
             permissionsPresenterFactory = FakePermissionsPresenterFactory(),

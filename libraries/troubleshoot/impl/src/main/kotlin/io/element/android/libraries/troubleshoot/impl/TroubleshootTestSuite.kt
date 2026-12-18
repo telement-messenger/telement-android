@@ -9,7 +9,6 @@
 package io.element.android.libraries.troubleshoot.impl
 
 import dev.zacsweers.metro.Inject
-import im.vector.app.features.analytics.plan.NotificationTroubleshoot
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -18,7 +17,6 @@ import io.element.android.libraries.troubleshoot.api.test.NotificationTroublesho
 import io.element.android.libraries.troubleshoot.api.test.NotificationTroubleshootTest
 import io.element.android.libraries.troubleshoot.api.test.NotificationTroubleshootTestState
 import io.element.android.libraries.troubleshoot.api.test.TestFilterData
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +33,6 @@ class TroubleshootTestSuite(
     private val sessionId: SessionId,
     private val notificationTroubleshootTests: Set<@JvmSuppressWildcards NotificationTroubleshootTest>,
     private val getCurrentPushProvider: GetCurrentPushProvider,
-    private val analyticsService: AnalyticsService,
 ) {
     lateinit var tests: List<NotificationTroubleshootTest>
 
@@ -94,18 +91,6 @@ class TroubleshootTestSuite(
 
     private suspend fun emitState() {
         val states = tests.map { it.state.value }
-        val mainState = states.computeMainState()
-        when (mainState) {
-            is AsyncAction.Success -> {
-                analyticsService.capture(NotificationTroubleshoot(hasError = false))
-            }
-            is AsyncAction.Failure -> {
-                analyticsService.capture(NotificationTroubleshoot(hasError = true))
-            }
-            AsyncAction.Uninitialized,
-            is AsyncAction.Confirming,
-            AsyncAction.Loading -> Unit
-        }
         _state.emit(
             TroubleshootTestSuiteState(
                 mainState = states.computeMainState(),

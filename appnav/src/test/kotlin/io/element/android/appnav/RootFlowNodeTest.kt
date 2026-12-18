@@ -48,7 +48,6 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
-import io.element.android.libraries.matrix.test.FakeSdkMetadata
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
 import io.element.android.libraries.matrixmedia.test.FakeImageLoaderHolder
@@ -239,7 +238,6 @@ class RootFlowNodeTest : RobolectricTest() {
         val matrixSessionCache = MatrixSessionCache(
             authenticationService = FakeMatrixAuthenticationService(),
             syncOrchestratorFactory = FakeSyncOrchestratorFactory(),
-            analyticsService = FakeAnalyticsService(),
             appMigrationRunner = FakeAppMigrationRunner(),
         )
         val parentNode = FakeParentNode(
@@ -277,8 +275,6 @@ class RootFlowNodeTest : RobolectricTest() {
             matrixSessionCache = matrixSessionCache,
             presenter = RootPresenter(
                 appErrorStateService = FakeAppErrorStateService(),
-                analyticsService = FakeAnalyticsService(),
-                sdkMetadata = FakeSdkMetadata("sha"),
             ),
             signedOutEntryPoint = signedOutEntryPoint,
             accountSelectEntryPoint = FakeAccountSelectEntryPoint(),

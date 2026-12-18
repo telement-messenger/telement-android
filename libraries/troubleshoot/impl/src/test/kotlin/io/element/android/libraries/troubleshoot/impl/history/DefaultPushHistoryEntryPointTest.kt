@@ -16,7 +16,6 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.troubleshoot.api.PushHistoryEntryPoint
-import io.element.android.services.analytics.test.FakeScreenTracker
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.node.TestParentNode
 import org.junit.Rule
@@ -40,7 +39,6 @@ class DefaultPushHistoryEntryPointTest {
                         matrixClient = FakeMatrixClient(),
                     )
                 },
-                screenTracker = FakeScreenTracker(),
             )
         }
         val callback = object : PushHistoryEntryPoint.Callback {

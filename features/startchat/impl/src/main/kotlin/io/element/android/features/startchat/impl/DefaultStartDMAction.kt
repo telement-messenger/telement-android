@@ -10,7 +10,6 @@ package io.element.android.features.startchat.impl
 
 import androidx.compose.runtime.MutableState
 import dev.zacsweers.metro.ContributesBinding
-import im.vector.app.features.analytics.plan.CreatedRoom
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.startchat.api.ConfirmingStartDmWithMatrixUser
 import io.element.android.features.startchat.api.StartDMAction
@@ -21,13 +20,10 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.StartDMResult
 import io.element.android.libraries.matrix.api.room.startDM
 import io.element.android.libraries.matrix.api.user.MatrixUser
-import io.element.android.services.analytics.api.AnalyticsService
-import im.vector.app.features.analytics.plan.CreatedRoom.JoinRule as AnalyticsJoinRule
 
 @ContributesBinding(SessionScope::class)
 class DefaultStartDMAction(
     private val matrixClient: MatrixClient,
-    private val analyticsService: AnalyticsService,
     private val sessionEnterpriseService: SessionEnterpriseService,
 ) : StartDMAction {
     override suspend fun execute(
@@ -42,9 +38,6 @@ class DefaultStartDMAction(
             isEncryped = !sessionEnterpriseService.isEncryptionDisabledByHomeserver(),
         )) {
             is StartDMResult.Success -> {
-                if (result.isNew) {
-                    analyticsService.capture(CreatedRoom(isDM = true, joinRule = AnalyticsJoinRule.Invite))
-                }
                 actionState.value = AsyncAction.Success(result.roomId)
             }
             is StartDMResult.Failure -> {

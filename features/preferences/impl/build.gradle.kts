@@ -80,8 +80,6 @@ dependencies {
     implementation(projects.features.deactivation.api)
     implementation(projects.features.invite.api)
     implementation(projects.libraries.emoji.api)
-    implementation(projects.services.analytics.api)
-    implementation(projects.services.analytics.compose)
     implementation(projects.services.appnavstate.api)
     implementation(projects.services.toolbox.api)
     implementation(libs.coil.compose)
@@ -117,6 +115,5 @@ dependencies {
     testImplementation(projects.libraries.pushproviders.test)
     testImplementation(projects.libraries.sessionStorage.test)
     testImplementation(projects.services.appnavstate.impl)
-    testImplementation(projects.services.analytics.test)
     testImplementation(projects.services.toolbox.test)
 }

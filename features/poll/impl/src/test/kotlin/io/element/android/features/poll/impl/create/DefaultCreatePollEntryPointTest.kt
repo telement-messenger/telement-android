@@ -11,7 +11,6 @@ package io.element.android.features.poll.impl.create
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.bumble.appyx.core.modality.BuildContext
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.messages.test.FakeMessageComposerContext
 import io.element.android.features.poll.api.create.CreatePollEntryPoint
 import io.element.android.features.poll.api.create.CreatePollMode
 import io.element.android.features.poll.impl.data.PollRepository
@@ -40,13 +39,11 @@ class DefaultCreatePollEntryPointTest {
                             PollRepository(room, timelineMode)
                         },
                         analyticsService = FakeAnalyticsService(),
-                        messageComposerContext = FakeMessageComposerContext(),
                         navigateUp = backNavigator,
                         mode = mode,
                         timelineMode = timelineMode,
                     )
                 },
-                analyticsService = FakeAnalyticsService(),
             )
         }
         val params = CreatePollEntryPoint.Params(

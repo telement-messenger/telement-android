@@ -10,7 +10,6 @@ package io.element.android.features.roomdetails.impl
 
 import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.leaveroom.api.LeaveRoomEvent
 import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.roomcall.api.aStandByCallState
@@ -52,8 +51,6 @@ import io.element.android.libraries.preferences.test.InMemorySessionPreferencesS
 import io.element.android.libraries.push.api.notifications.NotificationCleaner
 import io.element.android.libraries.push.test.notifications.FakeNotificationCleaner
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.FakeLifecycleOwner
 import io.element.android.tests.testutils.WarmUpRule
@@ -85,7 +82,6 @@ class RoomDetailsPresenterTest {
         leaveRoomState: LeaveRoomState = aLeaveRoomState(),
         dispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
-        analyticsService: AnalyticsService = FakeAnalyticsService(),
         encryptionService: FakeEncryptionService = FakeEncryptionService(),
         clipboardHelper: ClipboardHelper = FakeClipboardHelper(),
         toastHelper: ToastHelper = FakeToastHelper(),
@@ -117,7 +113,6 @@ class RoomDetailsPresenterTest {
             leaveRoomPresenter = { leaveRoomState },
             roomCallStatePresenter = { aStandByCallState() },
             dispatchers = dispatchers,
-            analyticsService = analyticsService,
             clipboardHelper = clipboardHelper,
             toastHelper = toastHelper,
             appPreferencesStore = appPreferencesStore,
@@ -566,9 +561,8 @@ class RoomDetailsPresenterTest {
             setIsFavoriteResult = setIsFavoriteResult,
             roomPermissions = roomPermissions(),
         )
-        val analyticsService = FakeAnalyticsService()
         val presenter =
-            createRoomDetailsPresenter(room = room, analyticsService = analyticsService)
+            createRoomDetailsPresenter(room = room) // Telement: no analytics (TL-FND-015)
         presenter.testWithLifecycleOwner(lifecycleOwner = fakeLifecycleOwner) {
             val initialState = awaitItem()
             initialState.eventSink(RoomDetailsEvent.SetFavorite(true))
@@ -579,10 +573,6 @@ class RoomDetailsPresenterTest {
                     listOf(value(true)),
                     listOf(value(false)),
                 )
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Interaction(name = Interaction.Name.MobileRoomFavouriteToggle),
-                Interaction(name = Interaction.Name.MobileRoomFavouriteToggle)
-            )
             cancelAndIgnoreRemainingEvents()
         }
     }

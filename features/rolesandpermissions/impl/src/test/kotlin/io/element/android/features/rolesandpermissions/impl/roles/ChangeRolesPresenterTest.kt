@@ -10,7 +10,6 @@ package io.element.android.features.rolesandpermissions.impl.roles
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.RoomModeration
 import io.element.android.features.rolesandpermissions.impl.RoomMemberListDataSource
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -32,7 +31,6 @@ import io.element.android.libraries.matrix.test.room.aRoomMember
 import io.element.android.libraries.matrix.test.room.anAlice
 import io.element.android.libraries.matrix.test.room.defaultRoomPowerLevelValues
 import io.element.android.libraries.previewutils.room.aRoomMemberList
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.collections.immutable.persistentListOf
@@ -428,7 +426,6 @@ class ChangeRolesPresenterTest {
 
     @Test
     fun `present - Save will just save the data for moderators`() = runTest {
-        val analyticsService = FakeAnalyticsService()
         val roomMemberList = aRoomMemberList()
         val room = FakeJoinedRoom(
             updateUserRoleResult = { Result.success(Unit) },
@@ -440,7 +437,6 @@ class ChangeRolesPresenterTest {
         val presenter = createChangeRolesPresenter(
             role = RoomMember.Role.Moderator,
             room = room,
-            analyticsService = analyticsService
         )
         val userMember = roomMemberList.first { it.role == RoomMember.Role.User }
         presenter.test {
@@ -454,13 +450,11 @@ class ChangeRolesPresenterTest {
             }
             assertThat(awaitItem().savingState).isInstanceOf(AsyncAction.Loading::class.java)
             assertThat(awaitItem().savingState).isEqualTo(AsyncAction.Success(true))
-            assertThat(analyticsService.capturedEvents.last()).isEqualTo(RoomModeration(RoomModeration.Action.ChangeMemberRole, RoomModeration.Role.Moderator))
         }
     }
 
     @Test
     fun `present - Save will ask for confirmation before assigning new owners`() = runTest {
-        val analyticsService = FakeAnalyticsService()
         val room = FakeJoinedRoom(
             updateUserRoleResult = { Result.success(Unit) },
             baseRoom = FakeBaseRoom(updateMembersResult = { Result.success(Unit) }),
@@ -479,7 +473,6 @@ class ChangeRolesPresenterTest {
         val presenter = createChangeRolesPresenter(
             role = RoomMember.Role.Owner(isCreator = false),
             room = room,
-            analyticsService = analyticsService
         )
         presenter.test {
             val initialState = awaitItem()
@@ -495,7 +488,6 @@ class ChangeRolesPresenterTest {
 
     @Test
     fun `present - Save will just save the changes if the current user is a room creator and the selected users are not`() = runTest {
-        val analyticsService = FakeAnalyticsService()
         val alice = anAlice()
         val me = aRoomMember(displayName = "CREATOR", role = RoomMember.Role.Owner(isCreator = true), userId = A_SESSION_ID)
         val room = FakeJoinedRoom(
@@ -508,7 +500,6 @@ class ChangeRolesPresenterTest {
         val presenter = createChangeRolesPresenter(
             role = RoomMember.Role.Admin,
             room = room,
-            analyticsService = analyticsService
         )
         presenter.test {
             skipItems(2)
@@ -522,7 +513,6 @@ class ChangeRolesPresenterTest {
             val loadingState = awaitItem()
             assertThat(loadingState.savingState).isInstanceOf(AsyncAction.Loading::class.java)
             assertThat(awaitItem().savingState).isEqualTo(AsyncAction.Success(true))
-            assertThat(analyticsService.capturedEvents.last()).isEqualTo(RoomModeration(RoomModeration.Action.ChangeMemberRole, RoomModeration.Role.User))
         }
     }
 
@@ -555,18 +545,6 @@ class ChangeRolesPresenterTest {
         }
     }
 
-    @Test
-    fun `test analytics mapping`() = runTest {
-        val presenter = createChangeRolesPresenter()
-        with(presenter) {
-            assertThat(RoomMember.Role.User.toAnalyticsMemberRole()).isEqualTo(RoomModeration.Role.User)
-            assertThat(RoomMember.Role.Moderator.toAnalyticsMemberRole()).isEqualTo(RoomModeration.Role.Moderator)
-            assertThat(RoomMember.Role.Admin.toAnalyticsMemberRole()).isEqualTo(RoomModeration.Role.Administrator)
-            assertThat(RoomMember.Role.Owner(isCreator = false).toAnalyticsMemberRole()).isEqualTo(RoomModeration.Role.Administrator)
-            assertThat(RoomMember.Role.Owner(isCreator = true).toAnalyticsMemberRole()).isEqualTo(RoomModeration.Role.Administrator)
-        }
-    }
-
     private fun roomPowerLevelsFromRoomMemberList(
         roomMemberList: List<RoomMember>,
     ): RoomPowerLevels {
@@ -588,13 +566,11 @@ internal fun TestScope.createChangeRolesPresenter(
     role: RoomMember.Role = RoomMember.Role.Admin,
     room: FakeJoinedRoom = FakeJoinedRoom(baseRoom = FakeBaseRoom(updateMembersResult = {})),
     dispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
-    analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
 ): ChangeRolesPresenter {
     return ChangeRolesPresenter(
         role = role,
         room = room,
         dataSource = RoomMemberListDataSource(room, dispatchers),
-        analyticsService = analyticsService,
         roomCoroutineScope = this,
     )
 }

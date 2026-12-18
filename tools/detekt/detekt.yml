@@ -305,7 +305,6 @@ Compose:
       - LocalTimelineItemPresenterFactories
       - LocalRoomMemberProfilesCache
       - LocalMentionSpanUpdater
-      - LocalAnalyticsService
       - LocalBuildMeta
       - LocalUiTestMode
       - LocalSdkIntVersionProvider

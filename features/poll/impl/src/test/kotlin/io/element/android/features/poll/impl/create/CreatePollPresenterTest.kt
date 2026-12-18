@@ -14,9 +14,6 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.TurbineTestContext
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.Composer
-import im.vector.app.features.analytics.plan.PollCreation
-import io.element.android.features.messages.test.FakeMessageComposerContext
 import io.element.android.features.poll.api.create.CreatePollMode
 import io.element.android.features.poll.impl.aPollTimelineItems
 import io.element.android.features.poll.impl.anOngoingPollContent
@@ -60,7 +57,6 @@ class CreatePollPresenterTest {
         createTimelineResult = { Result.success(timeline) },
     )
     private val fakeAnalyticsService = FakeAnalyticsService()
-    private val fakeMessageComposerContext = FakeMessageComposerContext()
 
     @Test
     fun `default state has proper default values`() = runTest {
@@ -152,22 +148,6 @@ class CreatePollPresenterTest {
                     value(1),
                     value(PollKind.Disclosed),
                 )
-            assertThat(fakeAnalyticsService.capturedEvents.size).isEqualTo(2)
-            assertThat(fakeAnalyticsService.capturedEvents[0]).isEqualTo(
-                Composer(
-                    inThread = false,
-                    isEditing = false,
-                    isReply = false,
-                    messageType = Composer.MessageType.Poll,
-                )
-            )
-            assertThat(fakeAnalyticsService.capturedEvents[1]).isEqualTo(
-                PollCreation(
-                    action = PollCreation.Action.Create,
-                    isUndisclosed = false,
-                    numberOfAnswers = 2,
-                )
-            )
         }
     }
 
@@ -194,7 +174,6 @@ class CreatePollPresenterTest {
             awaitItem().eventSink(CreatePollEvent.Save)
             delay(1) // Wait for the coroutine to finish
             createPollResult.assertions().isCalledOnce()
-            assertThat(fakeAnalyticsService.capturedEvents).isEmpty()
             assertThat(fakeAnalyticsService.trackedErrors).hasSize(1)
             assertThat(fakeAnalyticsService.trackedErrors).containsExactly(
                 CreatePollException.SavePollFailed("Failed to create poll", error)
@@ -232,23 +211,6 @@ class CreatePollPresenterTest {
                     value(1),
                     value(PollKind.Disclosed)
                 )
-
-            assertThat(fakeAnalyticsService.capturedEvents.size).isEqualTo(2)
-            assertThat(fakeAnalyticsService.capturedEvents[0]).isEqualTo(
-                Composer(
-                    inThread = false,
-                    isEditing = true,
-                    isReply = false,
-                    messageType = Composer.MessageType.Poll,
-                )
-            )
-            assertThat(fakeAnalyticsService.capturedEvents[1]).isEqualTo(
-                PollCreation(
-                    action = PollCreation.Action.Edit,
-                    isUndisclosed = false,
-                    numberOfAnswers = 3,
-                )
-            )
         }
     }
 
@@ -274,7 +236,6 @@ class CreatePollPresenterTest {
             awaitPollLoaded(newAnswer1 = "A").eventSink(CreatePollEvent.Save)
             advanceUntilIdle() // Wait for the coroutine to finish
             editPollLambda.assertions().isCalledOnce()
-            assertThat(fakeAnalyticsService.capturedEvents).isEmpty()
             assertThat(fakeAnalyticsService.trackedErrors).hasSize(1)
             assertThat(fakeAnalyticsService.trackedErrors).containsExactly(
                 CreatePollException.SavePollFailed("Failed to edit poll", error)
@@ -540,7 +501,6 @@ class CreatePollPresenterTest {
     ): CreatePollPresenter = CreatePollPresenter(
         repositoryFactory = { PollRepository(room, it) },
         analyticsService = fakeAnalyticsService,
-        messageComposerContext = fakeMessageComposerContext,
         navigateUp = { navUpInvocationsCount++ },
         mode = mode,
         timelineMode = timelineMode,

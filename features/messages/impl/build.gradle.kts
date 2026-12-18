@@ -64,7 +64,7 @@ dependencies {
     implementation(projects.libraries.testtags)
     implementation(projects.libraries.previewutils)
     implementation(projects.features.contentscanner.api)
-    implementation(projects.services.analytics.compose)
+    implementation(projects.services.analytics.api) // Telement: the performance transactions still need it, not the deleted compose module (TL-FND-015)
     implementation(projects.services.appnavstate.api)
     implementation(projects.services.toolbox.api)
     implementation(libs.coil.compose)

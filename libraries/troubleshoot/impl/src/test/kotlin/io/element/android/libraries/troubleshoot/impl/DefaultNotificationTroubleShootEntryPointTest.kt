@@ -13,7 +13,6 @@ import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.testing.junit4.util.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.troubleshoot.api.NotificationTroubleShootEntryPoint
-import io.element.android.services.analytics.test.FakeScreenTracker
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.node.TestParentNode
 import kotlinx.coroutines.test.runTest
@@ -35,7 +34,6 @@ class DefaultNotificationTroubleShootEntryPointTest {
                 buildContext = buildContext,
                 plugins = plugins,
                 factory = { _, _ -> createTroubleshootNotificationsPresenter() },
-                screenTracker = FakeScreenTracker(),
             )
         }
         val callback = object : NotificationTroubleShootEntryPoint.Callback {

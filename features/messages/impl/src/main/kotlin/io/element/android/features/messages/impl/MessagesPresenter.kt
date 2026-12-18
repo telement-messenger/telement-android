@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.PinUnpinAction
 import io.element.android.appconfig.MessageComposerConfig
 import io.element.android.features.location.api.live.ActiveLiveLocationShareManager
 import io.element.android.features.location.api.live.isCurrentlySharing
@@ -105,7 +104,6 @@ import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.room.getDirectRoomMember
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -141,7 +139,6 @@ class MessagesPresenter(
     @Assisted private val timelineController: TimelineController,
     private val permalinkParser: PermalinkParser,
     private val shareableLinkBuilder: ShareableLinkBuilder,
-    private val analyticsService: AnalyticsService,
     private val encryptionService: EncryptionService,
     private val featureFlagService: FeatureFlagService,
     private val addRecentEmoji: AddRecentEmoji,
@@ -475,12 +472,6 @@ class MessagesPresenter(
 
     private suspend fun handlePinAction(targetEvent: TimelineItem.Event) {
         if (targetEvent.eventId == null) return
-        analyticsService.capture(
-            PinUnpinAction(
-                from = PinUnpinAction.From.Timeline,
-                kind = PinUnpinAction.Kind.Pin,
-            )
-        )
         timelineController.invokeOnCurrentTimeline {
             pinEvent(targetEvent.eventId)
                 .onFailure {
@@ -492,12 +483,6 @@ class MessagesPresenter(
 
     private suspend fun handleUnpinAction(targetEvent: TimelineItem.Event) {
         if (targetEvent.eventId == null) return
-        analyticsService.capture(
-            PinUnpinAction(
-                from = PinUnpinAction.From.Timeline,
-                kind = PinUnpinAction.Kind.Unpin,
-            )
-        )
         timelineController.invokeOnCurrentTimeline {
             unpinEvent(targetEvent.eventId)
                 .onFailure {

@@ -15,13 +15,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.features.migration.api.AppMigrationRunner
-import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analyticsproviders.api.AnalyticsUserData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +39,6 @@ private const val SAVE_INSTANCE_KEY = "io.element.android.x.di.MatrixClientsHold
 class MatrixSessionCache(
     private val authenticationService: MatrixAuthenticationService,
     private val syncOrchestratorFactory: SyncOrchestrator.Factory,
-    private val analyticsService: AnalyticsService,
     private val appMigrationRunner: AppMigrationRunner,
 ) : MatrixClientProvider {
     private val sessionIdsToMatrixSession = ConcurrentHashMap<SessionId, InMemoryMatrixSession>()
@@ -117,10 +113,6 @@ class MatrixSessionCache(
         appMigrationRunner.runPendingMigrations()
         return authenticationService.restoreSession(sessionId)
             .onSuccess { matrixClient ->
-                // Add the current homeserver (hashed) to the extra info
-                // This may not play well with multiple sessions, but it should work for now
-                analyticsService.addIndexableData(AnalyticsUserData.HOMESERVER, matrixClient.userIdServerName().hash())
-
                 // Add the new client to the in-memory cache
                 onNewMatrixClient(matrixClient)
             }

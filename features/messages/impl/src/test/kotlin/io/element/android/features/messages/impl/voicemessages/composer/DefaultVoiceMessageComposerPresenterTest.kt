@@ -14,7 +14,6 @@ import android.Manifest
 import androidx.lifecycle.Lifecycle
 import app.cash.turbine.TurbineTestContext
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.Composer
 import io.element.android.features.messages.api.timeline.voicemessages.composer.VoiceMessageComposerEvent
 import io.element.android.features.messages.api.timeline.voicemessages.composer.VoiceMessageComposerState
 import io.element.android.features.messages.impl.messagecomposer.aReplyMode
@@ -40,7 +39,6 @@ import io.element.android.libraries.permissions.api.aPermissionsState
 import io.element.android.libraries.permissions.test.FakePermissionsPresenter
 import io.element.android.libraries.permissions.test.FakePermissionsPresenterFactory
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
-import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.VoiceMessagePlayerEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageRecorderEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
@@ -445,33 +443,6 @@ class DefaultVoiceMessageComposerPresenterTest {
             startRecordResult.assertions().isCalledOnce()
             stopRecordResult.assertions().isCalledOnce().with(value(false))
             deleteRecordingResult.assertions().isCalledOnce()
-
-            testPauseAndDestroy(finalState)
-        }
-    }
-
-    @Test
-    fun `present - sending is tracked`() = runTest {
-        val presenter = createDefaultVoiceMessageComposerPresenter()
-        presenter.test {
-            // Send a normal voice message
-            messageComposerContext.composerMode = MessageComposerMode.Normal
-            awaitItem().eventSink(VoiceMessageComposerEvent.RecorderEvent(VoiceMessageRecorderEvent.Start))
-            awaitItem().eventSink(VoiceMessageComposerEvent.RecorderEvent(VoiceMessageRecorderEvent.Stop))
-            awaitItem().eventSink(VoiceMessageComposerEvent.SendVoiceMessage)
-            skipItems(1) // Sending state
-            advanceUntilIdle()
-            // Now reply with a voice message
-            messageComposerContext.composerMode = aReplyMode()
-            awaitItem().eventSink(VoiceMessageComposerEvent.RecorderEvent(VoiceMessageRecorderEvent.Start))
-            awaitItem().eventSink(VoiceMessageComposerEvent.RecorderEvent(VoiceMessageRecorderEvent.Stop))
-            awaitItem().eventSink(VoiceMessageComposerEvent.SendVoiceMessage)
-            val finalState = awaitItem() // Sending state
-
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                aVoiceMessageComposerEvent(isReply = false),
-                aVoiceMessageComposerEvent(isReply = true)
-            )
 
             testPauseAndDestroy(finalState)
         }
@@ -898,13 +869,3 @@ class DefaultVoiceMessageComposerPresenterTest {
             time = RECORDING_DURATION,
         )
 }
-
-private fun aVoiceMessageComposerEvent(
-    isReply: Boolean = false
-) = Composer(
-    inThread = false,
-    isEditing = false,
-    isReply = isReply,
-    messageType = Composer.MessageType.VoiceMessage,
-    startsThread = null
-)

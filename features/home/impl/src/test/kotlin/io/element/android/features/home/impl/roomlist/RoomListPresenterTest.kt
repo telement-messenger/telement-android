@@ -9,7 +9,6 @@
 package io.element.android.features.home.impl.roomlist
 
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.announcement.test.FakeAnnouncementService
@@ -76,7 +75,6 @@ import io.element.android.libraries.push.test.notifications.FakeNotificationClea
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.sessionstorage.test.aSessionData
-import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.analytics.test.watchers.FakeAnalyticsColdStartWatcher
 import io.element.android.tests.testutils.EventsRecorder
@@ -378,11 +376,10 @@ class RoomListPresenterTest {
         val room = FakeBaseRoom(
             setIsFavoriteResult = setIsFavoriteResult
         )
-        val analyticsService = FakeAnalyticsService()
         val client = FakeMatrixClient().apply {
             givenGetRoomResult(A_ROOM_ID, room)
         }
-        val presenter = createRoomListPresenter(client = client, analyticsService = analyticsService)
+        val presenter = createRoomListPresenter(client = client) // Telement: no analytics (TL-FND-015)
         presenter.test {
             val initialState = awaitItem()
             initialState.eventSink(RoomListEvent.SetRoomIsFavorite(A_ROOM_ID, true))
@@ -393,10 +390,6 @@ class RoomListPresenterTest {
                     listOf(value(true)),
                     listOf(value(false)),
                 )
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Interaction(name = Interaction.Name.MobileRoomListRoomContextMenuFavouriteToggle),
-                Interaction(name = Interaction.Name.MobileRoomListRoomContextMenuFavouriteToggle)
-            )
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -442,7 +435,6 @@ class RoomListPresenterTest {
             givenGetRoomResult(A_ROOM_ID_2, room2)
             givenGetRoomResult(A_ROOM_ID_3, room3)
         }
-        val analyticsService = FakeAnalyticsService()
         val clearMessagesForRoomLambda = lambdaRecorder<SessionId, RoomId, Unit> { _, _ -> }
         val notificationCleaner = FakeNotificationCleaner(
             clearMessagesForRoomLambda = clearMessagesForRoomLambda,
@@ -455,7 +447,6 @@ class RoomListPresenterTest {
         val presenter = createRoomListPresenter(
             client = matrixClient,
             sessionPreferencesStore = sessionPreferencesStore,
-            analyticsService = analyticsService,
             notificationCleaner = notificationCleaner,
             markRoomAsRead = markRoomAsRead,
         )
@@ -481,11 +472,6 @@ class RoomListPresenterTest {
                     listOf(value(A_SESSION_ID), value(A_ROOM_ID)),
                     listOf(value(A_SESSION_ID), value(A_ROOM_ID_3)),
                 )
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                Interaction(name = Interaction.Name.MobileRoomListRoomContextMenuUnreadToggle),
-                Interaction(name = Interaction.Name.MobileRoomListRoomContextMenuUnreadToggle),
-                Interaction(name = Interaction.Name.MobileRoomListRoomContextMenuUnreadToggle),
-            )
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -760,7 +746,6 @@ class RoomListPresenterTest {
         dateFormatter: DateFormatter = FakeDateFormatter(),
         roomLatestEventFormatter: RoomLatestEventFormatter = FakeRoomLatestEventFormatter(),
         sessionPreferencesStore: SessionPreferencesStore = InMemorySessionPreferencesStore(),
-        analyticsService: AnalyticsService = FakeAnalyticsService(),
         filtersPresenter: Presenter<RoomListFiltersState> = Presenter { aRoomListFiltersState() },
         searchPresenter: Presenter<RoomListSearchState> = Presenter { aRoomListSearchState() },
         spaceFiltersPresenter: Presenter<SpaceFiltersState> = Presenter { aDisabledSpaceFiltersState() },
@@ -790,7 +775,6 @@ class RoomListPresenterTest {
         globalSearchPresenter = { aGlobalSearchState() },
         filtersPresenter = filtersPresenter,
         spaceFiltersPresenter = spaceFiltersPresenter,
-        analyticsService = analyticsService,
         acceptDeclineInvitePresenter = acceptDeclineInvitePresenter,
         fullScreenIntentPermissionsPresenter = { aFullScreenIntentPermissionsState() },
         batteryOptimizationPresenter = { aBatteryOptimizationState() },

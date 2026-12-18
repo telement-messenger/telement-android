@@ -12,7 +12,6 @@ package io.element.android.features.messages.impl
 
 import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
-import im.vector.app.features.analytics.plan.PinUnpinAction
 import io.element.android.features.location.test.FakeActiveLiveLocationShareManager
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListState
@@ -111,7 +110,6 @@ import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.FakeLifecycleOwner
 import io.element.android.tests.testutils.WarmUpRule
@@ -1072,7 +1070,6 @@ class MessagesPresenterTest {
     fun `present - handle action pin`() = runTest {
         val successPinEventLambda = lambdaRecorder { _: EventId -> Result.success(true) }
         val failurePinEventLambda = lambdaRecorder { _: EventId -> Result.failure<Boolean>(AN_EXCEPTION) }
-        val analyticsService = FakeAnalyticsService()
         val timeline = FakeTimeline()
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
@@ -1084,7 +1081,6 @@ class MessagesPresenterTest {
         val presenter = createMessagesPresenter(
             timeline = timeline,
             joinedRoom = room,
-            analyticsService = analyticsService,
         )
         presenter.testWithLifecycleOwner {
             val messageEvent = aMessageEvent(
@@ -1101,10 +1097,6 @@ class MessagesPresenterTest {
             assert(failurePinEventLambda).isCalledOnce().with(value(messageEvent.eventId))
             skipItems(1)
             assertThat(awaitItem().snackbarMessage).isNotNull()
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                PinUnpinAction(kind = PinUnpinAction.Kind.Pin, from = PinUnpinAction.From.Timeline),
-                PinUnpinAction(kind = PinUnpinAction.Kind.Pin, from = PinUnpinAction.From.Timeline)
-            )
         }
     }
 
@@ -1113,7 +1105,6 @@ class MessagesPresenterTest {
         val successUnpinEventLambda = lambdaRecorder { _: EventId -> Result.success(true) }
         val failureUnpinEventLambda = lambdaRecorder { _: EventId -> Result.failure<Boolean>(AN_EXCEPTION) }
         val timeline = FakeTimeline()
-        val analyticsService = FakeAnalyticsService()
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(),
@@ -1124,7 +1115,6 @@ class MessagesPresenterTest {
         val presenter = createMessagesPresenter(
             timeline = timeline,
             joinedRoom = room,
-            analyticsService = analyticsService
         )
         presenter.testWithLifecycleOwner {
             val messageEvent = aMessageEvent(
@@ -1141,10 +1131,6 @@ class MessagesPresenterTest {
             assert(failureUnpinEventLambda).isCalledOnce().with(value(messageEvent.eventId))
             skipItems(1)
             assertThat(awaitItem().snackbarMessage).isNotNull()
-            assertThat(analyticsService.capturedEvents).containsExactly(
-                PinUnpinAction(kind = PinUnpinAction.Kind.Unpin, from = PinUnpinAction.From.Timeline),
-                PinUnpinAction(kind = PinUnpinAction.Kind.Unpin, from = PinUnpinAction.From.Timeline)
-            )
         }
     }
 
@@ -1673,7 +1659,6 @@ class MessagesPresenterTest {
         ),
         navigator: FakeMessagesNavigator = FakeMessagesNavigator(),
         clipboardHelper: FakeClipboardHelper = FakeClipboardHelper(),
-        analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
         timelineEventSink: (TimelineEvent) -> Unit = {},
         timelineState: TimelineState = aTimelineState(eventSink = timelineEventSink),
         permalinkParser: PermalinkParser = FakePermalinkParser(),
@@ -1723,7 +1708,6 @@ class MessagesPresenterTest {
             ),
             permalinkParser = permalinkParser,
             shareableLinkBuilder = shareableLinkBuilder,
-            analyticsService = analyticsService,
             encryptionService = encryptionService,
             featureFlagService = featureFlagService,
             addRecentEmoji = addRecentEmoji,

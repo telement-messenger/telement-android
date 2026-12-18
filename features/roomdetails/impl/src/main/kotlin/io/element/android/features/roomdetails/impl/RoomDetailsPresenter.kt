@@ -20,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.knockrequests.api.KnockRequestPermissions
 import io.element.android.features.knockrequests.api.knockRequestPermissions
 import io.element.android.features.leaveroom.api.LeaveRoomEvent
@@ -55,8 +54,6 @@ import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.push.api.notifications.NotificationCleaner
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -73,7 +70,6 @@ class RoomDetailsPresenter(
     private val leaveRoomPresenter: Presenter<LeaveRoomState>,
     private val roomCallStatePresenter: Presenter<RoomCallState>,
     private val dispatchers: CoroutineDispatchers,
-    private val analyticsService: AnalyticsService,
     private val clipboardHelper: ClipboardHelper,
     private val toastHelper: ToastHelper,
     private val appPreferencesStore: AppPreferencesStore,
@@ -273,9 +269,6 @@ class RoomDetailsPresenter(
 
     private fun CoroutineScope.setFavorite(isFavorite: Boolean) = launch {
         room.setIsFavorite(isFavorite)
-            .onSuccess {
-                analyticsService.captureInteraction(Interaction.Name.MobileRoomFavouriteToggle)
-            }
     }
 
     private fun CoroutineScope.markAsRead() = launch {
@@ -287,15 +280,11 @@ class RoomDetailsPresenter(
             ReceiptType.READ_PRIVATE
         }
         room.markAsRead(receiptType)
-            .onSuccess {
-                analyticsService.captureInteraction(name = Interaction.Name.MobileRoomListRoomContextMenuUnreadToggle)
-            }
     }
 
     private fun CoroutineScope.markAsUnread() = launch {
         room.setUnreadFlag(isUnread = true)
             .onSuccess {
-                analyticsService.captureInteraction(name = Interaction.Name.MobileRoomListRoomContextMenuUnreadToggle)
                 navigator.onDone()
             }
     }

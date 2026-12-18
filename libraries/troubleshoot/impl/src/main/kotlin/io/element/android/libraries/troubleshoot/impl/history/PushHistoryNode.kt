@@ -15,14 +15,12 @@ import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.troubleshoot.api.PushHistoryEntryPoint
-import io.element.android.services.analytics.api.ScreenTracker
 
 @ContributesNode(SessionScope::class)
 @AssistedInject
@@ -30,7 +28,6 @@ class PushHistoryNode(
     @Assisted buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
     presenterFactory: PushHistoryPresenter.Factory,
-    private val screenTracker: ScreenTracker,
 ) : Node(buildContext, plugins = plugins), PushHistoryNavigator {
     private val callback: PushHistoryEntryPoint.Callback = callback()
 
@@ -42,7 +39,6 @@ class PushHistoryNode(
 
     @Composable
     override fun View(modifier: Modifier) {
-        screenTracker.TrackScreen(MobileScreen.ScreenName.NotificationTroubleshoot)
         val state = presenter.present()
         PushHistoryView(
             state = state,

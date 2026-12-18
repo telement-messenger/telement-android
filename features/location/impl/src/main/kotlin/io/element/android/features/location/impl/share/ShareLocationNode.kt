@@ -10,19 +10,16 @@ package io.element.android.features.location.impl.share
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
 import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.architecture.inputs
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.timeline.Timeline
-import io.element.android.services.analytics.api.AnalyticsService
 
 @ContributesNode(RoomScope::class)
 @AssistedInject
@@ -30,21 +27,12 @@ class ShareLocationNode(
     @Assisted buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
     presenterFactory: ShareLocationPresenter.Factory,
-    analyticsService: AnalyticsService,
 ) : Node(buildContext, plugins = plugins) {
     data class Inputs(
         val timelineMode: Timeline.Mode,
     ) : NodeInputs
 
     private val presenter = presenterFactory.create(inputs<Inputs>().timelineMode)
-
-    init {
-        lifecycle.subscribe(
-            onResume = {
-                analyticsService.screen(MobileScreen(screenName = MobileScreen.ScreenName.LocationSend))
-            }
-        )
-    }
 
     @Composable
     override fun View(modifier: Modifier) {

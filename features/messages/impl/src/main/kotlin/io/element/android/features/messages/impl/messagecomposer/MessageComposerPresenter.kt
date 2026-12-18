@@ -29,8 +29,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import im.vector.app.features.analytics.plan.Composer
-import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
@@ -94,7 +92,6 @@ import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.rememberMarkdownTextEditorState
 import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import io.element.android.wysiwyg.compose.RichTextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
 import kotlinx.collections.immutable.persistentListOf
@@ -640,16 +637,6 @@ class MessageComposerPresenter(
             roomIsDirect = roomInfo.isDm,
             roomAvatarUrl = roomInfo.avatarUrl ?: roomMembers.getDirectRoomMember(roomInfo = roomInfo, sessionId = room.sessionId)?.avatarUrl,
         )
-
-        analyticsService.capture(
-            Composer(
-                inThread = capturedMode.inThread,
-                isEditing = capturedMode.isEditing,
-                isReply = capturedMode.isReply,
-                // Set proper type when we'll be sending other types of messages.
-                messageType = Composer.MessageType.Text,
-            )
-        )
     }
 
     private fun CoroutineScope.sendAttachment(
@@ -872,7 +859,6 @@ class MessageComposerPresenter(
             val markdown = markdownTextEditorState.getMessageMarkdown(mentionLinkBuilder)
             richTextEditorState.setMarkdown(markdown)
             richTextEditorState.requestFocus()
-            analyticsService.captureInteraction(Interaction.Name.MobileRoomComposerFormattingEnabled)
         } else {
             val markdown = richTextEditorState.messageMarkdown
             val markdownWithMentions = pillificationHelper.pillify(markdown, false)

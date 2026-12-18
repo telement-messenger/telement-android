@@ -24,7 +24,6 @@ import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.preferences.test.FakePreferenceDataStoreFactory
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.node.TestParentNode
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -47,7 +46,6 @@ class DefaultShareLocationEntryPointTest {
                         permissionsPresenterFactory = { FakePermissionsPresenter() },
                         room = room,
                         timelineMode = timelineMode,
-                        analyticsService = FakeAnalyticsService(),
                         messageComposerContext = FakeMessageComposerContext(),
                         locationActions = FakeLocationActions(),
                         buildMeta = aBuildMeta(),
@@ -62,7 +60,6 @@ class DefaultShareLocationEntryPointTest {
                         locationService = FakeLocationService(),
                     )
                 },
-                analyticsService = FakeAnalyticsService(),
             )
         }
         val timelineMode = Timeline.Mode.Live

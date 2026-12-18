@@ -30,8 +30,6 @@ import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.aRoomMember
 import io.element.android.libraries.matrix.test.room.defaultRoomPowerLevelValues
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
-import io.element.android.services.analytics.api.AnalyticsService
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -387,12 +385,10 @@ class RoomMemberModerationPresenterTest {
     private fun TestScope.createRoomMemberModerationPresenter(
         room: JoinedRoom,
         dispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
-        analyticsService: AnalyticsService = FakeAnalyticsService(),
     ): RoomMemberModerationPresenter {
         return RoomMemberModerationPresenter(
             room = room,
             dispatchers = dispatchers,
-            analyticsService = analyticsService,
         )
     }
 

@@ -39,7 +39,6 @@ import io.element.android.libraries.matrix.ui.messages.RoomNamesCache
 import io.element.android.libraries.mediaviewer.test.FakeMediaViewerEntryPoint
 import io.element.android.libraries.textcomposer.mentions.MentionSpanTheme
 import io.element.android.libraries.textcomposer.mentions.MentionSpanUpdater
-import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.node.TestParentNode
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -70,7 +69,6 @@ class DefaultMessagesEntryPointTest {
                 elementCallEntryPoint = FakeElementCallEntryPoint(),
                 mediaViewerEntryPoint = FakeMediaViewerEntryPoint(),
                 forwardEntryPoint = FakeForwardEntryPoint(),
-                analyticsService = FakeAnalyticsService(),
                 locationService = FakeLocationService(),
                 room = FakeBaseRoom(),
                 roomMemberProfilesCache = RoomMemberProfilesCache(),

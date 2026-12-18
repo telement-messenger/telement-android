@@ -40,7 +40,6 @@ dependencies {
     api(projects.features.userprofile.shared)
     implementation(libs.coil.compose)
     implementation(projects.features.startchat.api)
-    implementation(projects.services.analytics.api)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)

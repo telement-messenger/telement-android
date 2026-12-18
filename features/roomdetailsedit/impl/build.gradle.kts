@@ -36,7 +36,6 @@ dependencies {
     implementation(projects.libraries.mediapickers.api)
     implementation(projects.libraries.mediaupload.api)
     implementation(projects.libraries.permissions.api)
-    implementation(projects.services.analytics.api)
     implementation(projects.libraries.testtags)
     api(projects.features.roomdetailsedit.api)
     implementation(libs.coil.compose)
@@ -46,5 +45,4 @@ dependencies {
     testImplementation(projects.libraries.mediaupload.test)
     testImplementation(projects.libraries.mediapickers.test)
     testImplementation(projects.libraries.permissions.test)
-    testImplementation(projects.services.analytics.test)
 }

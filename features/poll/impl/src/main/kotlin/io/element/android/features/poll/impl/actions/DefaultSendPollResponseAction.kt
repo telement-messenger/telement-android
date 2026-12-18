@@ -9,23 +9,17 @@
 package io.element.android.features.poll.impl.actions
 
 import dev.zacsweers.metro.ContributesBinding
-import im.vector.app.features.analytics.plan.PollVote
 import io.element.android.features.poll.api.actions.SendPollResponseAction
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
-import io.element.android.services.analytics.api.AnalyticsService
 
 @ContributesBinding(RoomScope::class)
-class DefaultSendPollResponseAction(
-    private val analyticsService: AnalyticsService,
-) : SendPollResponseAction {
+class DefaultSendPollResponseAction : SendPollResponseAction { // Telement: no analytics event for a vote (TL-FND-015)
     override suspend fun execute(timeline: Timeline, pollStartId: EventId, answerIds: List<String>): Result<Unit> {
         return timeline.sendPollResponse(
             pollStartId = pollStartId,
             answers = answerIds,
-        ).onSuccess {
-            analyticsService.capture(PollVote())
-        }
+        )
     }
 }
