@@ -186,6 +186,10 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 
 ## License
 
+- Telement Android as a whole is AGPL-3.0-only ([TL-FND-013](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-013-license-and-third-party-notices)):
+  upstream's files are `AGPL-3.0-only OR LicenseRef-Element-Commercial`. `LICENSE` is the AGPL-3.0 text;
+  `LICENSE-GPL-3.0` (copied from Desktop) is for the GPL-3.0 option of Telement's own files; `LICENSE-COMMERCIAL`
+  stays, as upstream's headers name it.
 - `KonsistLicenseTest` accepts upstream's header or Telement's ([header forms](#commits-tags-and-upstream-contributions)).
   A file with Telement's header has exactly one and no `Element Creations Ltd.` line.
 
