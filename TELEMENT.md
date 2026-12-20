@@ -140,7 +140,8 @@ of commits whose history references LFS objects missing locally doesn't fail.
   10 and adds an ABI digit (0 for the bundle and the universal APK, 1 to 4 for split APKs), giving 261,203,010 to
   261,203,014, under Google Play's 2,100,000,000. It stays valid while patch and release are below 100, which
   `Versions.kt` checks.
-- Tag the released `main` commit `telement-android-v<version>` (the porting guide's recommendation, open question 5),
+- Tag the released `main` commit `telement-android-v<version>` (owner, 2026-12-20,
+  [open question 5](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions)),
   for example `git tag -s -u 299E9A450132A28C -m "Telement Android v26.12.3-1" telement-android-v26.12.3-1`.
 - Plain `vX.Y.Z` names belong to upstream: `git fetch upstream` puts its tags in the same local namespace. Push tags by
   name; `git push --tags` would also push every upstream tag to origin.
@@ -158,10 +159,11 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 ./gradlew --stop   # when done
 ```
 
-Maps need a MapTiler key, which never goes in git: the environment variables `ELEMENT_ANDROID_MAPTILER_API_KEY`,
+Until Telement's own maps are built (see [known gaps](#known-gaps)), maps use Element X's MapTiler client, which needs a
+MapTiler key that never goes in git: the environment variables `ELEMENT_ANDROID_MAPTILER_API_KEY`,
 `ELEMENT_ANDROID_MAPTILER_LIGHT_MAP_ID` and `ELEMENT_ANDROID_MAPTILER_DARK_MAP_ID`, or `services.maptiler.apikey`,
 `services.maptiler.lightMapId` and `services.maptiler.darkMapId` in `local.properties`. Without a key, the timeline shows
-a blurred placeholder for locations and location sharing is hidden
+a blurred placeholder for locations and location sharing is hidden. Telement ships no MapTiler key
 ([TL-FND-011](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-011-build-time-keys-kept-out-of-git)).
 
 ## CI
@@ -243,7 +245,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
       `mipmap-*/ic_launcher.webp` (a 38dp square with 3dp corners) and `ic_launcher_round.webp` (a 44dp circle);
     - the notifications' small icon, a 24dp white "T" with 2dp of padding
       (`libraries/designsystem/src/main/res/drawable/ic_notification.xml`);
-    - the onboarding logo, round like Desktop's (`libraries/designsystem/src/main/res/drawable/element_logo.xml`);
+    - the onboarding logo, a round 110dp vector like Desktop's
+      (`libraries/designsystem/src/main/res/drawable/element_logo.xml`);
     - 512px full squares for Google Play, which applies its own mask
       (`appicon/element/src/main/ic_launcher-playstore.png`, `fastlane/metadata/android/en-US/images/icon.png`), and
       Android Studio's round project icon (`.idea/icon.png`).
@@ -273,8 +276,9 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
       from `LICENSE` into the module's assets as `LICENSE-AGPL-3.0`, so git holds it once.
     - Source code, the AGPL's source offer, opens `https://git.hloth.dev/telement/telement-android`
       (`AboutConfig.SOURCE_CODE_URL` in `:telement:appconfig`; string `telement_about_source_code`).
-    - Open source licenses is Element X's screen, fed by licensee's report of the app's Maven dependencies. It
-      includes Element's own libraries, third-party for Telement: Element Call (`element-call`, `element-call-api`,
+    - Open source licenses is Element X's screen, fed by licensee's report of the app's Maven dependencies. It shows
+      each library's name, license name and link, not the license's text (see [known gaps](#known-gaps)). It includes
+      Element's own libraries, third-party for Telement: Element Call (`element-call`, `element-call-api`,
       `element-call-ui`, `element-call-embedded`), `matrix-rtc-android`, the rich text editor (`wysiwyg`,
       `wysiwyg-compose`), `emojibase-bindings` and `opusencoder`. Licensee accepts the dual-licensed ones by their
       AGPL-3.0 URLs (`app/build.gradle.kts`).
@@ -464,8 +468,14 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   matrix.org's gateway, which holds credentials only for Element's app IDs, so Firebase push can't reach Telement.
   UnifiedPush goes through the distributor's gateway or `matrix.gateway.unifiedpush.org`.
 - Upstream English strings that name Element's apps stay until Telement's English overrides arrive (TL-FND-019,
-  milestone 3): "Be in your element", `screen_room_timeline_legacy_call` ("the new Element X app") and the "Element
-  Default" and "Element Fade" notification sounds.
+  milestone 3), which take the owner's wording (2026-12-20): "Be in your element" (`screen_onboarding_welcome_title`)
+  becomes "Welcome to Telement"; `screen_room_timeline_legacy_call` ("Unsupported call. Ask if the caller can use the
+  new Element X app.") becomes "Unsupported call. Ask if the caller can use Element Call."; the "Element Default" and
+  "Element Fade" notification sounds become "Telement default" and "Telement fade".
+- Maps still use Element X's MapTiler client and show only in builds with a MapTiler key (see
+  [local builds](#local-builds)). Telement's maps take the homeserver's advertised tile server (`m.tile_server` in
+  `.well-known`, which Element X doesn't read), else OpenFreeMap, with no key or account (owner, 2026-12-20, TL-FND-009,
+  TL-FND-011). Check OpenFreeMap's terms before building them.
 - Upstream strings of features Telement removed stay in `localazy.xml`, which Telement never edits; nothing uses them
   and lint ignores them there. Among them are the "Element Pro required" error
   (`screen_change_server_error_element_pro_required_*`), the account provider allow-list's
@@ -484,19 +494,59 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 
 ## Decision log
 
-| Date       | Decision                                                                                                                                                           | Details                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| 2026-12-18 | The app ID is `dev.hloth.telement`; debug and nightly keep Element X's `.debug` and `.nightly` suffixes.                                                           | TL-FND-004                           |
-| 2026-12-18 | No release before the last milestone. Store listing, Rust and Element Call notices, release signing and Paparazzi recording wait for it.                           | TL-FND-012, TL-FND-013               |
-| 2026-12-18 | Push stays as Element X has it until Milestone 2; pushers use the app ID `dev.hloth.telement.android`.                                                             | TL-FND-010, TL-NTF-016               |
-| 2026-12-18 | Element X's Element Classic session import is deleted.                                                                                                             | TL-FND-018                           |
-| 2026-12-18 | Android has no log export; Element X's log viewing and sharing goes with the bug report screen.                                                                    | TL-FND-017                           |
-| 2026-12-18 | Element X's login parameters (`account_provider` and `login_hint`) are deleted with Element's login links; Telement's own links would rebuild them.                | TL-SEC-002, TL-NTF-015               |
-| 2026-12-18 | Telement's modules are under `telement/` with package root `dev.hloth.telement`; files in upstream modules use a `telement` subpackage. Default, owner may revise. | [Layout](#module-and-package-layout) |
-| 2026-12-18 | Debug and nightly use the same Telement icon. Default, owner may revise.                                                                                           | TL-FND-008                           |
-| 2026-12-18 | Maps stay off in builds without a MapTiler key. Default, owner may revise.                                                                                         | TL-FND-009, TL-FND-011               |
-| 2026-12-19 | Element's enterprise hooks are deleted, with what they switched; Telement hardcodes the open source build's answers.                                               | TL-FND-002, TL-DAT-014               |
-| 2026-12-19 | Element's German translation screenshots and their viewer are deleted; Telement keeps English baselines only.                                                      | TL-FND-002                           |
+| Date       | Decision                                                                                                                                                           | Details                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| 2026-12-18 | The app ID is `dev.hloth.telement`; debug and nightly keep Element X's `.debug` and `.nightly` suffixes.                                                           | TL-FND-004                                                        |
+| 2026-12-18 | No release before the last milestone. Store listing, Rust and Element Call notices, release signing and Paparazzi recording wait for it.                           | TL-FND-012, TL-FND-013                                            |
+| 2026-12-18 | Push stays as Element X has it until Milestone 2; pushers use the app ID `dev.hloth.telement.android`.                                                             | TL-FND-010, TL-NTF-016                                            |
+| 2026-12-18 | Element X's Element Classic session import is deleted.                                                                                                             | TL-FND-018                                                        |
+| 2026-12-18 | Android has no log export; Element X's log viewing and sharing goes with the bug report screen.                                                                    | TL-FND-017                                                        |
+| 2026-12-18 | Element X's login parameters (`account_provider` and `login_hint`) are deleted with Element's login links; Telement's own links would rebuild them.                | TL-SEC-002, TL-NTF-015                                            |
+| 2026-12-18 | Telement's modules are under `telement/` with package root `dev.hloth.telement`; files in upstream modules use a `telement` subpackage. Default, owner may revise. | [Layout](#module-and-package-layout)                              |
+| 2026-12-18 | Debug and nightly use the same Telement icon. Default, owner may revise.                                                                                           | TL-FND-008                                                        |
+| 2026-12-18 | Maps stay off in builds without a MapTiler key. Default, replaced on 2026-12-20.                                                                                   | TL-FND-009, TL-FND-011                                            |
+| 2026-12-19 | Element's enterprise hooks are deleted, with what they switched; Telement hardcodes the open source build's answers.                                               | TL-FND-002, TL-DAT-014                                            |
+| 2026-12-19 | Element's German translation screenshots and their viewer are deleted; Telement keeps English baselines only.                                                      | TL-FND-002                                                        |
+| 2026-12-20 | Telegram for Android is Android's reference for gestures, menus, sheets and navigation; colors, shapes and wording stay Telement's.                                | [Platform conventions][pg-conventions]                            |
+| 2026-12-20 | Milestone 2 (interop and push) comes next.                                                                                                                         | [Milestones][pg-milestones]                                       |
+| 2026-12-20 | None of Element Web's features Element X lacks for now (multiple accounts, widgets, slash commands); threads are on by default.                                    | [Q1, Q25][pg-questions]; TL-FND-001, TL-CMP-006                   |
+| 2026-12-20 | Telement ships on Google Play and as a build without Google services for F-Droid or Forgejo.                                                                       | [Q3][pg-questions]                                                |
+| 2026-12-20 | A version is Element X's plus Telement's release number (26.12.3-1); release tags are `telement-android-v26.12.3-1`.                                               | [Q5][pg-questions]; TL-FND-012                                    |
+| 2026-12-20 | Telement never looks at Google Play's crash reports, and its privacy text doesn't mention them. Signing keys stay offline on the owner's Mac, never in CI.         | [Q6, Q7][pg-questions]; TL-FND-014, TL-FND-016                    |
+| 2026-12-20 | Milestone 2's push uses the newest encrypted push format of an MSC that homeservers can support, through Telement's gateway at `telement.hloth.dev`.               | [Q8][pg-questions]; TL-NTF-016, TL-DAT-018                        |
+| 2026-12-20 | `telement.hloth.dev` serves `assetlinks.json`, so its links open the app, and its root stops returning 404.                                                        | [Q9][pg-questions]; TL-FND-007, TL-NTF-015                        |
+| 2026-12-20 | Android builds the Telegram account import too, in the last milestone; its own questions are settled then.                                                         | [Q11][pg-questions]; TL-TGM-001, TL-TGM-010                       |
+| 2026-12-20 | Maps use the homeserver's advertised tile server, else OpenFreeMap, which needs no key or account; no MapTiler key. Check OpenFreeMap's terms first.               | TL-FND-009, TL-FND-011                                            |
+| 2026-12-20 | `screen_onboarding_welcome_title` says "Welcome to Telement"; the notification sounds are "Telement default" and "Telement fade".                                  | TL-FND-005, TL-FND-019                                            |
+| 2026-12-20 | `screen_room_timeline_legacy_call` says "Unsupported call. Ask if the caller can use Element Call."                                                                | TL-FND-005, TL-FND-019                                            |
+| 2026-12-20 | Phones use the system font (Roboto) at the system font scale, native menus with the check at the row's end, and the system's Noto Color Emoji.                     | [Q12 to Q14][pg-questions]; TL-FND-027, TL-FND-035, TL-FND-055    |
+| 2026-12-20 | Fields and search are native, styled like Telegram for Android's, not Desktop's. The online dot shows when the server delivers presence, never polled.             | [Q15, Q16][pg-questions]; TL-FND-039, TL-FND-040, TL-FND-045      |
+| 2026-12-20 | A strip of space tabs, "All chats" first, sits above the chat list, with the filter chips under it.                                                                | [Q17, Q18][pg-questions]; TL-LST-024, TL-ROM-008, TL-LST-002      |
+| 2026-12-20 | Chat rows (option A): full-width pressed shading, with Desktop's sizes: 72dp rows, 48dp avatars, two preview lines.                                                | [Q19][pg-questions]; TL-LST-004, TL-LST-005                       |
+| 2026-12-20 | Times follow the account's `showTwelveHourTimestamps` when set, else the system's 12 or 24 hours.                                                                  | [Q20][pg-questions]; TL-LST-010                                   |
+| 2026-12-20 | Long press selects chats, with actions for all of them in the top bar; swiping left runs one action chosen in Settings: mute, pin or mark as read.                 | [Q21][pg-questions]; TL-LST-014                                   |
+| 2026-12-20 | Incoming calls ring as system calls; other toasts show only at the top of the chat list.                                                                           | [Q22][pg-questions]; TL-LST-016                                   |
+| 2026-12-20 | New chat (option A): a floating pencil button opens New message, with New room, Explore rooms and Dial pad (if the server has calls) above recent people.          | [Q23][pg-questions]; TL-LST-018                                   |
+| 2026-12-20 | The encrypted search notice says "Encrypted messages are found from the time this device started indexing them."                                                   | [Q24][pg-questions]; TL-LST-022                                   |
+| 2026-12-20 | Recording uses the platform's touch slop, with haptics on start, lock and cancel.                                                                                  | [Q26][pg-questions]; TL-CMP-011                                   |
+| 2026-12-20 | Video messages start on the front camera, with a flip button, and a locked recording can be reviewed before sending.                                               | [Q38][pg-questions]; TL-MED-013                                   |
+| 2026-12-20 | Sender names go inside the bubble. Bubbles take Telegram's phone width on phones, measured on a 360dp phone; tablets keep Desktop's rule.                          | [Q27, Q28][pg-questions]; TL-TML-002, TL-TML-003                  |
+| 2026-12-20 | Voice waveforms fit the bubble's width. Typing shows in the header's subtitle on phones; tablets keep the timeline row.                                            | [Q29, Q30][pg-questions]; TL-TML-011, TL-TML-017                  |
+| 2026-12-20 | A "Select text" menu item opens a message's text for selection; double tap sends the quick reaction chosen in Settings, a heart by default.                        | [Q31, Q32][pg-questions]; TL-TML-019, TL-TML-020                  |
+| 2026-12-20 | An open chat in the foreground counts as read on phones.                                                                                                           | [Q33][pg-questions]; TL-TML-026                                   |
+| 2026-12-20 | Desktop first: notifications use the chat list's wording, reply quotes follow the sticker modes, Room settings › Stickers leaves out packs without stickers.       | [Q34, Q40, Q41][pg-questions]; TL-NTF-001, TL-STK-010, TL-STK-021 |
+| 2026-12-20 | The upload shortcut (Ctrl+Shift+U) is fixed upstream first; Android doesn't list it until then.                                                                    | [Q35][pg-questions]; TL-CMP-018                                   |
+| 2026-12-20 | With autoplay off, a GIF's first tap plays it in place and the next opens the viewer. A video message keeps its sound in the background.                           | [Q37, Q39][pg-questions]; TL-MED-010, TL-MED-023                  |
+| 2026-12-20 | Copied sticker packs match Desktop: copies keep `imported_from`.                                                                                                   | [Q43][pg-questions]; TL-DAT-003                                   |
+| 2026-12-20 | The room header's title and avatar open Room info; it shows the call button and an overflow with Search, Threads and People.                                       | [Q44][pg-questions]; TL-ROM-005                                   |
+| 2026-12-20 | New groups keep Element's order: name, topic, privacy, then invites.                                                                                               | [Q45][pg-questions]; TL-ROM-020                                   |
+| 2026-12-20 | Android ticks a parity entry's box once the entry is merged and tested on `main`.                                                                                  | [Parity legend][parity-legend]                                    |
+| 2026-12-20 | iOS questions wait for an iOS port: icon variants and room emoticons in reactions. Android adds no room emoticons to its reaction picker.                          | [Q10, Q42][pg-questions]; TL-FND-008, TL-STK-021                  |
+
+[pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
+[pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions
+[pg-milestones]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#milestones
+[parity-legend]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/README.md#parity-legend
 
 ## Upstream merge log
 
