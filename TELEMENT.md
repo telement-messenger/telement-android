@@ -448,6 +448,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
   Element's licensing), replaced by Telement's. Deleted: its screenshots,
   `docs/images-lfs/screen_{1,2,3,4}_{light,dark}.png`.
+- TL-FND-002: Element's German translation screenshots (1,285 images in Git LFS) and the web page that showed them next
+  to the English ones (owner, 2026-12-19), which Element's CI generated after each Localazy sync. Deleted: `screenshots/`
+  with its `.gitattributes` entry, `tools/test/generateAllScreenshots.py`, `tools/test/generateWorldScreenshots.py`
+  (which only ran it) and the Element X Android Gallery section of `CONTRIBUTING.md`.
 
 ## Known gaps
 
@@ -489,6 +493,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-18 | Debug and nightly use the same Telement icon. Default, owner may revise.                                                                                           | TL-FND-008                           |
 | 2026-12-18 | Maps stay off in builds without a MapTiler key. Default, owner may revise.                                                                                         | TL-FND-009, TL-FND-011               |
 | 2026-12-19 | Element's enterprise hooks are deleted, with what they switched; Telement hardcodes the open source build's answers.                                               | TL-FND-002, TL-DAT-014               |
+| 2026-12-19 | Element's German translation screenshots and their viewer are deleted; Telement keeps English baselines only.                                                      | TL-FND-002                           |
 
 ## Upstream merge log
 

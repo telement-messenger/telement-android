@@ -12,7 +12,6 @@
   * [Android Studio settings](#android-studio-settings)
   * [Compilation](#compilation)
   * [Strings](#strings)
-  * [Element X Android Gallery](#element-x-android-gallery)
   * [Kotlin](#kotlin)
   * [Changelog](#changelog)
   * [Code quality](#code-quality)
@@ -101,12 +100,6 @@ This project should compile without any special action. Just clone it and open i
 ### Strings
 
 The strings of the project are managed externally using [https://localazy.com](https://localazy.com) and shared with Element X iOS.
-
-### Element X Android Gallery
-
-Once added to Localazy, translations can be checked screen per screen using our tool Element X Android Gallery, available at https://element-hq.github.io/element-x-android/.
-
-Localazy syncs occur every Monday and the screenshots on this page are generated every Tuesday, so you'll have to wait to see your change appearing on Element X Android Gallery.
 
 ### Kotlin
 
