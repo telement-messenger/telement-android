@@ -34,6 +34,7 @@ import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.robolectric.annotation.Config
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -151,7 +152,8 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
+    // Telement: run on the version the tests simulate, which needs no enterprise min SDK (TL-DAT-014)
+    @Config(sdk = [Build.VERSION_CODES.P])
     fun `test processing png`() = runTest {
         val mediaUploadInfo = process(
             asset = assetImagePng,
@@ -201,7 +203,7 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
+    @Config(sdk = [Build.VERSION_CODES.P])
     fun `test processing png no compression`() = runTest {
         val mediaUploadInfo = process(
             asset = assetImagePng,
@@ -226,7 +228,7 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
+    @Config(sdk = [Build.VERSION_CODES.P])
     fun `test processing png and delete`() = runTest {
         val mediaUploadInfo = process(
             asset = assetImagePng,
@@ -253,7 +255,7 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
+    @Config(sdk = [Build.VERSION_CODES.P])
     fun `test processing jpeg`() = runTest {
         val mediaUploadInfo = process(
             asset = assetImageJpeg,
@@ -303,7 +305,7 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
+    @Config(sdk = [Build.VERSION_CODES.P])
     fun `test processing jpeg no compression`() = runTest {
         val mediaUploadInfo = process(
             asset = assetImageJpeg,
@@ -328,7 +330,7 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
+    @Config(sdk = [Build.VERSION_CODES.P])
     fun `test processing jpeg and delete`() = runTest {
         val mediaUploadInfo = process(
             asset = assetImageJpeg,
@@ -355,7 +357,7 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
+    @Config(sdk = [Build.VERSION_CODES.P])
     fun `test processing gif`() = runTest {
         val mediaUploadInfo = process(
             asset = assetAnimatedGif,
