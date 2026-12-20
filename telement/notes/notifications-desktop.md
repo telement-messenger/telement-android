@@ -1,0 +1,199 @@
+### TL-NTF-001 Notifications for Telement content
+
+Priority: P1
+
+- On phones, notifications arrive by push while the app is in the background or not running (TL-NTF-016). In the
+  foreground, follow Desktop's rules: nothing for the chat on screen, the usual notification for other chats.
+- Build the text where the push lands: the iOS Notification Service Extension and the Android push receiver, with the
+  SDK's notification client giving the decrypted event. Apply the same title and body rules there, including the
+  circle flag: ruma reads only `org.interferolog.circle`, so also read `m.circle` from the raw JSON (research §2).
+- iOS: `UNMutableNotificationContent` with `threadIdentifier` set to the room ID so each chat's notifications group,
+  and a communication notification (donate an `INSendMessageIntent` in the extension) to show the sender's avatar as
+  Desktop's icon does. Android: `NotificationCompat.MessagingStyle` with a `Person` per sender (avatar as its icon),
+  one notification per room, a group summary, and conversation shortcuts so chats show in the conversations section.
+- "Show message" off: keep only the title, as Desktop does. Lock-screen privacy comes on top: iOS
+  `hiddenPreviewsBodyPlaceholder`, Android `VISIBILITY_PRIVATE` with a public version.
+- Permission: Android 13+ needs the `POST_NOTIFICATIONS` runtime permission and iOS `requestAuthorization` with
+  `.alert`, `.sound` and `.badge`. Ask once after sign-in, when the browser build shows its toast (Desktop needs no
+  permission), and again in context after the first message sent in a chat with others if it was dismissed.
+- Tapping a notification opens the room (and the thread for a thread event), routed like a deep link (TL-NTF-015).
+  Remove a room's delivered notifications when it is read on any device (iOS `removeDeliveredNotifications`, Android
+  `NotificationManagerCompat.cancel`), and a notification whose event is redacted.
+- Element X already has push and a notification extension (research §1.2); a port built on it changes the body text
+  for the cases above. The research didn't survey Element X's notification wording.
+- Telegram for iOS and Android: "sent you a video message", "sent you a 😀 sticker", plus switches Telement lacks
+  (Names on lock-screen, In-App Preview, In-App Sounds, In-App Vibrate on iOS).
+
+### TL-NTF-002 App badge, tray and window title
+
+Priority: P1
+
+- iOS: set the app icon badge to the same number, from the Notification Service Extension (`content.badge`) or with
+  `UNUserNotificationCenter.setBadgeCount(_:)` (iOS 16+) once the app has synced; it needs the `.badge` authorization.
+  The push's `counts.unread` is close: Synapse by default (`push.group_unread_count_by_room: true`) counts rooms with
+  unread notifications plus invites, which leaves muted rooms out as Telement does, but it can't know about unsent
+  messages. Recompute from the SDK's rooms after a sync.
+- Leaving pack rooms out needs the room type, which matrix-sdk-ffi's `RoomInfo` doesn't expose for joined rooms
+  (research §2); pack rooms rarely notify, so the push count is a fair stand-in until the SDK can tell.
+- Android has no API for a launcher number: launchers show a dot, and some a number, from the active notifications
+  (`NotificationCompat.Builder.setNumber`, `setBadgeIconType`). Keep one notification per unread room so the dot
+  matches, and post none for muted rooms (the push rules already stop them).
+- The tray, the window title and close-to-tray have no phone counterpart. On iPad with several windows, a scene title
+  could carry the room name (P2).
+- Telegram for macOS, iOS and Android each have a Badge Counter section: Include Muted Chats and Count Unread Messages
+  ("Switch off to show the number of unread chats instead of messages."), plus Include Channels and Include Public
+  Groups on iOS, and Enabled, Include Groups and Include Channels on macOS, which also has Bounce Dock Icon. Telement
+  has none of these: it always counts chats, never muted ones, as Telegram does with both main switches off. Adding
+  them would be a new feature on every platform.
+- The research didn't survey how Element X sets its badge.
+
+### TL-NTF-003 Edit › Search All Chats menu item
+
+Priority: Desktop-only. Its phone counterparts belong to other entries: the search field atop the chat list
+
+- Phones: the search field atop the chat list is the entry point (Telegram's mobile apps reveal it by pulling the list
+  down).
+- Hardware keyboards: register ⇧⌘F on iPad (`UIKeyCommand` or SwiftUI `keyboardShortcut`) and Ctrl+Shift+F on Android
+  (TL-FND-049).
+- iPadOS 26's menu bar can carry the same item in an Edit menu (`UIMenuBuilder`, or SwiftUI `.commands`).
+
+### TL-NTF-004 Signed self-updates from Forgejo releases
+
+Priority: Desktop-only
+
+- The App Store and Google Play update the apps; nothing here carries over to store builds.
+- A sideloaded Android channel (an APK attached to Forgejo releases) could reuse the latest-release API and install
+  through `PackageInstaller`, with the `REQUEST_INSTALL_PACKAGES` permission. Android already refuses an update APK
+  signed with another certificate, which gives what minisign gives Desktop, so the minisign check would be optional
+  there.
+- iOS can't update itself outside the App Store or TestFlight.
+
+### TL-NTF-005 Legacy update feeds
+
+Priority: Desktop-only
+
+Not applicable: store apps have no feeds.
+
+### TL-NTF-006 Update toast and release notes
+
+Priority: Desktop-only
+
+The stores show their own update prompts and release notes. A port may show the release's notes
+once after an update, but Desktop has no such screen.
+
+### TL-NTF-007 Release signing and publishing
+
+Priority: Desktop-only
+
+- Store apps are signed by the stores' own schemes: Google Play App Signing with an upload key, and Apple distribution
+  certificates. Keep those keys offline like the minisign key, and never in CI without a separate decision.
+- A sideloaded APK, if offered, can go in the same release with its checksum in the signed list.
+
+### TL-NTF-008 Desktop packaging
+
+Priority: Desktop-only
+
+Nothing carries over: Gradle and Xcode build, sign and package the apps. Keep the same rules where
+they have a counterpart: ship only the translations Telement has, the license screen generated from the dependency tree
+(TL-FND-013), the camera and microphone usage strings (TL-MED-016), and build-time keys outside git (TL-FND-011).
+
+### TL-NTF-009 Native media helper (telement-media)
+
+Priority: Desktop-only (the compression rules have their mobile priority under TL-MED-011 and TL-MED-012).
+
+- iOS can't start processes and Android shouldn't, so build the crate as a library (`staticlib` for iOS, `cdylib` for
+  Android, through UniFFI or a C ABI) or reimplement each command natively. gifski also ships a C API.
+- Natively: ImageIO (`CGImageSourceCreateThumbnailAtIndex`) and `CGImageDestination` on iOS, `ImageDecoder` and
+  `Bitmap.compress` on Android, for the same 2560 px, JPEG-or-PNG rules (TL-MED-011).
+- The Telegram session can run in-process (this crate's code, or TDLib) with the app's own `api_id` (TL-TGM-002).
+- `verify` isn't needed on store builds (TL-NTF-004).
+- Keep the AGPL-compatible licenses in mind if the crate's GIF encoder ships in a store app.
+
+### TL-NTF-010 Desktop bridges the web app calls
+
+Priority: Desktop-only
+
+- These are `BasePlatform` methods: `getMediaAccessStatus`, `canOpenMediaPrivacySettings`, `openMediaPrivacySettings`,
+  `supportsMediaCompression`, `compressMedia`, `makeGifFromFrames`, `telegramImportAvailability`,
+  `startTelegramImport`. On mobile they are plain in-process calls.
+- Permissions: iOS `AVCaptureDevice.authorizationStatus(for:)` and `UIApplication.openSettingsURLString`; Android
+  `ContextCompat.checkSelfPermission` and an `ACTION_APPLICATION_DETAILS_SETTINGS` intent.
+- Frames: decode with AVFoundation or MediaCodec and stream frames to the encoder, without holding them all in memory.
+
+### TL-NTF-011 User config override in the profile folder
+
+Priority: Desktop-only
+
+Store apps have no user-editable config. At most a debug build reads an override (for example from
+the app's documents folder or a developer setting) to test against another server or update feed.
+
+### TL-NTF-012 Desktop local log kept
+
+Priority: Desktop-only. On phones, logs stay on the device with no export (TL-FND-017).
+
+- Android writes log files only in debuggable builds (readable with `adb shell run-as`), none in release or nightly builds, and has no way to export them in the app (TL-FND-017).
+- Delete Element X's bug report upload with its screens rather than blanking its URL (TL-FND-017, TL-DAT-019): Element X
+  Android's open source build hardcodes the URL in `appconfig/build.gradle.kts`, so `BuildTimeConfig.kt`'s field
+  changes nothing.
+
+### TL-NTF-013 Upstream desktop shell kept
+
+Priority: Desktop-only
+
+- Mostly not applicable. Where Desktop keeps clear of the title bar, mobile respects the safe-area insets.
+- Counterparts where they exist: the system spell checker, the system screen-share picker (ReplayKit broadcast
+  extension on iOS, `MediaProjection` on Android), a local search index for encrypted chats (matrix-sdk-search,
+  TL-LST-022), the system download notification, `ASWebAuthenticationSession` or Custom Tabs for OAuth, and keeping the
+  screen on during calls (`isIdleTimerDisabled`, `FLAG_KEEP_SCREEN_ON`).
+
+### TL-NTF-014 Notification sounds
+
+Priority: P1 (the push rule writes are P0; the per-chat custom sound is P2)
+
+- Decide noisy or silent from the push actions the SDK evaluates for the event (the sound tweak), not from the app's
+  own settings, so On and Silent mean the same everywhere.
+- Android: since Android 8 a channel's sound is fixed once created, so use (at least) a noisy and a silent channel and
+  post to one by the tweak. Let users change the sound in the system's channel settings.
+- iOS: in the Notification Service Extension set `content.sound = .default` for noisy and leave it unset for silent.
+  Custom sounds must be files the app owns (the app group's `Library/Sounds`, up to 30 s, in aiff, wav or caf), so a
+  chat's uploaded `mxc://` sound needs downloading and converting before use; support it as P2.
+- In the foreground, play the sound for other chats as Desktop does (iOS `willPresent` with `.sound`); no sound for the
+  chat on screen.
+- Vibration: Desktop has none; follow the system's settings for noisy notifications.
+- Telegram has a Notification Tone picker (macOS, and Text Tone on iOS), per-chat Custom Sound exceptions and In-App
+  Sounds; Telement has only the per-chat upload. The research didn't survey Element X's sound handling.
+
+### TL-NTF-015 Deep links through the dev.hloth.telement scheme
+
+Priority: P0 for the OAuth redirect scheme (a wrong one breaks login, TL-FND-004); P2 for the other routes.
+
+- Register `dev.hloth.telement` (iOS `CFBundleURLTypes`, Android an intent filter) for the OAuth redirect
+  (`ASWebAuthenticationSession` with that callback scheme, or AppAuth with Custom Tabs on Android) and for deep links.
+  Never register `element`, `io.element.*` or Element X's schemes (TL-SEC-002).
+- Android: Element X's OAuth redirect is `<scheme>:/`. Telement's are `dev.hloth.telement:/` in release builds and
+  `dev.hloth.telement.debug:/` and `dev.hloth.telement.nightly:/` in debug and nightly builds (TL-SEC-001). The same
+  intent filter brings `dev.hloth.telement:/#/room/…` and `#/user/…` links to release builds, which open them through
+  `matrix.to` (TL-SEC-002).
+- Route the same fragment paths, at least `#/room/…` (with an event ID) and `#/user/…`, so a desktop-style link opens
+  the same screen; notification taps can use the same router (TL-NTF-001).
+- `matrix.to` links tapped inside the app open in the app. Links from other apps reach it only through its scheme or
+  through `https` links on a domain Telement controls: `telement.hloth.dev` could serve `apple-app-site-association`
+  and `assetlinks.json` if web links should open the app.
+- The per-profile SSO mapping has no counterpart: a phone has one profile per app.
+
+### TL-NTF-016 Background push on mobile
+
+Priority: P0 (the pusher fields and the payload format are one contract between both ports and Telement's gateway,
+
+See Behavior. Element X already has the push providers and the extension (research §1.2, §1.4); a
+fork changes the app IDs (`BuildTimeConfig.kt` on Android with `PUSH_CONFIG_INCLUDE_FIREBASE`,
+`PUSH_CONFIG_INCLUDE_UNIFIED_PUSH` and the pusher app IDs per build type; `AppSettings.swift` on iOS, research §1.3),
+points them at Telement's gateway, supplies its own Firebase project and APNs key, and adds the push key pair and the
+decryption step to the Android receiver and the iOS extension. A build without Firebase (for F-Droid) keeps only
+UnifiedPush. Element X Android sets its pusher `app_id` per build type through `BuildTimeConfig.PUSHER_APP_ID_*`,
+falling back to Element's `im.vector.app.android` (`libraries/push/impl/build.gradle.kts`); Telement sets all three to
+`dev.hloth.telement.android`. There is no interim design: until milestone 2 builds the gateway, Android's push stays
+as Element X has it, its Firebase and UnifiedPush providers untouched
+([open question 46](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions)). So Firebase push doesn't work before milestone 2: matrix.org's
+gateway rejects the unknown `app_id`, and the Firebase project is still Element's. Only UnifiedPush can deliver,
+through its public gateway, on a device with a distributor app.

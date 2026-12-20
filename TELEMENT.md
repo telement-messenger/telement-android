@@ -5,8 +5,10 @@ Telegram for Android. It is the Android port of [Telement Desktop](https://git.h
 
 The [parity specification](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/README.md) in the
 Desktop repository is the contract: one entry per feature (`TL-…` IDs), with its behavior, data formats and tests, and
-the milestones both ports follow. Product decisions live there, not here. This file holds what is specific to this
-repository: its rules, Android-only decisions and the upstream merge log.
+the milestones both ports follow. The split: `parity/` holds behavior, data and product decisions; this repository holds
+how Android implements them and Android-only decisions. This file holds this repository's rules, Android-only decisions
+and the upstream merge log; [telement/notes/](./telement/notes/README.md) holds the implementation notes for each entry,
+with the SDK's gaps and the research behind them.
 
 [README.md](./README.md) is Telement's. Upstream documentation ([CONTRIBUTING.md](./CONTRIBUTING.md),
 [AGENTS.md](./AGENTS.md), [docs/](./docs)) applies unless this file says otherwise. This file overrides upstream on:
@@ -203,7 +205,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
     - `telement/appconfig` (`:telement:appconfig`);
     - `telement/features/<name>/{api,impl,test}` (`:telement:features:<name>:…`);
     - `telement/libraries/<name>[/{api,impl,test}]`, such as `telement/libraries/ui-strings`.
-- Folders that aren't Gradle modules, such as `telement/branding/` (icon source and script), live there too.
+- Folders that aren't Gradle modules, such as `telement/branding/` (icon source and script) and `telement/notes/`
+  (implementation notes), live there too.
 - Their Kotlin package root is `dev.hloth.telement`: `dev.hloth.telement.appconfig`,
   `dev.hloth.telement.features.<name>.impl`, `dev.hloth.telement.libraries.<name>`.
 - A Telement file that has to sit inside an upstream module (a test of upstream code, or a class an upstream mechanism
