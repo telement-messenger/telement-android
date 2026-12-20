@@ -18,13 +18,10 @@ open class OnBoardingStatePreviewParam : PreviewParameterProvider<OnBoardingStat
     override val values: Sequence<OnBoardingState>
         get() = sequenceOf(
             anOnBoardingState(),
-            anOnBoardingState(canLoginWithQrCode = true),
             anOnBoardingState(canCreateAccount = true),
-            anOnBoardingState(canLoginWithQrCode = true, canCreateAccount = true),
             anOnBoardingState(customLogoResId = R.drawable.sample_background),
             anOnBoardingState(
                 isAddingAccount = true,
-                canLoginWithQrCode = true,
                 canCreateAccount = true,
             ),
             anOnBoardingState(
@@ -39,7 +36,6 @@ fun anOnBoardingState(
     showBackButton: Boolean = false,
     showDeveloperSettings: Boolean = false,
     productionApplicationName: String = "Element",
-    canLoginWithQrCode: Boolean = false,
     canCreateAccount: Boolean = false,
     version: String = "1.0.0",
     @DrawableRes
@@ -51,7 +47,6 @@ fun anOnBoardingState(
     showBackButton = showBackButton,
     showDeveloperSettings = showDeveloperSettings,
     productionApplicationName = productionApplicationName,
-    canLoginWithQrCode = canLoginWithQrCode,
     canCreateAccount = canCreateAccount,
     version = version,
     loginModeState = loginModeState,

@@ -69,12 +69,11 @@ class OnboardingViewTest : RobolectricTest() { // Telement: no test parameter, a
     }
 
     @Test
-    fun `when can login with QR code - clicking on sign in with QR code calls the expected callback`() = runAndroidComposeUiTest {
+    fun `clicking on sign in with QR code calls the expected callback`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
             setOnboardingView(
                 state = anOnBoardingState(
-                    canLoginWithQrCode = true,
                     eventSink = eventSink,
                 ),
                 onSignInWithQrCode = callback,
@@ -84,33 +83,16 @@ class OnboardingViewTest : RobolectricTest() { // Telement: no test parameter, a
     }
 
     @Test
-    fun `when can login with QR code - clicking on sign in manually calls the expected callback`() = runAndroidComposeUiTest {
+    fun `clicking on sign in manually calls the expected callback`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
             setOnboardingView(
                 state = anOnBoardingState(
-                    canLoginWithQrCode = true,
                     eventSink = eventSink,
                 ),
                 onSignIn = callback,
             )
             clickOn(R.string.screen_onboarding_sign_in_manually)
-        }
-    }
-
-    @Test
-    fun `when cannot login with QR code or create account - clicking on continue calls the sign in callback`() = runAndroidComposeUiTest {
-        val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
-        ensureCalledOnce { callback ->
-            setOnboardingView(
-                state = anOnBoardingState(
-                    canLoginWithQrCode = false,
-                    canCreateAccount = false,
-                    eventSink = eventSink,
-                ),
-                onSignIn = callback,
-            )
-            clickOn(CommonStrings.action_continue)
         }
     }
 

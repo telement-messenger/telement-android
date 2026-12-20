@@ -266,21 +266,14 @@ private fun OnBoardingButtons(
     onCreateAccount: () -> Unit,
 ) {
     ButtonColumnMolecule {
-        val signInButtonStringRes = if (state.canLoginWithQrCode || state.canCreateAccount) {
-            R.string.screen_onboarding_sign_in_manually
-        } else {
-            CommonStrings.action_continue
-        }
-        if (state.canLoginWithQrCode) {
-            Button(
-                text = stringResource(id = R.string.screen_onboarding_sign_in_with_qr_code),
-                leadingIcon = IconSource.Vector(CompoundIcons.QrCode()),
-                onClick = onSignInWithQrCode,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
         Button(
-            text = stringResource(id = signInButtonStringRes),
+            text = stringResource(id = R.string.screen_onboarding_sign_in_with_qr_code),
+            leadingIcon = IconSource.Vector(CompoundIcons.QrCode()),
+            onClick = onSignInWithQrCode,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            text = stringResource(id = R.string.screen_onboarding_sign_in_manually),
             onClick = onSignIn,
             modifier = Modifier
                 .fillMaxWidth()

@@ -55,7 +55,6 @@ class OnBoardingPresenterTest {
         presenter.test {
             val initialState = awaitItem()
             assertThat(initialState.showBackButton).isFalse()
-            assertThat(initialState.canLoginWithQrCode).isTrue()
             assertThat(initialState.productionApplicationName).isEqualTo("B")
             assertThat(initialState.canCreateAccount).isEqualTo(OnBoardingConfig.CAN_CREATE_ACCOUNT)
             assertThat(initialState.isAddingAccount).isFalse()

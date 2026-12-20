@@ -61,8 +61,7 @@ class OnBoardingPresenter(
             showBackButton = params.showBackButton,
             showDeveloperSettings = buildMeta.buildType != BuildType.RELEASE,
             productionApplicationName = buildMeta.productionApplicationName,
-            canLoginWithQrCode = true, // Telement: no login link names an account provider (TL-SEC-002)
-            canCreateAccount = OnBoardingConfig.CAN_CREATE_ACCOUNT,
+            canCreateAccount = OnBoardingConfig.CAN_CREATE_ACCOUNT, // Telement: no allow-list or login link can forbid it, nor QR code login (TL-SEC-002)
             loginModeState = loginModeState,
             version = buildMeta.versionName,
             onBoardingLogoResId = onBoardingLogoResId,

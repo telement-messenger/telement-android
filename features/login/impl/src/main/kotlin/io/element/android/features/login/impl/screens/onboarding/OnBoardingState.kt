@@ -16,7 +16,6 @@ data class OnBoardingState(
     val showBackButton: Boolean,
     val showDeveloperSettings: Boolean,
     val productionApplicationName: String,
-    val canLoginWithQrCode: Boolean,
     val canCreateAccount: Boolean,
     val version: String,
     @DrawableRes
