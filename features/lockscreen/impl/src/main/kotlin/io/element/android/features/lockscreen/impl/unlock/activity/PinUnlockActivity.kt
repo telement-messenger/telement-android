@@ -15,13 +15,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.lifecycleScope
 import dev.zacsweers.metro.Inject
-import io.element.android.compound.colors.SemanticColorsLightDark
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.lockscreen.api.LockScreenLockState
 import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.features.lockscreen.impl.unlock.PinUnlockPresenter
@@ -45,7 +40,6 @@ class PinUnlockActivity : AppCompatActivity() {
     @Inject lateinit var lockScreenService: LockScreenService
     @Inject lateinit var appPreferencesStore: AppPreferencesStore
     @Inject lateinit var featureFlagService: FeatureFlagService
-    @Inject lateinit var enterpriseService: EnterpriseService
     @Inject lateinit var buildMeta: BuildMeta
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,14 +48,9 @@ class PinUnlockActivity : AppCompatActivity() {
         bindings<PinUnlockBindings>().inject(this)
         val presenter = presenterFactory.create(forDeviceUnlock = false)
         setContent {
-            val colors by remember {
-                enterpriseService.semanticColorsFlow(sessionId = null)
-            }.collectAsState(SemanticColorsLightDark.default)
             ElementThemeApp(
                 appPreferencesStore = appPreferencesStore,
                 featureFlagService = featureFlagService,
-                compoundLight = colors.light,
-                compoundDark = colors.dark,
                 buildMeta = buildMeta,
             ) {
                 val state = presenter.present()

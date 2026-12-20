@@ -19,7 +19,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
 import io.element.android.compound.theme.mapToTheme
-import io.element.android.compound.tokens.generated.SemanticColors
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.core.meta.BuildType
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -34,7 +33,6 @@ val LocalBuildMeta = staticCompositionLocalOf {
         productionApplicationName = "MyAppProd",
         desktopApplicationName = "MyAppDesktop",
         applicationId = "AppId",
-        isEnterpriseBuild = false,
         lowPrivacyLoggingEnabled = false,
         versionName = "aVersion",
         versionCode = 123,
@@ -56,8 +54,6 @@ val LocalBuildMeta = staticCompositionLocalOf {
 fun ElementThemeApp(
     appPreferencesStore: AppPreferencesStore,
     featureFlagService: FeatureFlagService,
-    compoundLight: SemanticColors,
-    compoundDark: SemanticColors,
     buildMeta: BuildMeta,
     content: @Composable () -> Unit,
 ) {
@@ -82,8 +78,6 @@ fun ElementThemeApp(
         ElementTheme(
             theme = theme,
             content = content,
-            compoundLight = compoundLight,
-            compoundDark = compoundDark,
         )
     }
 }

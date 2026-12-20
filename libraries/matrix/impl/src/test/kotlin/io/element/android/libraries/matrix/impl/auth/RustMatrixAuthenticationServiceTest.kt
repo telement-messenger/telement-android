@@ -11,9 +11,6 @@
 package io.element.android.libraries.matrix.impl.auth
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.ClientEnterpriseHook
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.paths.UnusedSessionPathsCleaner
@@ -36,7 +33,6 @@ import io.element.android.libraries.matrix.test.A_HOMESERVER_URL
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.auth.FakeOAuthRedirectUrlProvider
 import io.element.android.libraries.matrix.test.core.aBuildMeta
-import io.element.android.libraries.matrix.test.network.FakeHttpClientFactory
 import io.element.android.libraries.matrix.test.paths.FakeUnusedSessionPathsCleaner
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
@@ -48,6 +44,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -57,6 +54,7 @@ import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.ClientBuilder
 import org.matrix.rustcomponents.sdk.HumanQrLoginException
 import java.io.File
+import kotlin.time.Duration.Companion.seconds
 
 class RustMatrixAuthenticationServiceTest {
     @get:Rule
@@ -262,18 +260,23 @@ class RustMatrixAuthenticationServiceTest {
     }
 
     @Test
-    fun `loginWithQrCode destroys the client of the session when its finalization fails`() = runTest {
+    fun `loginWithQrCode destroys the client of the session when it is cancelled during its finalization`() = runTest {
         val sessionClientCloseResult = lambdaRecorder<Unit> {}
         val sut = createRustMatrixAuthenticationService(
             clientBuilderProvider = FakeSequentialClientBuilderProvider(
                 { FakeFfiClient(newLoginWithQrCodeHandlerResult = { FakeFfiLoginWithQrCodeHandler() }) },
                 { FakeFfiClient(closeResult = sessionClientCloseResult) },
             ),
-            clientEnterpriseHook = { throw IllegalStateException("Failed to apply the enterprise hook") },
         )
 
-        assertThat(sut.loginWithQrCode(aSdkQrCodeLoginData()) {}.isFailure).isTrue()
-
+        val job = backgroundScope.launch {
+            sut.loginWithQrCode(aSdkQrCodeLoginData()) {}
+        }
+        // Telement: with no enterprise hook to fail, cancel it while it waits for the verification state (TL-FND-002)
+        advanceTimeBy(1.seconds)
+        sessionClientCloseResult.assertions().isNeverCalled()
+        job.cancel()
+        runCurrent()
         sessionClientCloseResult.assertions().isCalledOnce()
     }
 
@@ -440,11 +443,9 @@ class RustMatrixAuthenticationServiceTest {
     private fun TestScope.createRustMatrixAuthenticationService(
         sessionStore: SessionStore = InMemorySessionStore(updateUserProfileResult = { _, _, _, _ -> }),
         clientBuilderProvider: ClientBuilderProvider = FakeClientBuilderProvider(),
-        enterpriseService: EnterpriseService = FakeEnterpriseService(),
         sessionPathsFactory: SessionPathsFactory = SessionPathsFactory(File("/base"), File("/cache")),
         sqliteStoreBuilderProvider: SqliteStoreBuilderProvider = FakeSqliteStoreBuilderProvider(),
         unusedSessionPathsCleaner: UnusedSessionPathsCleaner = FakeUnusedSessionPathsCleaner(cleanLambda = {}),
-        clientEnterpriseHook: ClientEnterpriseHook = ClientEnterpriseHook {},
     ): RustMatrixAuthenticationService {
         val rustMatrixClientFactory = createRustMatrixClientFactory(
             cacheDirectory = File("/cache"),
@@ -463,11 +464,8 @@ class RustMatrixAuthenticationServiceTest {
                 buildMeta = aBuildMeta(),
                 oAuthRedirectUrlProvider = FakeOAuthRedirectUrlProvider(),
             ),
-            enterpriseService = enterpriseService,
             featureFlagService = FakeFeatureFlagService(),
-            clientEnterpriseHook = clientEnterpriseHook,
             unusedSessionPathsCleaner = unusedSessionPathsCleaner,
-            httpClientFactory = FakeHttpClientFactory(),
         )
     }
 }

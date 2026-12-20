@@ -28,7 +28,6 @@ setupDependencyInjection()
 
 dependencies {
     // TODO Cleanup
-    implementation(projects.features.enterprise.api)
     implementation(projects.features.lockscreen.api)
     implementation(projects.libraries.core)
     implementation(projects.libraries.androidutils)
@@ -45,7 +44,6 @@ dependencies {
 
     testCommonDependencies(libs, true)
     testImplementation(projects.features.lockscreen.test)
-    testImplementation(projects.features.enterprise.test)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.permissions.test)
 }

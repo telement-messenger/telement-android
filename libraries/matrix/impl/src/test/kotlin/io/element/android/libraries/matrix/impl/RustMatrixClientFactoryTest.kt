@@ -9,7 +9,6 @@
 package io.element.android.libraries.matrix.impl
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.test.FakeClientBuilderEnterpriseHook
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.paths.SessionPaths
@@ -121,7 +120,6 @@ fun TestScope.createRustMatrixClientFactory(
     featureFlagService = FakeFeatureFlagService(),
     clientBuilderProvider = clientBuilderProvider,
     sqliteStoreBuilderProvider = sqliteStoreBuilderProvider,
-    clientBuilderEnterpriseHook = FakeClientBuilderEnterpriseHook(),
     innerMatrixClientFactory = createRustMatrixClientInnerFactory(sessionStore, workManagerScheduler),
 )
 

@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -28,7 +25,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.bumble.appyx.core.integrationpoint.NodeActivity
 import com.bumble.appyx.core.plugin.NodeReadyObserver
-import io.element.android.compound.colors.SemanticColorsLightDark
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.lockscreen.api.LockScreenEntryPoint
 import io.element.android.features.lockscreen.api.LockScreenLockState
@@ -60,26 +56,14 @@ class MainActivity : NodeActivity() {
         setContent {
             MainContent(appBindings)
         }
-
-        val activity = this
-        appBindings.appStartupHooks().forEach {
-            lifecycleScope.launch {
-                it.onAppStartup(activity)
-            }
-        }
     }
 
     @Composable
     private fun MainContent(appBindings: AppBindings) {
         val migrationState = appBindings.migrationEntryPoint().present()
-        val colors by remember {
-            appBindings.enterpriseService().semanticColorsFlow(sessionId = null)
-        }.collectAsState(SemanticColorsLightDark.default)
-        ElementThemeApp(
+        ElementThemeApp( // Telement: one set of colors, no brand color from a homeserver (TL-FND-002)
             appPreferencesStore = appBindings.preferencesStore(),
             featureFlagService = appBindings.featureFlagService(),
-            compoundLight = colors.light,
-            compoundDark = colors.dark,
             buildMeta = appBindings.buildMeta()
         ) {
             CompositionLocalProvider(

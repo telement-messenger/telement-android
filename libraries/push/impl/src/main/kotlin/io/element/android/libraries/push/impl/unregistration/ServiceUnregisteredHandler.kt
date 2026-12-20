@@ -7,18 +7,15 @@
 
 package io.element.android.libraries.push.impl.unregistration
 
-import androidx.compose.ui.graphics.toArgb
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.appconfig.NotificationConfig
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.push.impl.notifications.NotificationDisplayer
 import io.element.android.libraries.push.impl.notifications.factories.NotificationAccountParams
 import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import kotlinx.coroutines.flow.first
 
 interface ServiceUnregisteredHandler {
     suspend fun handle(userId: UserId)
@@ -26,14 +23,12 @@ interface ServiceUnregisteredHandler {
 
 @ContributesBinding(AppScope::class)
 class DefaultServiceUnregisteredHandler(
-    private val enterpriseService: EnterpriseService,
     private val notificationCreator: NotificationCreator,
     private val notificationDisplayer: NotificationDisplayer,
     private val sessionStore: SessionStore,
 ) : ServiceUnregisteredHandler {
     override suspend fun handle(userId: UserId) {
-        val color = enterpriseService.brandColorsFlow(userId).first()?.toArgb()
-            ?: NotificationConfig.NOTIFICATION_ACCENT_COLOR
+        val color = NotificationConfig.NOTIFICATION_ACCENT_COLOR // Telement: no brand color from a homeserver (TL-FND-002)
         val hasMultipleAccounts = sessionStore.numberOfSessions() > 1
         val notification = notificationCreator.createUnregistrationNotification(
             NotificationAccountParams(

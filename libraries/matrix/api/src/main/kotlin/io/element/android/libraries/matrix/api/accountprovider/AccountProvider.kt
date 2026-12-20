@@ -18,19 +18,9 @@ sealed interface AccountProvider {
         val serverName: String,
     ) : AccountProvider
 
-    /**
-     * An account provider that is provided by the app.
-     */
-    data class Managed(
-        val serverName: String,
-        val baseUrl: String,
-        val canUseServerName: Boolean,
-    ) : AccountProvider
-
     fun serverNameOrBaseUrl(): String {
         return when (this) {
             is Generic -> serverName
-            is Managed -> if (canUseServerName) serverName else baseUrl
         }.sanitized()
     }
 
@@ -40,16 +30,7 @@ sealed interface AccountProvider {
     fun friendlyServerName(): String {
         return when (this) {
             is Generic -> serverName
-            is Managed -> serverName
         }.sanitized()
-    }
-
-    /**
-     * The user may reach an allowed account provider by either of its identifiers: the server name it is known by
-     * (what the user types, e.g. `element.io`) or the base url its client API lives at (e.g. `https://element.ems.host`).
-     */
-    fun matches(other: AccountProvider): Boolean {
-        return serverNameOrBaseUrl() == other.serverNameOrBaseUrl()
     }
 
     /**

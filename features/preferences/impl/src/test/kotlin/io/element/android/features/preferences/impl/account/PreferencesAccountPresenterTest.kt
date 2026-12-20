@@ -8,8 +8,6 @@
 package io.element.android.features.preferences.impl.account
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.SessionEnterpriseService
-import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
@@ -47,9 +45,6 @@ class PreferencesAccountPresenterTest {
         )
         createPreferencesAccountPresenter(
             matrixClient = matrixClient,
-            sessionEnterpriseService = FakeSessionEnterpriseService(
-                tweakMasUrlResult = { "tweaked $it" },
-            ),
         ).test {
             val initialState = awaitItem()
             assertThat(initialState.myUser).isEqualTo(
@@ -66,7 +61,7 @@ class PreferencesAccountPresenterTest {
             val loadedState = consumeItemsUntilPredicate { it.accountManagementUrl != null }.last()
             assertThat(loadedState.showSecureBackup).isFalse()
             assertThat(loadedState.canDeactivateAccount).isTrue()
-            assertThat(loadedState.accountManagementUrl).isEqualTo("tweaked null url")
+            assertThat(loadedState.accountManagementUrl).isEqualTo("null url") // Telement: no enterprise URL rewriting (TL-FND-002)
             accountManagementUrlResult.assertions().isCalledOnce()
                 .with(value(null))
             cancelAndIgnoreRemainingEvents()
@@ -143,13 +138,11 @@ class PreferencesAccountPresenterTest {
         sessionVerificationService: FakeSessionVerificationService = FakeSessionVerificationService(),
         indicatorService: IndicatorService = FakeIndicatorService(),
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
-        sessionEnterpriseService: SessionEnterpriseService = FakeSessionEnterpriseService(),
     ) = PreferencesAccountPresenter(
         matrixClient = matrixClient,
         sessionVerificationService = sessionVerificationService,
         snackbarDispatcher = SnackbarDispatcher(),
         indicatorService = indicatorService,
         featureFlagService = featureFlagService,
-        sessionEnterpriseService = sessionEnterpriseService,
     )
 }

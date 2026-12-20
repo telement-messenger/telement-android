@@ -8,8 +8,8 @@
 
 package io.element.android.features.location.test
 
-import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
 import io.element.android.features.location.api.LocationService
+import io.element.android.features.location.api.MapTilerConfig // Telement: moved from the enterprise modules (TL-FND-002)
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeLocationService(

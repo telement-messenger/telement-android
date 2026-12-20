@@ -10,29 +10,16 @@ package io.element.android.features.location.impl
 
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import io.element.android.features.enterprise.api.remoteconfig.CustomMapTilerConfigProvider
-import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
 import io.element.android.features.location.api.LocationService
+import io.element.android.features.location.api.MapTilerConfig
 import io.element.android.features.location.api.buildTimeMapTilerConfig
 import io.element.android.libraries.di.SessionScope
-import io.element.android.libraries.di.annotations.SessionCoroutineScope
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.stateIn
 
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
-class DefaultLocationService(
-    customMapTilerConfigProvider: CustomMapTilerConfigProvider,
-    @SessionCoroutineScope sessionCoroutineScope: CoroutineScope,
-) : LocationService {
-    override val mapTilerConfig: StateFlow<MapTilerConfig?> = flow {
-        customMapTilerConfigProvider.get().getOrNull()?.let { emit(it) }
-    }.stateIn(
-        scope = sessionCoroutineScope,
-        started = SharingStarted.Eagerly,
-        initialValue = buildTimeMapTilerConfig(),
-    )
+class DefaultLocationService : LocationService {
+    // Telement: no configuration from the homeserver, only the one set at build time (TL-FND-011)
+    override val mapTilerConfig: StateFlow<MapTilerConfig?> = MutableStateFlow(buildTimeMapTilerConfig())
 }

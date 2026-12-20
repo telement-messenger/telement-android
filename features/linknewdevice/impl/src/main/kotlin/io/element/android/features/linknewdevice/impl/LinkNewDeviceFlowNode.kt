@@ -28,7 +28,6 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
 import io.element.android.compound.theme.ElementTheme
-import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.linknewdevice.api.LinkNewDeviceEntryPoint
 import io.element.android.features.linknewdevice.impl.screens.confirmation.CodeConfirmationNode
 import io.element.android.features.linknewdevice.impl.screens.desktop.DesktopNoticeNode
@@ -71,7 +70,6 @@ class LinkNewDeviceFlowNode(
     private val sessionCoroutineScope: CoroutineScope,
     private val linkNewMobileHandler: LinkNewMobileHandler,
     private val linkNewDesktopHandler: LinkNewDesktopHandler,
-    private val sessionEnterpriseService: SessionEnterpriseService,
     private val deviceUnlockEntryPoint: DeviceUnlockEntryPoint,
 ) : BaseFlowNode<LinkNewDeviceFlowNode.NavTarget>(
     backstack = BackStack(
@@ -358,11 +356,11 @@ class LinkNewDeviceFlowNode(
         }
     }
 
-    private suspend fun navigateToBrowser(url: String) {
+    private fun navigateToBrowser(url: String) {
         activity?.openUrlInChromeCustomTab(
             session = null,
             darkTheme = darkTheme,
-            url = sessionEnterpriseService.tweakMasUrl(url),
+            url = url, // Telement: the homeserver's URL as it is (TL-FND-002)
         )
     }
 

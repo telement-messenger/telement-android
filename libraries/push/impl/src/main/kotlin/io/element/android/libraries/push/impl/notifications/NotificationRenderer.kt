@@ -8,11 +8,9 @@
 
 package io.element.android.libraries.push.impl.notifications
 
-import androidx.compose.ui.graphics.toArgb
 import coil3.ImageLoader
 import dev.zacsweers.metro.Inject
 import io.element.android.appconfig.NotificationConfig
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.push.api.notifications.NotificationIdProvider
@@ -25,7 +23,6 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableMess
 import io.element.android.libraries.push.impl.notifications.model.NotifiableRingingCallEvent
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import kotlinx.coroutines.flow.first
 import timber.log.Timber
 
 private val loggerTag = LoggerTag("NotificationRenderer", LoggerTag.NotificationLoggerTag)
@@ -34,7 +31,6 @@ private val loggerTag = LoggerTag("NotificationRenderer", LoggerTag.Notification
 class NotificationRenderer(
     private val notificationDisplayer: NotificationDisplayer,
     private val notificationDataFactory: NotificationDataFactory,
-    private val enterpriseService: EnterpriseService,
     private val sessionStore: SessionStore,
 ) {
     suspend fun render(
@@ -43,8 +39,7 @@ class NotificationRenderer(
         eventsToProcess: List<NotifiableEvent>,
         imageLoader: ImageLoader,
     ) {
-        val color = enterpriseService.brandColorsFlow(currentUser.userId).first()?.toArgb()
-            ?: NotificationConfig.NOTIFICATION_ACCENT_COLOR
+        val color = NotificationConfig.NOTIFICATION_ACCENT_COLOR // Telement: no brand color from a homeserver (TL-FND-002)
         val numberOfAccounts = sessionStore.numberOfSessions()
         val notificationAccountParams = NotificationAccountParams(
             user = currentUser,

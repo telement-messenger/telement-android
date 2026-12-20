@@ -20,7 +20,6 @@ import io.element.android.features.createroom.impl.configureroom.CreateRoomConfi
 import io.element.android.features.createroom.impl.configureroom.JoinRuleItem
 import io.element.android.features.createroom.impl.configureroom.RoomAddress
 import io.element.android.features.createroom.impl.configureroom.RoomVisibilityState
-import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
 import io.element.android.libraries.architecture.AsyncAction
@@ -574,18 +573,14 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - creating a private room when encryption is disabled by the HS creates it unencrypted`() = runTest {
-        val sessionEnterpriseService = FakeSessionEnterpriseService(
-            isEncryptionDisabledResult = { true },
-            arePublicRoomsDisabledResult = { false },
-        )
+    fun `present - creating a private room creates it encrypted`() = runTest {
+        // Telement: homeservers can't forbid encryption (TL-FND-002)
         val createRoomLambda = lambdaRecorder<CreateRoomParameters, Result<RoomId>> { Result.success(A_ROOM_ID) }
         val matrixClient = createMatrixClient().apply {
             createRoomResult = createRoomLambda
         }
         val presenter = createConfigureRoomPresenter(
             matrixClient = matrixClient,
-            sessionEnterpriseService = sessionEnterpriseService,
         )
         presenter.test {
             val initialState = initialState()
@@ -596,39 +591,7 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
             assertThat(awaitItem().createRoomAction.isLoading()).isTrue()
             assertThat(awaitItem().createRoomAction.isSuccess()).isTrue()
 
-            createRoomLambda.assertions().isCalledOnce().with(matching<CreateRoomParameters> { !it.isEncrypted })
-        }
-    }
-
-    @Test
-    fun `present - when public rooms are disabled by the HS, the public join rule is not available`() = runTest {
-        val presenter = createConfigureRoomPresenter(
-            sessionEnterpriseService = FakeSessionEnterpriseService(
-                isEncryptionDisabledResult = { false },
-                arePublicRoomsDisabledResult = { true },
-            ),
-        )
-        presenter.test {
-            val expectedJoinRules = listOf(JoinRuleItem.PublicVisibility.AskToJoin, JoinRuleItem.PrivateVisibility.Private)
-            val state = consumeItemsUntilPredicate { it.availableJoinRules == expectedJoinRules }.last()
-            assertThat(state.availableJoinRules).containsExactlyElementsIn(expectedJoinRules).inOrder()
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `present - when public rooms are disabled by the HS, only the private join rule is available for a space`() = runTest {
-        val presenter = createConfigureRoomPresenter(
-            isSpace = true,
-            sessionEnterpriseService = FakeSessionEnterpriseService(
-                isEncryptionDisabledResult = { false },
-                arePublicRoomsDisabledResult = { true },
-            ),
-        )
-        presenter.test {
-            val state = consumeItemsUntilPredicate { it.availableJoinRules == listOf(JoinRuleItem.PrivateVisibility.Private) }.last()
-            assertThat(state.config.visibilityState).isEqualTo(RoomVisibilityState.Private(JoinRuleItem.PrivateVisibility.Private))
-            cancelAndIgnoreRemainingEvents()
+            createRoomLambda.assertions().isCalledOnce().with(matching<CreateRoomParameters> { it.isEncrypted })
         }
     }
 
@@ -668,10 +631,6 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
         permissionsPresenter: PermissionsPresenter = FakePermissionsPresenter(),
         isKnockFeatureEnabled: Boolean = true,
         mediaOptimizationConfigProvider: FakeMediaOptimizationConfigProvider = FakeMediaOptimizationConfigProvider(),
-        sessionEnterpriseService: FakeSessionEnterpriseService = FakeSessionEnterpriseService(
-            isEncryptionDisabledResult = { false },
-            arePublicRoomsDisabledResult = { false },
-        ),
     ) = ConfigureRoomPresenter(
         isSpace = isSpace,
         initialParentSpaceId = initialParenSpaceId,
@@ -687,6 +646,5 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
             mapOf(FeatureFlags.Knock.key to isKnockFeatureEnabled)
         ),
         mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
-        sessionEnterpriseService = sessionEnterpriseService,
     )
 }

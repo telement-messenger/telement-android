@@ -11,9 +11,6 @@ package io.element.android.features.login.impl.screens.confirmaccountprovider
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
-import io.element.android.features.login.impl.accesscontrol.DefaultAccountProviderAccessControl
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.accountprovider.anAccountProviderDataSource
 import io.element.android.features.login.impl.changeserver.ChangeServerPresenter
@@ -24,7 +21,6 @@ import io.element.android.features.login.impl.screens.onboarding.createLoginMode
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
-import io.element.android.libraries.matrix.test.accountprovider.anAccountProviderManaged
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
 import io.element.android.libraries.matrix.test.auth.aMatrixHomeServerDetails
 import io.element.android.libraries.oauth.api.OAuthAction
@@ -377,22 +373,6 @@ class ConfirmAccountProviderPresenterTest {
     }
 
     @Test
-    fun `present - offers the enterprise allow-list servers as autocomplete suggestions`() = runTest {
-        val presenter = createConfirmAccountProviderPresenter(
-            appPreferencesStore = InMemoryAppPreferencesStore(homeserverHistory = emptyList()),
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = "element.io")) },
-            ),
-        )
-        presenter.test {
-            val initialState = awaitItem()
-            initialState.accountProviderInput.setTextAndPlaceCursorAtEnd("ele")
-            val suggestionState = awaitState { it.accountProviderSuggestion != null }
-            assertThat(suggestionState.accountProviderSuggestion).isEqualTo("element.io")
-        }
-    }
-
-    @Test
     fun `present - offers the previously used servers without the scheme as autocomplete suggestions`() = runTest {
         val presenter = createConfirmAccountProviderPresenter(
             appPreferencesStore = InMemoryAppPreferencesStore(homeserverHistory = listOf("https://previous.org")),
@@ -580,12 +560,10 @@ class ConfirmAccountProviderPresenterTest {
         matrixAuthenticationService: MatrixAuthenticationService = FakeMatrixAuthenticationService(),
         defaultOAuthActionFlow: OAuthActionFlow = FakeOAuthActionFlow(),
         appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
-        enterpriseService: EnterpriseService = FakeEnterpriseService(),
     ) = ConfirmAccountProviderPresenter(
         params = params,
         accountProviderDataSource = accountProviderDataSource,
         appPreferencesStore = appPreferencesStore,
-        enterpriseService = enterpriseService,
         loginModePresenter = createLoginModePresenter(
             authenticationService = matrixAuthenticationService,
             oAuthActionFlow = defaultOAuthActionFlow,
@@ -593,11 +571,6 @@ class ConfirmAccountProviderPresenterTest {
         changeServerPresenter = ChangeServerPresenter(
             authenticationService = matrixAuthenticationService,
             accountProviderDataSource = accountProviderDataSource,
-            defaultAccountProviderAccessControl = DefaultAccountProviderAccessControl(
-                enterpriseService = FakeEnterpriseService(
-                    isAllowedToConnectToAccountProviderResult = { true },
-                ),
-            ),
             localNetworkPermissionGate = LocalNetworkPermissionGate(
                 advisor = FakeLocalNetworkPermissionAdvisor(),
                 permissionsPresenterFactory = FakePermissionsPresenterFactory(FakePermissionsPresenter()),

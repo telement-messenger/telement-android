@@ -8,13 +8,10 @@
 
 package io.element.android.libraries.push.impl.troubleshoot
 
-import androidx.compose.ui.graphics.toArgb
 import dev.zacsweers.metro.ContributesIntoSet
 import io.element.android.appconfig.NotificationConfig
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.di.SessionScope
-import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.push.impl.R
 import io.element.android.libraries.push.impl.notifications.NotificationDisplayer
 import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
@@ -34,12 +31,10 @@ private val loggerTag = LoggerTag("NotificationTest", LoggerTag.PushLoggerTag)
 
 @ContributesIntoSet(SessionScope::class)
 class NotificationTest(
-    private val sessionId: SessionId,
     private val notificationCreator: NotificationCreator,
     private val notificationDisplayer: NotificationDisplayer,
     private val notificationClickHandler: NotificationClickHandler,
     private val stringProvider: StringProvider,
-    private val enterpriseService: EnterpriseService,
 ) : NotificationTroubleshootTest {
     override val order = 50
     private val delegate = NotificationTroubleshootTestDelegate(
@@ -51,8 +46,7 @@ class NotificationTest(
 
     override suspend fun run(coroutineScope: CoroutineScope) {
         delegate.start()
-        val color = enterpriseService.brandColorsFlow(sessionId).first()?.toArgb()
-            ?: NotificationConfig.NOTIFICATION_ACCENT_COLOR
+        val color = NotificationConfig.NOTIFICATION_ACCENT_COLOR // Telement: no brand color from a homeserver (TL-FND-002)
         val notification = notificationCreator.createDiagnosticNotification(color)
         val result = notificationDisplayer.displayDiagnosticNotification(notification)
         if (result) {

@@ -5,12 +5,12 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-package io.element.android.features.enterprise.api.remoteconfig
+package io.element.android.features.location.api
 
 import androidx.compose.runtime.Immutable
 
 /**
- * A `MapTiler` configuration received from the server. This configuration is used to display maps in the app.
+ * A `MapTiler` configuration, which is used to display maps in the app.
  */
 @Immutable
 data class MapTilerConfig(
@@ -22,4 +22,4 @@ data class MapTilerConfig(
     val darkStyleId: String?,
     /** The base URL to use for MapTiler. This is optional and can be null. */
     val baseUrl: String?,
-)
+) // Telement: moved here from the enterprise API, set at build time only (TL-FND-011)

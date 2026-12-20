@@ -36,7 +36,6 @@ dependencies {
     implementation(libs.telephoto.zoomableimage)
     implementation(libs.telephoto.flick)
 
-    implementation(projects.features.enterprise.api)
     implementation(projects.features.messages.api)
     implementation(projects.features.viewfolder.api)
     implementation(projects.features.contentscanner.api)
@@ -64,7 +63,6 @@ dependencies {
     implementation(projects.libraries.matrix.api)
 
     testCommonDependencies(libs, true)
-    testImplementation(projects.features.enterprise.test)
     testImplementation(projects.features.messages.test)
     testImplementation(projects.libraries.audio.test)
     testImplementation(projects.libraries.dateformatter.test)

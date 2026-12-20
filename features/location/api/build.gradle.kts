@@ -53,7 +53,6 @@ dependencies {
     implementation(projects.libraries.core)
     implementation(projects.libraries.matrix.api)
     implementation(projects.libraries.uiStrings)
-    implementation(projects.features.enterprise.api)
     implementation(libs.coil.compose)
 
     testCommonDependencies(libs)

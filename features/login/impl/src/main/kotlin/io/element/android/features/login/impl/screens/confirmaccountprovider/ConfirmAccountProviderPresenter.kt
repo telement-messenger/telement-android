@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.changeserver.ChangeServerEvent
 import io.element.android.features.login.impl.changeserver.ChangeServerState
@@ -43,7 +42,6 @@ class ConfirmAccountProviderPresenter(
     private val loginModePresenter: Presenter<LoginModeState>,
     private val changeServerPresenter: Presenter<ChangeServerState>,
     private val appPreferencesStore: AppPreferencesStore,
-    private val enterpriseService: EnterpriseService,
 ) : Presenter<ConfirmAccountProviderState> {
     data class Params(
         val isAccountCreation: Boolean,
@@ -65,11 +63,11 @@ class ConfirmAccountProviderPresenter(
             }
         }.collectAsState(emptyList())
 
-        // The account providers offered for autocomplete: previously-used ones first, then the
-        // enterprise/MDM-configured allow-list, then matrix.org (always available, even before any sign-in).
+        // Telement: the account providers offered for autocomplete: previously-used ones first, then
+        // matrix.org (always available, even before any sign-in). No allow-list (TL-FND-002).
         // Everything is rendered without the https:// scheme (added back at connection time).
         val autocompleteCandidates = remember(homeserverHistory) {
-            (homeserverHistory + enterpriseService.accountProviderAllowList() + matrixOrgAccountProvider)
+            (homeserverHistory + matrixOrgAccountProvider)
                 .map { it.friendlyServerName() }
                 .distinct()
         }
@@ -128,8 +126,7 @@ class ConfirmAccountProviderPresenter(
 
         fun handleEvent(event: ConfirmAccountProviderEvent) {
             when (event) {
-                // Validate (and persist) the chosen account provider before proceeding. This also enforces the
-                // account-provider access control, which the login submit does not run on its own.
+                // Validate (and persist) the chosen account provider before proceeding.
                 is ConfirmAccountProviderEvent.Continue -> {
                     // Apply the accepted account provider (any accepted completion) back into the field so it
                     // renders the full server rather than the typed prefix, and survives the OAuth round-trip.

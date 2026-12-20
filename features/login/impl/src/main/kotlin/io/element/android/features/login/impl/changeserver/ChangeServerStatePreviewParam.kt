@@ -22,14 +22,6 @@ open class ChangeServerStatePreviewParam : PreviewParameterProvider<ChangeServer
             aChangeServerState(changeServerAction = AsyncData.Failure(ChangeServerError.SlidingSyncAlert)),
             aChangeServerState(
                 changeServerAction = AsyncData.Failure(
-                    ChangeServerError.UnauthorizedAccountProvider(
-                        unauthorisedAccountProviderTitle = "example.com",
-                        authorisedAccountProviderTitles = listOf("element.io", "element.org"),
-                    )
-                )
-            ),
-            aChangeServerState(
-                changeServerAction = AsyncData.Failure(
                     ChangeServerError.UnsupportedServer
                 )
             ),

@@ -8,11 +8,7 @@
 
 package io.element.android.features.preferences.impl.developer
 
-import androidx.compose.ui.graphics.Color
-
 sealed interface DeveloperSettingsEvent {
-    data class SetShowColorPicker(val show: Boolean) : DeveloperSettingsEvent
-    data class ChangeBrandColor(val color: Color?) : DeveloperSettingsEvent
     data object ClearCache : DeveloperSettingsEvent
     data object VacuumStores : DeveloperSettingsEvent
     data class MarkAllRoomsAsRead(val needsConfirmation: Boolean) : DeveloperSettingsEvent

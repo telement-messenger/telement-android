@@ -10,10 +10,8 @@ package io.element.android.features.login.impl.accountprovider
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.accountprovider.matrixOrgAccountProvider
-import io.element.android.libraries.matrix.test.accountprovider.anAccountProviderManaged
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.tests.testutils.WarmUpRule
 import kotlinx.coroutines.test.runTest
@@ -29,20 +27,6 @@ class AccountProviderDataSourceTest {
         val sut = anAccountProviderDataSource()
         sut.flow.test {
             assertThat(awaitItem()).isEqualTo(matrixOrgAccountProvider)
-        }
-    }
-
-    @Test
-    fun `present - initial state - the first configured account provider is the default`() = runTest {
-        val sut = anAccountProviderDataSource(
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = {
-                    listOf(anAccountProviderManaged(serverName = "first.org"), anAccountProviderManaged(serverName = "second.org"))
-                }
-            ),
-        )
-        sut.flow.test {
-            assertThat(awaitItem()).isEqualTo(anAccountProviderManaged(serverName = "first.org"))
         }
     }
 
@@ -87,38 +71,6 @@ class AccountProviderDataSourceTest {
         val sut = anAccountProviderDataSource(
             appPreferencesStore = InMemoryAppPreferencesStore(
                 homeserverHistory = listOf("https://example.com", "https://matrix.org"),
-            ),
-        )
-        sut.flow.test {
-            assertThat(awaitItem()).isEqualTo(AccountProvider.Generic("https://example.com"))
-        }
-    }
-
-    @Test
-    fun `present - history is ignored when the account provider is enforced`() = runTest {
-        val sut = anAccountProviderDataSource(
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = "enforced.org")) },
-                canConnectToAnyAccountProviderResult = { false },
-            ),
-            appPreferencesStore = InMemoryAppPreferencesStore(
-                homeserverHistory = listOf("https://example.com"),
-            ),
-        )
-        sut.flow.test {
-            assertThat(awaitItem()).isEqualTo(anAccountProviderManaged(serverName = "enforced.org"))
-        }
-    }
-
-    @Test
-    fun `present - history wins over the configured provider when other providers are allowed`() = runTest {
-        val sut = anAccountProviderDataSource(
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = "preferred.org")) },
-                canConnectToAnyAccountProviderResult = { true },
-            ),
-            appPreferencesStore = InMemoryAppPreferencesStore(
-                homeserverHistory = listOf("https://example.com"),
             ),
         )
         sut.flow.test {

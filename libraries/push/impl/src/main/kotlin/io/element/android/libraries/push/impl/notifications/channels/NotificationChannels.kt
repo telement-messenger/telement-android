@@ -26,7 +26,6 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.element.android.appconfig.NotificationConfig
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.ApplicationContext
@@ -96,7 +95,6 @@ class DefaultNotificationChannels(
     private val stringProvider: StringProvider,
     @ApplicationContext
     private val context: Context,
-    private val enterpriseService: EnterpriseService,
     private val appPreferencesStore: AppPreferencesStore,
     private val coroutineDispatchers: CoroutineDispatchers,
 ) : NotificationChannels {
@@ -323,8 +321,7 @@ class DefaultNotificationChannels(
 
     override fun getChannelIdForMessage(sessionId: SessionId, noisy: Boolean): String {
         return if (noisy) {
-            enterpriseService.getNoisyNotificationChannelId(sessionId)
-                ?: currentNoisyChannelId
+            currentNoisyChannelId // Telement: one noisy channel for every account (TL-FND-002)
         } else {
             SILENT_NOTIFICATION_CHANNEL_ID
         }

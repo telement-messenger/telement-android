@@ -11,7 +11,7 @@ package io.element.android.features.location.api.internal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import io.element.android.compound.theme.ElementTheme
-import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
+import io.element.android.features.location.api.MapTilerConfig // Telement: moved from the enterprise modules (TL-FND-002)
 
 /**
  * Builds a style URI for a MapLibre compatible tile server.

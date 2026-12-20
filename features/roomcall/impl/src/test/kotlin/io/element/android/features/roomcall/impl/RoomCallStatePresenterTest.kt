@@ -12,7 +12,6 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.call.api.CurrentCall
 import io.element.android.features.call.api.CurrentCallService
 import io.element.android.features.call.test.FakeCurrentCallService
-import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
@@ -31,6 +30,7 @@ import org.junit.Test
 class RoomCallStatePresenterTest {
     @Test
     fun `present - initial state`() = runTest {
+        // Telement: the first state is no longer Unavailable (TL-FND-002)
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(false),
@@ -38,7 +38,6 @@ class RoomCallStatePresenterTest {
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
         presenter.test {
-            skipItems(1)
             val initialState = awaitItem()
             assertThat(initialState).isEqualTo(
                 RoomCallState.StandBy(
@@ -59,7 +58,6 @@ class RoomCallStatePresenterTest {
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
         presenter.test {
-            skipItems(1)
             assertThat(awaitItem()).isEqualTo(
                 RoomCallState.StandBy(
                     canStartCall = false,
@@ -78,7 +76,6 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(baseRoom = baseRoom)
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
         presenter.test {
-            skipItems(1)
             assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = false, isDM = true))
             baseRoom.givenRoomInfo(aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 2))
             assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = true))
@@ -95,27 +92,7 @@ class RoomCallStatePresenterTest {
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
         presenter.test {
-            skipItems(1)
             assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = false, isDM = true))
-        }
-    }
-
-    @Test
-    fun `present - element call not available`() = runTest {
-        val room = FakeJoinedRoom(
-            baseRoom = FakeBaseRoom(
-                roomPermissions = roomPermissions(false),
-            )
-        )
-        val presenter = createRoomCallStatePresenter(
-            joinedRoom = room,
-            isElementCallAvailable = false,
-        )
-        presenter.test {
-            val initialState = awaitItem()
-            assertThat(initialState).isEqualTo(
-                RoomCallState.Unavailable
-            )
         }
     }
 
@@ -170,7 +147,6 @@ class RoomCallStatePresenterTest {
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
         presenter.test {
-            skipItems(1)
             assertThat(awaitItem()).isEqualTo(
                 RoomCallState.OnGoing(
                     canJoinCall = false,
@@ -419,14 +395,10 @@ class RoomCallStatePresenterTest {
     private fun createRoomCallStatePresenter(
         joinedRoom: JoinedRoom,
         currentCallService: CurrentCallService = FakeCurrentCallService(),
-        isElementCallAvailable: Boolean = true,
     ): RoomCallStatePresenter {
         return RoomCallStatePresenter(
             room = joinedRoom,
             currentCallService = currentCallService,
-            sessionEnterpriseService = FakeSessionEnterpriseService(
-                isElementCallAvailableResult = { isElementCallAvailable },
-            ),
         )
     }
 }

@@ -8,17 +8,11 @@
 
 package io.element.android.features.login.impl.error
 
-import io.element.android.features.login.impl.changeserver.AccountProviderAccessException
 import io.element.android.libraries.matrix.api.auth.AuthenticationException
 
 sealed class ChangeServerError : Exception() {
     data class Error(
         val messageStr: String? = null,
-    ) : ChangeServerError()
-
-    data class UnauthorizedAccountProvider(
-        val unauthorisedAccountProviderTitle: String,
-        val authorisedAccountProviderTitles: List<String>,
     ) : ChangeServerError()
 
     data object SlidingSyncAlert : ChangeServerError()
@@ -39,10 +33,6 @@ sealed class ChangeServerError : Exception() {
                     is AuthenticationException.OAuth -> Error(messageStr = error.message)
                 }
             }
-            is AccountProviderAccessException.UnauthorizedAccountProviderException -> UnauthorizedAccountProvider(
-                unauthorisedAccountProviderTitle = error.unauthorisedAccountProviderTitle,
-                authorisedAccountProviderTitles = error.authorisedAccountProviderTitles,
-            )
             else -> Error(messageStr = error.message)
         }
     }

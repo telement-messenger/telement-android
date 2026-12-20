@@ -17,10 +17,6 @@ class ChangeServerErrorPreviewParam : PreviewParameterProvider<ChangeServerError
             ChangeServerError.Error(
                 messageStr = "An error description",
             ),
-            ChangeServerError.UnauthorizedAccountProvider(
-                unauthorisedAccountProviderTitle = "element.io",
-                authorisedAccountProviderTitles = listOf("provider.org", "provider.io"),
-            ),
             ChangeServerError.SlidingSyncAlert,
             ChangeServerError.UnsupportedServer,
         )

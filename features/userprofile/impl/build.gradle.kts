@@ -34,7 +34,6 @@ dependencies {
     implementation(projects.libraries.androidutils)
     implementation(projects.libraries.mediaviewer.api)
     implementation(projects.features.call.api)
-    implementation(projects.features.enterprise.api)
     implementation(projects.features.verifysession.api)
     api(projects.features.userprofile.api)
     api(projects.features.userprofile.shared)
@@ -47,5 +46,4 @@ dependencies {
     testImplementation(projects.features.call.test)
     testImplementation(projects.features.verifysession.test)
     testImplementation(projects.features.startchat.test)
-    testImplementation(projects.features.enterprise.test)
 }

@@ -10,10 +10,8 @@ package io.element.android.libraries.push.impl.notifications
 
 import android.app.Notification
 import android.service.notification.StatusBarNotification
-import androidx.compose.ui.graphics.Color
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
+import io.element.android.appconfig.NotificationConfig
 import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.features.lockscreen.test.FakeLockScreenService
 import io.element.android.libraries.matrix.api.core.EventId
@@ -147,9 +145,6 @@ class DefaultNotificationDrawerManagerTest {
         val defaultNotificationDrawerManager = createDefaultNotificationDrawerManager(
             matrixClientProvider = matrixClientProvider,
             roomGroupMessageCreator = messageCreator,
-            enterpriseService = FakeEnterpriseService(
-                initialBrandColor = Color.Red,
-            )
         )
         // Gets a display name from MatrixClient.getUserProfile
         matrixClient.givenGetProfileResult(A_SESSION_ID, Result.success(aMatrixUser(id = A_SESSION_ID.value, displayName = "alice")))
@@ -163,11 +158,12 @@ class DefaultNotificationDrawerManagerTest {
         matrixClient.givenGetProfileResult(A_SESSION_ID, Result.failure(IllegalStateException("Failed to get profile")))
         defaultNotificationDrawerManager.onNotifiableEventReceived(aNotifiableMessageEvent())
 
+        val color = NotificationConfig.NOTIFICATION_ACCENT_COLOR // Telement: no brand color from a homeserver (TL-FND-002)
         messageCreator.createRoomMessageResult.assertions()
             .isCalledExactly(3)
             .withSequence(
                 listOf(
-                    value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = "alice"))),
+                    value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = "alice"), color = color)),
                     any(),
                     any(),
                     any(),
@@ -175,7 +171,7 @@ class DefaultNotificationDrawerManagerTest {
                     any(),
                 ),
                 listOf(
-                    value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = ""))),
+                    value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = ""), color = color)),
                     any(),
                     any(),
                     any(),
@@ -183,7 +179,7 @@ class DefaultNotificationDrawerManagerTest {
                     any(),
                 ),
                 listOf(
-                    value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = null, avatarUrl = null))),
+                    value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = null, avatarUrl = null), color = color)),
                     any(),
                     any(),
                     any(),
@@ -811,7 +807,6 @@ fun TestScope.createDefaultNotificationDrawerManager(
     activeNotificationsProvider: FakeActiveNotificationsProvider = FakeActiveNotificationsProvider(),
     matrixClientProvider: FakeMatrixClientProvider = FakeMatrixClientProvider(),
     sessionStore: SessionStore = InMemorySessionStore(),
-    enterpriseService: EnterpriseService = FakeEnterpriseService(),
     sessionObserver: SessionObserver = FakeSessionObserver(),
     lockScreenService: LockScreenService = FakeLockScreenService(),
 ): DefaultNotificationDrawerManager {
@@ -825,7 +820,6 @@ fun TestScope.createDefaultNotificationDrawerManager(
                 summaryGroupMessageCreator = summaryGroupMessageCreator,
                 activeNotificationsProvider = activeNotificationsProvider,
             ),
-            enterpriseService = enterpriseService,
             sessionStore = sessionStore,
         ),
         appNavigationStateService = appNavigationStateService,

@@ -20,7 +20,6 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.media.MediaPreviewService
-import io.element.android.libraries.matrix.api.network.HttpClient
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.room.RoomMembershipObserver
 import io.element.android.libraries.matrix.api.roomdirectory.RoomDirectoryService
@@ -109,14 +108,6 @@ object SessionMatrixBindingContainer {
     @Provides
     fun providesContentScanner(matrixClient: MatrixClient): ContentScanner? {
         return matrixClient.contentScanner
-    }
-
-    @Provides
-    fun providesHttpClient(matrixClient: MatrixClient, httpClientFactory: HttpClient.Factory): HttpClient {
-        return httpClientFactory.create(
-            homeserverUrl = matrixClient.homeserverUrl,
-            serverName = matrixClient.server
-        )
     }
 
     @Provides

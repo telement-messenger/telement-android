@@ -14,16 +14,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
-import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
-import com.google.testing.junit.testparameterinjector.TestParameter
 import io.element.android.features.login.impl.R
 import io.element.android.features.login.impl.login.LoginMode
 import io.element.android.features.login.impl.login.aLoginModeState
 import io.element.android.libraries.architecture.AsyncData
-import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.auth.OAuthDetails
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -34,10 +30,10 @@ import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.ensureCalledOnceWithParam
 import io.element.android.tests.testutils.pressBack
-import io.element.android.tests.testutils.robolectric.RobolectricTestParameter
+import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
 
-class OnboardingViewTest : RobolectricTestParameter() {
+class OnboardingViewTest : RobolectricTest() { // Telement: no test parameter, as no allow-list forces a choice (TL-FND-002)
     @Test
     fun `when can create account - clicking on create account calls the expected callback`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
@@ -88,18 +84,12 @@ class OnboardingViewTest : RobolectricTestParameter() {
     }
 
     @Test
-    fun `when can login with QR code - clicking on sign in manually calls the expected callback`(
-        @TestParameter mustChooseAccountProvider: Boolean = namedTestValues(
-            "can search account provider" to false,
-            "cannot search account provider" to true,
-        )
-    ) = runAndroidComposeUiTest {
+    fun `when can login with QR code - clicking on sign in manually calls the expected callback`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
-        ensureCalledOnceWithParam(mustChooseAccountProvider) { callback ->
+        ensureCalledOnce { callback ->
             setOnboardingView(
                 state = anOnBoardingState(
                     canLoginWithQrCode = true,
-                    mustChooseAccountProvider = mustChooseAccountProvider,
                     eventSink = eventSink,
                 ),
                 onSignIn = callback,
@@ -109,19 +99,13 @@ class OnboardingViewTest : RobolectricTestParameter() {
     }
 
     @Test
-    fun `when cannot login with QR code or create account - clicking on continue calls the sign in callback`(
-        @TestParameter mustChooseAccountProvider: Boolean = namedTestValues(
-            "can search account provider" to false,
-            "cannot search account provider" to true,
-        )
-    ) = runAndroidComposeUiTest {
+    fun `when cannot login with QR code or create account - clicking on continue calls the sign in callback`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>(expectEvents = false)
-        ensureCalledOnceWithParam(mustChooseAccountProvider) { callback ->
+        ensureCalledOnce { callback ->
             setOnboardingView(
                 state = anOnBoardingState(
                     canLoginWithQrCode = false,
                     canCreateAccount = false,
-                    mustChooseAccountProvider = mustChooseAccountProvider,
                     eventSink = eventSink,
                 ),
                 onSignIn = callback,
@@ -131,25 +115,10 @@ class OnboardingViewTest : RobolectricTestParameter() {
     }
 
     @Test
-    fun `when sign in to pre defined account provider - clicking on button emits the expected event`() = runAndroidComposeUiTest {
-        val eventSink = EventsRecorder<OnBoardingEvent>()
-        setOnboardingView(
-            state = anOnBoardingState(
-                defaultAccountProvider = AccountProvider.Generic("element.io"),
-                eventSink = eventSink,
-            ),
-        )
-        val buttonText = activity!!.getString(R.string.screen_onboarding_sign_in_to, "element.io")
-        onNodeWithText(buttonText).performClick()
-        eventSink.assertSingle(OnBoardingEvent.OnSignIn(AccountProvider.Generic("element.io")))
-    }
-
-    @Test
     fun `when error is displayed - closing the dialog emits the expected event`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>()
         setOnboardingView(
             state = anOnBoardingState(
-                defaultAccountProvider = AccountProvider.Generic("element.io"),
                 loginModeState = aLoginModeState(loginMode = AsyncData.Failure(AN_EXCEPTION)),
                 eventSink = eventSink,
             ),
@@ -210,7 +179,7 @@ class OnboardingViewTest : RobolectricTestParameter() {
         onBackClick: () -> Unit = EnsureNeverCalled(),
         onDeveloperSettingsClick: () -> Unit = EnsureNeverCalled(),
         onSignInWithQrCode: () -> Unit = EnsureNeverCalled(),
-        onSignIn: (Boolean) -> Unit = EnsureNeverCalledWithParam(),
+        onSignIn: () -> Unit = EnsureNeverCalled(),
         onCreateAccount: () -> Unit = EnsureNeverCalled(),
         onOAuthDetails: (OAuthDetails) -> Unit = EnsureNeverCalledWithParam(),
         onNeedLoginPassword: () -> Unit = EnsureNeverCalled(),

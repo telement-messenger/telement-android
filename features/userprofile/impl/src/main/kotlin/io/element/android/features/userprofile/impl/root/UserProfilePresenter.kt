@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.startchat.api.StartDMAction
 import io.element.android.features.userprofile.api.UserProfileEvent
 import io.element.android.features.userprofile.api.UserProfileState
@@ -49,7 +48,6 @@ class UserProfilePresenter(
     @Assisted private val userId: UserId,
     private val client: MatrixClient,
     private val startDMAction: StartDMAction,
-    private val sessionEnterpriseService: SessionEnterpriseService,
 ) : Presenter<UserProfileState> {
     @AssistedFactory
     interface Factory {
@@ -65,12 +63,9 @@ class UserProfilePresenter(
 
     @Composable
     private fun getCanCall(roomId: RoomId?): State<Boolean> {
-        val isElementCallAvailable by produceState(initialValue = false, roomId) {
-            value = sessionEnterpriseService.isElementCallAvailable()
-        }
-        return produceState(initialValue = false, isElementCallAvailable, roomId) {
+        // Telement: calls are always available (TL-FND-002)
+        return produceState(initialValue = false, roomId) {
             value = when {
-                isElementCallAvailable.not() -> false
                 client.isMe(userId) -> false
                 else ->
                     roomId

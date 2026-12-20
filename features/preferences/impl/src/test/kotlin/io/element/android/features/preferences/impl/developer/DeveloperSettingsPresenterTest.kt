@@ -10,10 +10,7 @@
 
 package io.element.android.features.preferences.impl.developer
 
-import androidx.compose.ui.graphics.Color
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.features.preferences.impl.developer.appsettings.anAppDeveloperSettingsState
 import io.element.android.features.preferences.impl.tasks.FakeClearCacheUseCase
 import io.element.android.features.preferences.impl.tasks.FakeComputeCacheSizeUseCase
@@ -27,7 +24,6 @@ import io.element.android.libraries.androidutils.toast.ToastHelper
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.data.megaBytes
-import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.analytics.GetDatabaseSizesUseCase
 import io.element.android.libraries.matrix.api.analytics.SdkStoreSizes
 import io.element.android.libraries.matrix.api.core.DeviceId
@@ -35,7 +31,6 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
-import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.WarmUpRule
@@ -86,8 +81,6 @@ class DeveloperSettingsPresenterTest {
                 assertThat(state.appDeveloperSettingsState.features).isNotEmpty()
                 assertThat(state.clearCacheAction).isEqualTo(AsyncAction.Uninitialized)
                 assertThat(state.cacheSize).isEqualTo(AsyncData.Uninitialized)
-                assertThat(state.isEnterpriseBuild).isFalse()
-                assertThat(state.showColorPicker).isFalse()
                 assertThat(state.deviceId).isEqualTo(A_DEVICE_ID)
             }
             awaitItem().also { state ->
@@ -130,31 +123,6 @@ class DeveloperSettingsPresenterTest {
             awaitItem().also { state ->
                 assertThat(state.cacheSize).isInstanceOf(AsyncData.Success::class.java)
             }
-        }
-    }
-
-    @Test
-    fun `present - enterprise build can change the brand color`() = runTest {
-        val overrideBrandColorResult = lambdaRecorder<SessionId?, String?, Unit> { _, _ -> }
-        val presenter = createDeveloperSettingsPresenter(
-            enterpriseService = FakeEnterpriseService(overrideBrandColorResult = overrideBrandColorResult),
-            buildMeta = aBuildMeta(isEnterpriseBuild = true),
-        )
-        presenter.test {
-            skipItems(1)
-            val initialState = awaitItem()
-            assertThat(initialState.isEnterpriseBuild).isTrue()
-            initialState.eventSink(DeveloperSettingsEvent.SetShowColorPicker(true))
-            assertThat(awaitItem().showColorPicker).isTrue()
-            initialState.eventSink(DeveloperSettingsEvent.SetShowColorPicker(false))
-            assertThat(awaitItem().showColorPicker).isFalse()
-            initialState.eventSink(DeveloperSettingsEvent.SetShowColorPicker(true))
-            assertThat(awaitItem().showColorPicker).isTrue()
-            initialState.eventSink(DeveloperSettingsEvent.ChangeBrandColor(Color.Green))
-            assertThat(awaitItem().showColorPicker).isFalse()
-            skipItems(1)
-            overrideBrandColorResult.assertions().isCalledOnce()
-                .with(value(A_SESSION_ID), value("#00FF00"))
         }
     }
 
@@ -299,11 +267,9 @@ class DeveloperSettingsPresenterTest {
         deviceId: DeviceId = A_DEVICE_ID,
         cacheSizeUseCase: FakeComputeCacheSizeUseCase = FakeComputeCacheSizeUseCase(),
         clearCacheUseCase: FakeClearCacheUseCase = FakeClearCacheUseCase(),
-        enterpriseService: EnterpriseService = FakeEnterpriseService(),
         vacuumStoresUseCase: VacuumStoresUseCase = VacuumStoresUseCase {},
         databaseSizesUseCase: GetDatabaseSizesUseCase = GetDatabaseSizesUseCase { Result.success(SdkStoreSizes(null, null, null, null, null)) },
         markAllRoomsAsRead: FakeMarkAllRoomsAsRead = FakeMarkAllRoomsAsRead(),
-        buildMeta: BuildMeta = aBuildMeta(),
         notificationSettingsService: NotificationSettingsService = FakeNotificationSettingsService(),
         clipboardHelper: ClipboardHelper = FakeClipboardHelper(),
         toastHelper: ToastHelper = FakeToastHelper(),
@@ -315,12 +281,10 @@ class DeveloperSettingsPresenterTest {
             deviceId = deviceId,
             computeCacheSizeUseCase = cacheSizeUseCase,
             clearCacheUseCase = clearCacheUseCase,
-            enterpriseService = enterpriseService,
             vacuumStoresUseCase = vacuumStoresUseCase,
             databaseSizesUseCase = databaseSizesUseCase,
             fileSizeFormatter = FakeFileSizeFormatter(),
             markAllRoomsAsRead = markAllRoomsAsRead,
-            buildMeta = buildMeta,
             notificationSettingsService = notificationSettingsService,
             clipboardHelper = clipboardHelper,
             toastHelper = toastHelper,

@@ -8,8 +8,6 @@
 
 package io.element.android.libraries.push.impl.notifications
 
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
@@ -118,11 +116,9 @@ class NotificationRendererTest : RobolectricTest() {
 fun createNotificationRenderer(
     notificationDisplayer: NotificationDisplayer = FakeNotificationDisplayer(),
     notificationDataFactory: NotificationDataFactory = FakeNotificationDataFactory(),
-    enterpriseService: EnterpriseService = FakeEnterpriseService(),
     sessionStore: SessionStore = InMemorySessionStore(),
 ) = NotificationRenderer(
     notificationDisplayer = notificationDisplayer,
     notificationDataFactory = notificationDataFactory,
-    enterpriseService = enterpriseService,
     sessionStore = sessionStore,
 )

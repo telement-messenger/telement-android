@@ -11,7 +11,6 @@ package io.element.android.features.login.impl.accountprovider
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.accountprovider.matrixOrgAccountProvider
@@ -27,17 +26,12 @@ import kotlinx.coroutines.launch
 @SingleIn(AppScope::class)
 @Inject
 class AccountProviderDataSource(
-    private val enterpriseService: EnterpriseService,
     private val appPreferencesStore: AppPreferencesStore,
     @AppCoroutineScope private val coroutineScope: CoroutineScope,
 ) {
-    // The provider used when the user has not selected one: an enterprise/MDM-configured provider,
-    // else matrix.org. The most recently used provider (from history) can override it, see init.
-    private val configuredAccountProvider = enterpriseService.accountProviderAllowList()
-        .firstOrNull()
-        ?: matrixOrgAccountProvider
-
-    private val accountProvider: MutableStateFlow<AccountProvider> = MutableStateFlow(configuredAccountProvider)
+    // Telement: the provider used when the user has not selected one is always matrix.org (TL-FND-002).
+    // The most recently used provider (from history) can override it, see init.
+    private val accountProvider: MutableStateFlow<AccountProvider> = MutableStateFlow(matrixOrgAccountProvider)
 
     val flow: StateFlow<AccountProvider> = accountProvider.asStateFlow()
 
@@ -51,7 +45,7 @@ class AccountProviderDataSource(
         // Seed the default from the last used provider, unless the user has already selected one.
         coroutineScope.launch {
             val default = defaultAccountProvider()
-            accountProvider.update { current -> if (current == configuredAccountProvider) default else current }
+            accountProvider.update { current -> if (current == matrixOrgAccountProvider) default else current }
         }
     }
 
@@ -60,15 +54,11 @@ class AccountProviderDataSource(
     }
 
     /**
-     * The provider to default to: the most recently used one from history when the user is free to
-     * connect to any provider, otherwise the enterprise/MDM-configured provider.
+     * The provider to default to: the most recently used one from history, otherwise matrix.org.
      */
     private suspend fun defaultAccountProvider(): AccountProvider {
-        if (!enterpriseService.canConnectToAnyAccountProvider()) {
-            return configuredAccountProvider
-        }
         val lastUsedProvider = appPreferencesStore.getHomeserverHistoryFlow().first().firstOrNull()
-        return lastUsedProvider?.let { AccountProvider.Generic(it) } ?: configuredAccountProvider
+        return lastUsedProvider?.let { AccountProvider.Generic(it) } ?: matrixOrgAccountProvider
     }
 
     suspend fun setUrl(url: String) {

@@ -9,9 +9,6 @@
 package io.element.android.features.login.impl.changeserver
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
-import io.element.android.features.login.impl.accesscontrol.DefaultAccountProviderAccessControl
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.accountprovider.anAccountProviderDataSource
 import io.element.android.features.login.impl.error.ChangeServerError
@@ -20,7 +17,6 @@ import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_HOMESERVER_URL
-import io.element.android.libraries.matrix.test.accountprovider.anAccountProviderManaged
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
 import io.element.android.libraries.matrix.test.auth.aMatrixHomeServerDetails
 import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPermissionDialog
@@ -28,8 +24,6 @@ import io.element.android.libraries.permissions.test.FakeLocalNetworkPermissionA
 import io.element.android.libraries.permissions.test.FakePermissionsPresenter
 import io.element.android.libraries.permissions.test.FakePermissionsPresenterFactory
 import io.element.android.tests.testutils.WarmUpRule
-import io.element.android.tests.testutils.lambda.lambdaRecorder
-import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -57,9 +51,6 @@ class ChangeServerPresenterTest {
         )
         createPresenter(
             authenticationService = authenticationService,
-            enterpriseService = FakeEnterpriseService(
-                isAllowedToConnectToAccountProviderResult = { true },
-            ),
         ).test {
             val initialState = awaitItem()
             assertThat(initialState.changeServerAction).isEqualTo(AsyncData.Uninitialized)
@@ -79,9 +70,6 @@ class ChangeServerPresenterTest {
             },
         )
         createPresenter(
-            enterpriseService = FakeEnterpriseService(
-                isAllowedToConnectToAccountProviderResult = { true },
-            ),
             authenticationService = authenticationService,
         ).test {
             val initialState = awaitItem()
@@ -106,9 +94,6 @@ class ChangeServerPresenterTest {
             },
         )
         createPresenter(
-            enterpriseService = FakeEnterpriseService(
-                isAllowedToConnectToAccountProviderResult = { true },
-            ),
             authenticationService = authenticationService,
         ).test {
             val initialState = awaitItem()
@@ -125,41 +110,12 @@ class ChangeServerPresenterTest {
     }
 
     @Test
-    fun `present - change server not allowed error`() = runTest {
-        val isAllowedToConnectToAccountProviderResult = lambdaRecorder<AccountProvider, Boolean> { false }
-        createPresenter(
-            enterpriseService = FakeEnterpriseService(
-                isAllowedToConnectToAccountProviderResult = isAllowedToConnectToAccountProviderResult,
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = "element.io")) },
-            ),
-        ).test {
-            val initialState = awaitItem()
-            assertThat(initialState.changeServerAction).isEqualTo(AsyncData.Uninitialized)
-            val anAccountProvider = AccountProvider.Generic(A_HOMESERVER_URL)
-            initialState.eventSink.invoke(ChangeServerEvent.ChangeServer(anAccountProvider))
-            val loadingState = awaitItem()
-            assertThat(loadingState.changeServerAction).isInstanceOf(AsyncData.Loading::class.java)
-            val failureState = awaitItem()
-            assertThat(
-                (failureState.changeServerAction.errorOrNull() as ChangeServerError.UnauthorizedAccountProvider).unauthorisedAccountProviderTitle
-            ).isEqualTo(anAccountProvider.serverNameOrBaseUrl())
-            assertThat(
-                (failureState.changeServerAction.errorOrNull() as ChangeServerError.UnauthorizedAccountProvider).authorisedAccountProviderTitles
-            ).containsExactly("element.io")
-            isAllowedToConnectToAccountProviderResult.assertions()
-                .isCalledOnce()
-                .with(value(AccountProvider.Generic(A_HOMESERVER_URL)))
-        }
-    }
-
-    @Test
     fun `present - advisor advises prompt, dialog shown before setHomeserver runs`() = runTest {
         val authenticationService = FakeMatrixAuthenticationService(
             setHomeserverResult = { Result.success(aMatrixHomeServerDetails(supportsOAuthLogin = true)) },
         )
         createPresenter(
             authenticationService = authenticationService,
-            enterpriseService = FakeEnterpriseService(isAllowedToConnectToAccountProviderResult = { true }),
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(shouldPrompt = true),
             permissionsPresenter = FakePermissionsPresenter(),
         ).test {
@@ -179,7 +135,6 @@ class ChangeServerPresenterTest {
             authenticationService = FakeMatrixAuthenticationService(
                 setHomeserverResult = { Result.success(aMatrixHomeServerDetails(supportsOAuthLogin = true)) },
             ),
-            enterpriseService = FakeEnterpriseService(isAllowedToConnectToAccountProviderResult = { true }),
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(shouldPrompt = true),
             permissionsPresenter = FakePermissionsPresenter(),
         ).test {
@@ -202,8 +157,6 @@ class ChangeServerPresenterTest {
         val permissionsPresenter = FakePermissionsPresenter()
         createPresenter(
             authenticationService = authenticationService,
-            // Telement: no Element Pro check (TL-FND-018)
-            enterpriseService = FakeEnterpriseService(isAllowedToConnectToAccountProviderResult = { true }),
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(shouldPrompt = true),
             permissionsPresenter = permissionsPresenter,
         ).test {
@@ -224,15 +177,11 @@ class ChangeServerPresenterTest {
     private fun createPresenter(
         authenticationService: FakeMatrixAuthenticationService = FakeMatrixAuthenticationService(),
         accountProviderDataSource: AccountProviderDataSource = anAccountProviderDataSource(),
-        enterpriseService: EnterpriseService = FakeEnterpriseService(),
         localNetworkPermissionAdvisor: FakeLocalNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(),
         permissionsPresenter: FakePermissionsPresenter = FakePermissionsPresenter(),
     ) = ChangeServerPresenter(
         authenticationService = authenticationService,
         accountProviderDataSource = accountProviderDataSource,
-        defaultAccountProviderAccessControl = DefaultAccountProviderAccessControl(
-            enterpriseService = enterpriseService,
-        ),
         localNetworkPermissionGate = LocalNetworkPermissionGate(
             advisor = localNetworkPermissionAdvisor,
             permissionsPresenterFactory = FakePermissionsPresenterFactory(permissionsPresenter),

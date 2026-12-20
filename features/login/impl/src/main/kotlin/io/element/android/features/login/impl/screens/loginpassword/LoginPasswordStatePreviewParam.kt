@@ -10,7 +10,6 @@ package io.element.android.features.login.impl.screens.loginpassword
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import io.element.android.features.login.impl.accountprovider.anAccountProviderManaged
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -27,7 +26,7 @@ open class LoginPasswordStatePreviewParam : PreviewParameterProvider<LoginPasswo
 }
 
 fun aLoginPasswordState(
-    accountProvider: AccountProvider = anAccountProviderManaged(),
+    accountProvider: AccountProvider = AccountProvider.Generic("matrix.org"), // Telement: no managed account providers (TL-FND-002)
     login: String = "",
     password: String = "",
     loginAction: AsyncData<SessionId> = AsyncData.Uninitialized,

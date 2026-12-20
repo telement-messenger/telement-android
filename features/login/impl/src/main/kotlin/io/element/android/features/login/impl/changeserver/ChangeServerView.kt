@@ -23,7 +23,6 @@ import io.element.android.libraries.designsystem.components.ProgressDialog
 import io.element.android.libraries.designsystem.components.dialogs.ErrorDialog
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.theme.LocalBuildMeta
 import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPermissionDialogView
 import io.element.android.libraries.ui.strings.CommonStrings
 
@@ -71,19 +70,6 @@ fun ChangeServerView(
                             eventSink.invoke(ChangeServerEvent.ClearError)
                         },
                         onDismiss = {
-                            eventSink.invoke(ChangeServerEvent.ClearError)
-                        }
-                    )
-                }
-                is ChangeServerError.UnauthorizedAccountProvider -> {
-                    ErrorDialog(
-                        modifier = modifier,
-                        content = stringResource(
-                            id = R.string.screen_change_server_error_unauthorized_homeserver,
-                            LocalBuildMeta.current.applicationName,
-                            error.unauthorisedAccountProviderTitle,
-                        ),
-                        onSubmit = {
                             eventSink.invoke(ChangeServerEvent.ClearError)
                         }
                     )

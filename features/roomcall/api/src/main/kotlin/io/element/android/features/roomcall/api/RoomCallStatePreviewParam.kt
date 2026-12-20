@@ -19,7 +19,6 @@ open class RoomCallStatePreviewParam : PreviewParameterProvider<RoomCallState> {
         anOngoingCallState(canJoinCall = false),
         anOngoingCallState(canJoinCall = true, isUserInTheCall = true),
         anOngoingCallState(canJoinCall = true, isAudioCall = true),
-        RoomCallState.Unavailable,
     )
 }
 

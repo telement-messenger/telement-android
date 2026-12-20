@@ -24,7 +24,6 @@ class DefaultAppPreferencesStoreTest {
         productionApplicationName = "Element",
         desktopApplicationName = "Element Desktop",
         applicationId = "io.element.android",
-        isEnterpriseBuild = false,
         lowPrivacyLoggingEnabled = false,
         versionName = "1.0.0",
         versionCode = 1,

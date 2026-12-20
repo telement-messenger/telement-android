@@ -36,7 +36,7 @@ class OnBoardingNode(
 ) {
     interface Callback : Plugin {
         fun navigateToSignUpFlow()
-        fun navigateToSignInFlow(mustChooseAccountProvider: Boolean)
+        fun navigateToSignInFlow() // Telement: never from an allow-list (TL-FND-002)
         fun navigateToQrCode()
         fun navigateToLoginPassword()
         fun navigateToOAuth(oAuthDetails: OAuthDetails)

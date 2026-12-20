@@ -8,11 +8,7 @@
 package io.element.android.libraries.push.impl.unregistration
 
 import android.app.Notification
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import io.element.android.appconfig.NotificationConfig
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
@@ -64,14 +60,11 @@ class DefaultServiceUnregisteredHandlerTest {
     }
 
     @Test
-    fun `handle will create a notification and render it - custom color and multi accounts`() = runTest {
+    fun `handle will create a notification and render it - multi accounts`() = runTest {
         val notification = A_NOTIFICATION
         val createUnregistrationNotificationResult = lambdaRecorder<NotificationAccountParams, Notification> { notification }
         val displayUnregistrationNotificationResult = lambdaRecorder<Notification, Boolean> { true }
         val sut = createDefaultServiceUnregisteredHandler(
-            enterpriseService = FakeEnterpriseService(
-                initialBrandColor = Color.Red,
-            ),
             notificationCreator = FakeNotificationCreator(
                 createUnregistrationNotificationResult = createUnregistrationNotificationResult,
             ),
@@ -94,7 +87,7 @@ class DefaultServiceUnregisteredHandlerTest {
                         displayName = null,
                         avatarUrl = null,
                     ),
-                    color = Color.Red.toArgb(),
+                    color = NotificationConfig.NOTIFICATION_ACCENT_COLOR, // Telement: no brand color from a homeserver (TL-FND-002)
                     showSessionId = true,
                 )
             )
@@ -105,12 +98,10 @@ class DefaultServiceUnregisteredHandlerTest {
     }
 
     private fun createDefaultServiceUnregisteredHandler(
-        enterpriseService: EnterpriseService = FakeEnterpriseService(),
         notificationCreator: NotificationCreator = FakeNotificationCreator(),
         notificationDisplayer: NotificationDisplayer = FakeNotificationDisplayer(),
         sessionStore: SessionStore = InMemorySessionStore(),
     ) = DefaultServiceUnregisteredHandler(
-        enterpriseService = enterpriseService,
         notificationCreator = notificationCreator,
         notificationDisplayer = notificationDisplayer,
         sessionStore = sessionStore,

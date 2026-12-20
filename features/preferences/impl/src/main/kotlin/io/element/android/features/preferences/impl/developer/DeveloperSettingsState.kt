@@ -21,8 +21,6 @@ data class DeveloperSettingsState(
     val clearCacheAction: AsyncAction<Unit>,
     val markAllRoomsAsReadAction: AsyncAction<Unit>,
     val pushRulesAction: AsyncAction<Unit>,
-    val isEnterpriseBuild: Boolean,
-    val showColorPicker: Boolean,
     val deviceId: DeviceId,
     val eventSink: (DeveloperSettingsEvent) -> Unit
 ) {

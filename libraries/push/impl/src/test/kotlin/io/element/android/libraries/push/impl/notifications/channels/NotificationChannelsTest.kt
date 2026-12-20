@@ -14,8 +14,6 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -59,26 +57,9 @@ class NotificationChannelsTest : RobolectricTest() {
 
     @Test
     fun `getChannelIdForMessage - returns the right channel`() {
-        val notificationChannels = createNotificationChannels(
-            enterpriseService = FakeEnterpriseService(
-                getNoisyNotificationChannelIdResult = { null }
-            ),
-        )
+        val notificationChannels = createNotificationChannels() // Telement: no channel per account (TL-FND-002)
         assertThat(notificationChannels.getChannelIdForMessage(sessionId = A_SESSION_ID, noisy = true))
             .isEqualTo(NOISY_NOTIFICATION_CHANNEL_ID_BASE)
-        assertThat(notificationChannels.getChannelIdForMessage(sessionId = A_SESSION_ID, noisy = false))
-            .isEqualTo(SILENT_NOTIFICATION_CHANNEL_ID)
-    }
-
-    @Test
-    fun `getChannelIdForMessage - returns the right channel when enterprise service override the result`() {
-        val notificationChannels = createNotificationChannels(
-            enterpriseService = FakeEnterpriseService(
-                getNoisyNotificationChannelIdResult = { "A_CHANNEL_ID" }
-            ),
-        )
-        assertThat(notificationChannels.getChannelIdForMessage(sessionId = A_SESSION_ID, noisy = true))
-            .isEqualTo("A_CHANNEL_ID")
         assertThat(notificationChannels.getChannelIdForMessage(sessionId = A_SESSION_ID, noisy = false))
             .isEqualTo(SILENT_NOTIFICATION_CHANNEL_ID)
     }
@@ -95,7 +76,6 @@ class NotificationChannelsTest : RobolectricTest() {
     fun `init - reads persisted message version and seeds versioned channel id`() {
         val notificationChannels = createNotificationChannels(
             appPreferencesStore = InMemoryAppPreferencesStore(messageSoundChannelVersion = 3),
-            enterpriseService = FakeEnterpriseService(getNoisyNotificationChannelIdResult = { null }),
         )
         assertThat(notificationChannels.getChannelIdForTest()).isEqualTo("${NOISY_NOTIFICATION_CHANNEL_ID_BASE}_v3")
         assertThat(notificationChannels.getChannelIdForMessage(sessionId = A_SESSION_ID, noisy = true))
@@ -489,7 +469,6 @@ class NotificationChannelsTest : RobolectricTest() {
 
     private fun createNotificationChannels(
         notificationManager: NotificationManagerCompat = mockk(relaxed = true),
-        enterpriseService: EnterpriseService = FakeEnterpriseService(),
         // Default to ElementDefault so the legacy `(SystemDefault, version=0)` migration gate
         // doesn't fire and silently rewrite the prefs store. Tests that exercise the migration
         // construct their own store explicitly.
@@ -498,7 +477,6 @@ class NotificationChannelsTest : RobolectricTest() {
         notificationManager = notificationManager,
         stringProvider = FakeStringProvider(),
         context = RuntimeEnvironment.getApplication(),
-        enterpriseService = enterpriseService,
         appPreferencesStore = appPreferencesStore,
         coroutineDispatchers = CoroutineDispatchers.Default,
     )

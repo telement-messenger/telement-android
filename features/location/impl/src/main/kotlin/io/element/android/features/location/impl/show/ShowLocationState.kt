@@ -8,8 +8,8 @@
 
 package io.element.android.features.location.impl.show
 
-import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
 import io.element.android.features.location.api.Location
+import io.element.android.features.location.api.MapTilerConfig // Telement: moved from the enterprise modules (TL-FND-002)
 import io.element.android.features.location.impl.common.ui.LocationConstraintsDialogState
 import io.element.android.features.location.impl.common.ui.LocationMarkerData
 import io.element.android.features.location.impl.common.userlocation.UserLocationState

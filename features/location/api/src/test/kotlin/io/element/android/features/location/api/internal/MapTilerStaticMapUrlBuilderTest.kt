@@ -9,7 +9,7 @@
 package io.element.android.features.location.api.internal
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
+import io.element.android.features.location.api.MapTilerConfig // Telement: moved from the enterprise modules (TL-FND-002)
 import org.junit.Test
 
 class MapTilerStaticMapUrlBuilderTest {

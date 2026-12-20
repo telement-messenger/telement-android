@@ -10,8 +10,6 @@ package io.element.android.features.startchat.impl
 
 import androidx.compose.runtime.mutableStateOf
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.api.SessionEnterpriseService
-import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.startchat.api.ConfirmingStartDmWithMatrixUser
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -114,7 +112,7 @@ class DefaultStartDMActionTest {
     }
 
     @Test
-    fun `when SessionEnterpriseService disables encryption the DM is created without encryption`() = runTest {
+    fun `when the DM is created, it is encrypted`() = runTest {
         val createDmLambda = lambdaRecorder<UserId, Boolean, Result<RoomId>> { _, _ -> Result.success(A_ROOM_ID) }
         val matrixClient = FakeMatrixClient().apply {
             givenFindDmResult(Result.success(null))
@@ -123,7 +121,6 @@ class DefaultStartDMActionTest {
 
         val action = createStartDMAction(
             matrixClient = matrixClient,
-            sessionEnterpriseService = FakeSessionEnterpriseService(isEncryptionDisabledResult = { true })
         )
         val state = mutableStateOf<AsyncAction<RoomId>>(AsyncAction.Uninitialized)
 
@@ -132,8 +129,7 @@ class DefaultStartDMActionTest {
 
         createDmLambda.assertions().isCalledOnce().with(
             value(matrixUser.userId),
-            // isEncrypted should be false because encryption is disabled
-            value(false),
+            value(true),
         )
 
         assertThat(state.value).isEqualTo(AsyncAction.Success(A_ROOM_ID))
@@ -141,11 +137,9 @@ class DefaultStartDMActionTest {
 
     private fun createStartDMAction(
         matrixClient: MatrixClient = FakeMatrixClient(),
-        sessionEnterpriseService: SessionEnterpriseService = FakeSessionEnterpriseService(isEncryptionDisabledResult = { false }),
     ): DefaultStartDMAction {
         return DefaultStartDMAction(
             matrixClient = matrixClient,
-            sessionEnterpriseService = sessionEnterpriseService,
         )
     }
 }

@@ -11,7 +11,6 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.testing.junit4.util.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.linknewdevice.api.LinkNewDeviceEntryPoint
 import io.element.android.features.lockscreen.test.FakeDeviceUnlockEntryPoint
 import io.element.android.libraries.matrix.test.FakeMatrixClient
@@ -39,7 +38,6 @@ class DefaultLinkNewDeviceEntryPointTest {
                 sessionCoroutineScope = backgroundScope,
                 linkNewMobileHandler = LinkNewMobileHandler(client),
                 linkNewDesktopHandler = LinkNewDesktopHandler(client),
-                sessionEnterpriseService = FakeSessionEnterpriseService(),
                 deviceUnlockEntryPoint = FakeDeviceUnlockEntryPoint(),
             )
         }

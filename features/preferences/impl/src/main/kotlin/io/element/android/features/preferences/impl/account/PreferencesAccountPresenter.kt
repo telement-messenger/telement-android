@@ -16,7 +16,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
-import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
@@ -33,7 +32,6 @@ class PreferencesAccountPresenter(
     private val snackbarDispatcher: SnackbarDispatcher,
     private val indicatorService: IndicatorService,
     private val featureFlagService: FeatureFlagService,
-    private val sessionEnterpriseService: SessionEnterpriseService,
 ) : Presenter<PreferencesAccountState> {
     @Composable
     override fun present(): PreferencesAccountState {
@@ -60,9 +58,6 @@ class PreferencesAccountPresenter(
         val accountManagementUrl by produceState<String?>(initialValue = null) {
             value = matrixClient.getAccountManagementUrl(null)
                 .getOrNull()
-                ?.let {
-                    sessionEnterpriseService.tweakMasUrl(it)
-                }
         }
 
         return PreferencesAccountState(

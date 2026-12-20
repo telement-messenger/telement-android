@@ -9,7 +9,6 @@
 package io.element.android.libraries.matrix.impl
 
 import dev.zacsweers.metro.Inject
-import io.element.android.features.enterprise.api.ClientBuilderEnterpriseHook
 import io.element.android.libraries.androidutils.crypto.ClientSecret
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.data.ByteUnit
@@ -18,7 +17,6 @@ import io.element.android.libraries.di.CacheDirectory
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
-import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.impl.paths.getSessionPaths
 import io.element.android.libraries.matrix.impl.scanner.RustContentScanner
@@ -59,7 +57,6 @@ class RustMatrixClientFactory(
     private val featureFlagService: FeatureFlagService,
     private val clientBuilderProvider: ClientBuilderProvider,
     private val sqliteStoreBuilderProvider: SqliteStoreBuilderProvider,
-    private val clientBuilderEnterpriseHook: ClientBuilderEnterpriseHook,
     private val innerMatrixClientFactory: RustMatrixClient.Factory,
 ) {
     /**
@@ -98,12 +95,6 @@ class RustMatrixClientFactory(
         )
             .homeserverUrl(sessionData.homeserverUrl)
             .enableAutomaticBackPagination(featureFlagService.isFeatureEnabled(FeatureFlags.AutomaticBackPagination))
-            .let {
-                (clientBuilderEnterpriseHook.beforeClientCreationWithSession(
-                    clientBuilder = RustMatrixClientBuilder(it),
-                    sessionId = SessionId(sessionData.userId),
-                ) as RustMatrixClientBuilder).inner
-            }
             .use { it.build() }
 
         client.setMediaRetentionPolicy(
@@ -203,9 +194,6 @@ class RustMatrixClientFactory(
                     ClientBuilderSlidingSync.Discovered -> slidingSyncVersionBuilder(SlidingSyncVersionBuilder.DISCOVER_UNSTABLE)
                     ClientBuilderSlidingSync.Native -> slidingSyncVersionBuilder(SlidingSyncVersionBuilder.UNSTABLE)
                 }
-            }
-            .let {
-                (clientBuilderEnterpriseHook.beforeClientCreation(RustMatrixClientBuilder(it)) as RustMatrixClientBuilder).inner
             }
     }
 }

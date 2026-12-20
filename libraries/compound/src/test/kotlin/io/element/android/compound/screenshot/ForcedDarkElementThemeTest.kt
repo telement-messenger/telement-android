@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.element.android.compound.colors.SemanticColorsLightDark
 import io.element.android.compound.screenshot.utils.createPaparazziRule
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.ForcedDarkElementTheme
@@ -41,9 +40,8 @@ class ForcedDarkElementThemeTest {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(text = "Outside")
-                        ForcedDarkElementTheme(
-                            colors = SemanticColorsLightDark.default,
-                        ) {
+                        // Telement: no brand colors to pass (TL-FND-002)
+                        ForcedDarkElementTheme {
                             Surface {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     Text(text = "Inside ForcedDarkElementTheme", modifier = Modifier.align(Alignment.Center))

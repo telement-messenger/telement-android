@@ -10,26 +10,17 @@ package io.element.android.features.login.impl.screens.onboarding
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appconfig.OnBoardingConfig
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
-import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.accountprovider.SaveAccountProviderToHistory
 import io.element.android.features.login.impl.accountprovider.anAccountProviderDataSource
 import io.element.android.features.login.impl.localnetwork.LocalNetworkPermissionGate
 import io.element.android.features.login.impl.login.LoginModePresenter
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.meta.BuildMeta
-import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
-import io.element.android.libraries.matrix.api.accountprovider.matrixOrgAccountProvider
 import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
-import io.element.android.libraries.matrix.test.AN_ACCOUNT_PROVIDER_2
-import io.element.android.libraries.matrix.test.AN_ACCOUNT_PROVIDER_3
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
-import io.element.android.libraries.matrix.test.A_HOMESERVER_URL
-import io.element.android.libraries.matrix.test.A_HOMESERVER_URL_2
-import io.element.android.libraries.matrix.test.accountprovider.anAccountProviderManaged
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
 import io.element.android.libraries.matrix.test.core.aBuildMeta
+import io.element.android.libraries.oauth.api.OAuthAction
 import io.element.android.libraries.oauth.api.OAuthActionFlow
 import io.element.android.libraries.oauth.test.FakeOAuthActionFlow
 import io.element.android.libraries.permissions.api.PermissionsPresenter
@@ -41,8 +32,8 @@ import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.sessionstorage.test.aSessionData
 import io.element.android.tests.testutils.WarmUpRule
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.test
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -50,21 +41,6 @@ import org.junit.Test
 class OnBoardingPresenterTest {
     @get:Rule
     val warmUpRule = WarmUpRule()
-
-    companion object {
-        private const val ACCOUNT_PROVIDER_FROM_CONFIG = AN_ACCOUNT_PROVIDER_2
-        private const val ACCOUNT_PROVIDER_FROM_CONFIG_2 = AN_ACCOUNT_PROVIDER_3
-    }
-
-    @Test
-    fun `present - ensure initial conditions`() {
-        assertThat(
-            setOf(
-                ACCOUNT_PROVIDER_FROM_CONFIG,
-                ACCOUNT_PROVIDER_FROM_CONFIG_2,
-            ).size
-        ).isEqualTo(2)
-    }
 
     @Test
     fun `present - initial state`() = runTest {
@@ -75,15 +51,10 @@ class OnBoardingPresenterTest {
         )
         val presenter = createPresenter(
             buildMeta = buildMeta,
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG)) },
-                canConnectToAnyAccountProviderResult = { true },
-            ),
         )
         presenter.test {
             val initialState = awaitItem()
             assertThat(initialState.showBackButton).isFalse()
-            assertThat(initialState.defaultAccountProvider).isNull()
             assertThat(initialState.canLoginWithQrCode).isTrue()
             assertThat(initialState.productionApplicationName).isEqualTo("B")
             assertThat(initialState.canCreateAccount).isEqualTo(OnBoardingConfig.CAN_CREATE_ACCOUNT)
@@ -131,97 +102,24 @@ class OnBoardingPresenterTest {
         }
     }
 
+    // Telement: onboarding signs in to no server itself, but handles the end of an OAuth login (TL-FND-002)
     @Test
-    fun `present - the app forces account provider`() = runTest {
+    fun `present - a failed OAuth login is reported and the error can be cleared`() = runTest {
+        val oAuthActionFlow = FakeOAuthActionFlow()
         val presenter = createPresenter(
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG)) },
-                canConnectToAnyAccountProviderResult = { false },
-            )
-        )
-        presenter.test {
-            awaitItem().also {
-                assertThat(it.defaultAccountProvider).isEqualTo(anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG))
-                assertThat(it.canLoginWithQrCode).isTrue()
-                assertThat(it.canCreateAccount).isFalse()
-            }
-        }
-    }
-
-    @Test
-    fun `present - a single configured account provider is not forced when the user may use another one`() = runTest {
-        // A singleton allow list only forces the account provider when the user is not free to use another one.
-        val presenter = createPresenter(
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG)) },
-                canConnectToAnyAccountProviderResult = { true },
-            ),
-        )
-        presenter.test {
-            awaitItem().also {
-                assertThat(it.defaultAccountProvider).isNull()
-                assertThat(it.mustChooseAccountProvider).isFalse()
-            }
-        }
-    }
-
-    @Test
-    fun `present - the user must choose when several account providers are configured and enforced`() = runTest {
-        val presenter = createPresenter(
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = {
-                    listOf(
-                        anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG),
-                        anAccountProviderManaged(serverName = ACCOUNT_PROVIDER_FROM_CONFIG_2)
-                    )
-                },
-                canConnectToAnyAccountProviderResult = { false },
-            ),
-        )
-        presenter.test {
-            awaitItem().also {
-                assertThat(it.defaultAccountProvider).isNull()
-                assertThat(it.mustChooseAccountProvider).isTrue()
-            }
-        }
-    }
-
-    @Test
-    fun `present - default account provider - login and clear error`() = runTest {
-        val authenticationService = FakeMatrixAuthenticationService(
-            setHomeserverResult = {
-                Result.failure(AN_EXCEPTION)
-            },
-        )
-        val accountProviderDataSource = anAccountProviderDataSource()
-        val presenter = createPresenter(
-            // Telement: no login link names an account provider, so the default one comes from the allow list (TL-SEC-002)
-            enterpriseService = FakeEnterpriseService(
-                accountProviderAllowListResult = { listOf(AccountProvider.Generic(A_HOMESERVER_URL)) },
-                canConnectToAnyAccountProviderResult = { false },
-            ),
             loginModePresenter = createLoginModePresenter(
-                authenticationService = authenticationService,
+                oAuthActionFlow = oAuthActionFlow,
+                authenticationService = FakeMatrixAuthenticationService().apply {
+                    givenLoginError(AN_EXCEPTION)
+                },
             ),
-            accountProviderDataSource = accountProviderDataSource,
         )
         presenter.test {
-            awaitItem().also {
-                assertThat(it.defaultAccountProvider).isEqualTo(AccountProvider.Generic(A_HOMESERVER_URL))
-                assertThat(accountProviderDataSource.flow.first()).isEqualTo(matrixOrgAccountProvider)
-                it.eventSink(OnBoardingEvent.OnSignIn(AccountProvider.Generic(A_HOMESERVER_URL_2)))
-                skipItems(1) // Loading
-                // Account data source has been updated
-                assertThat(accountProviderDataSource.flow.first()).isEqualTo(AccountProvider.Generic(A_HOMESERVER_URL_2))
-                // Check an error was returned
-                val submittedState = awaitItem()
-                assertThat(submittedState.loginModeState.loginMode).isInstanceOf(AsyncData.Failure::class.java)
-
-                // Assert the error is then cleared
-                submittedState.eventSink(OnBoardingEvent.ClearError)
-                val clearedState = awaitItem()
-                assertThat(clearedState.loginModeState.loginMode).isEqualTo(AsyncData.Uninitialized)
-            }
+            awaitItem()
+            oAuthActionFlow.post(OAuthAction.Success("aUrl"))
+            val failedState = consumeItemsUntilPredicate { it.loginModeState.loginMode is AsyncData.Failure }.last()
+            failedState.eventSink(OnBoardingEvent.ClearError)
+            assertThat(awaitItem().loginModeState.loginMode).isEqualTo(AsyncData.Uninitialized)
         }
     }
 }
@@ -231,19 +129,15 @@ private fun createPresenter(
         showBackButton = false,
     ),
     buildMeta: BuildMeta = aBuildMeta(),
-    enterpriseService: EnterpriseService = FakeEnterpriseService(),
     loginModePresenter: LoginModePresenter = createLoginModePresenter(),
     onBoardingLogoResIdProvider: OnBoardingLogoResIdProvider = OnBoardingLogoResIdProvider { null },
     sessionStore: SessionStore = InMemorySessionStore(),
-    accountProviderDataSource: AccountProviderDataSource = anAccountProviderDataSource(),
 ) = OnBoardingPresenter(
     params = params,
     buildMeta = buildMeta,
-    enterpriseService = enterpriseService,
     loginModePresenter = loginModePresenter,
     onBoardingLogoResIdProvider = onBoardingLogoResIdProvider,
     sessionStore = sessionStore,
-    accountProviderDataSource = accountProviderDataSource,
 )
 
 fun createLoginModePresenter(

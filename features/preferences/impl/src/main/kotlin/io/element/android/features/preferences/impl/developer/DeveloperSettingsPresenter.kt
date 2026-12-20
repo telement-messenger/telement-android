@@ -11,16 +11,12 @@ package io.element.android.features.preferences.impl.developer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.toArgb
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.preferences.impl.developer.appsettings.AppDeveloperSettingsState
 import io.element.android.features.preferences.impl.tasks.ClearCacheUseCase
 import io.element.android.features.preferences.impl.tasks.ComputeCacheSizeUseCase
@@ -35,7 +31,6 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.runCatchingUpdatingState
 import io.element.android.libraries.core.data.ByteUnit
 import io.element.android.libraries.core.extensions.runCatchingExceptions
-import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.analytics.GetDatabaseSizesUseCase
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -57,12 +52,10 @@ class DeveloperSettingsPresenter(
     private val deviceId: DeviceId,
     private val computeCacheSizeUseCase: ComputeCacheSizeUseCase,
     private val clearCacheUseCase: ClearCacheUseCase,
-    private val enterpriseService: EnterpriseService,
     private val vacuumStoresUseCase: VacuumStoresUseCase,
     private val databaseSizesUseCase: GetDatabaseSizesUseCase,
     private val fileSizeFormatter: FileSizeFormatter,
     private val markAllRoomsAsRead: MarkAllRoomsAsRead,
-    private val buildMeta: BuildMeta,
     private val notificationSettingsService: NotificationSettingsService,
     private val clipboardHelper: ClipboardHelper,
     private val toastHelper: ToastHelper,
@@ -89,9 +82,6 @@ class DeveloperSettingsPresenter(
         val pushRulesAction = remember {
             mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized)
         }
-        var showColorPicker by remember {
-            mutableStateOf(false)
-        }
         LaunchedEffect(Unit) {
             computeDatabaseSizes(databaseSizes)
         }
@@ -104,18 +94,6 @@ class DeveloperSettingsPresenter(
         fun handleEvent(event: DeveloperSettingsEvent) {
             when (event) {
                 DeveloperSettingsEvent.ClearCache -> coroutineScope.clearCache(clearCacheAction)
-                is DeveloperSettingsEvent.ChangeBrandColor -> coroutineScope.launch {
-                    showColorPicker = false
-                    val color = event.color
-                        ?.toArgb()
-                        ?.toHexString(HexFormat.UpperCase)
-                        ?.substring(2, 8)
-                        ?.padStart(7, '#')
-                    enterpriseService.overrideBrandColor(sessionId, color)
-                }
-                is DeveloperSettingsEvent.SetShowColorPicker -> {
-                    showColorPicker = event.show
-                }
                 DeveloperSettingsEvent.VacuumStores -> coroutineScope.launch {
                     vacuumStoresUseCase()
                 }
@@ -151,8 +129,6 @@ class DeveloperSettingsPresenter(
             clearCacheAction = clearCacheAction.value,
             markAllRoomsAsReadAction = markAllRoomsAsReadAction.value,
             pushRulesAction = pushRulesAction.value,
-            isEnterpriseBuild = buildMeta.isEnterpriseBuild,
-            showColorPicker = showColorPicker,
             deviceId = deviceId,
             eventSink = ::handleEvent,
         )

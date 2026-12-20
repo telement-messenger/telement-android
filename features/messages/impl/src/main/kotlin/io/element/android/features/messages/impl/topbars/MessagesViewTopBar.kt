@@ -189,7 +189,7 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
         ),
         isTombstoned: Boolean = false,
         heroes: ImmutableList<AvatarData> = persistentListOf(),
-        roomCallState: RoomCallState = RoomCallState.Unavailable,
+        roomCallState: RoomCallState = aStandByCallState(), // Telement: calls are always available (TL-FND-002)
         dmUserIdentityState: IdentityState? = null,
         sharedHistoryIcon: SharedHistoryIcon = SharedHistoryIcon.NONE,
         dmUserStatus: DisplayedStatus? = null,

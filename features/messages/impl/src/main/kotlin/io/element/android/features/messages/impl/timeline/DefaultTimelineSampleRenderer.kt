@@ -134,7 +134,7 @@ private fun aSampleRoomInfo() = TimelineRoomInfo(
     name = null,
     userHasPermissionToSendMessage = false,
     userHasPermissionToSendReaction = false,
-    roomCallState = RoomCallState.Unavailable,
+    roomCallState = RoomCallState.StandBy(canStartCall = false, isDM = false), // Telement: calls are always available (TL-FND-002)
     pinnedEventIds = persistentListOf(),
     typingNotificationState = TypingNotificationState(
         renderTypingNotifications = false,

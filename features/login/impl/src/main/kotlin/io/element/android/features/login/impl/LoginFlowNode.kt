@@ -30,7 +30,6 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.login.api.LoginEntryPoint
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.qrcode.QrCodeLoginFlowNode
-import io.element.android.features.login.impl.screens.chooseaccountprovider.ChooseAccountProviderNode
 import io.element.android.features.login.impl.screens.confirmaccountprovider.ConfirmAccountProviderNode
 import io.element.android.features.login.impl.screens.loginpassword.LoginPasswordNode
 import io.element.android.features.login.impl.screens.onboarding.OnBoardingNode
@@ -110,9 +109,6 @@ class LoginFlowNode(
         ) : NavTarget
 
         @Parcelize
-        data object ChooseAccountProvider : NavTarget
-
-        @Parcelize
         data class LoginPassword(
             val initialLogin: String = "",
         ) : NavTarget
@@ -128,13 +124,9 @@ class LoginFlowNode(
                         )
                     }
 
-                    override fun navigateToSignInFlow(mustChooseAccountProvider: Boolean) {
+                    override fun navigateToSignInFlow() {
                         backstack.push(
-                            if (mustChooseAccountProvider) {
-                                NavTarget.ChooseAccountProvider
-                            } else {
-                                NavTarget.ConfirmAccountProvider(isAccountCreation = false)
-                            }
+                            NavTarget.ConfirmAccountProvider(isAccountCreation = false)
                         )
                     }
 
@@ -178,18 +170,6 @@ class LoginFlowNode(
                     buildContext = buildContext,
                     callback = callback,
                 )
-            }
-            NavTarget.ChooseAccountProvider -> {
-                val callback = object : ChooseAccountProviderNode.Callback {
-                    override fun navigateToOAuth(oAuthDetails: OAuthDetails) {
-                        navigateToMas(oAuthDetails)
-                    }
-
-                    override fun navigateToLoginPassword() {
-                        backstack.push(NavTarget.LoginPassword())
-                    }
-                }
-                createNode<ChooseAccountProviderNode>(buildContext, listOf(callback))
             }
             NavTarget.QrCode -> {
                 val callback = object : QrCodeLoginFlowNode.Callback {

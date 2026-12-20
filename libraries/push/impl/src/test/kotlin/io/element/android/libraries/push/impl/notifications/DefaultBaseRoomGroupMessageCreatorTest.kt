@@ -13,8 +13,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appconfig.NotificationConfig
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_TIMESTAMP
@@ -109,11 +107,7 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
 
     @Test
     fun `test createRoomMessage with one noisy Event`() = runTest {
-        val sut = createRoomGroupMessageCreator(
-            enterpriseService = FakeEnterpriseService(
-                getNoisyNotificationChannelIdResult = { null }
-            )
-        )
+        val sut = createRoomGroupMessageCreator() // Telement: no channel per account (TL-FND-002)
         val fakeImageLoader = FakeImageLoader()
         val result = sut.createRoomMessage(
             notificationAccountParams = aNotificationAccountParams(),
@@ -319,7 +313,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
 
 fun createRoomGroupMessageCreator(
     sdkIntProvider: BuildVersionSdkIntProvider = FakeBuildVersionSdkIntProvider(Build.VERSION_CODES.O),
-    enterpriseService: EnterpriseService = FakeEnterpriseService(),
     roomSharedWithOtherAccountChecker: RoomSharedWithOtherAccountChecker = FakeRoomSharedWithOtherAccountChecker(),
 ): RoomGroupMessageCreator {
     val context = RuntimeEnvironment.getApplication() as Context
@@ -331,7 +324,6 @@ fun createRoomGroupMessageCreator(
     return DefaultRoomGroupMessageCreator(
         notificationCreator = createNotificationCreator(
             bitmapLoader = bitmapLoader,
-            enterpriseService = enterpriseService,
         ),
         bitmapLoader = bitmapLoader,
         stringProvider = AndroidStringProvider(context.resources),

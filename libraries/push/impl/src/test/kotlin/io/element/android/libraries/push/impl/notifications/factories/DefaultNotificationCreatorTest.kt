@@ -15,8 +15,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appconfig.NotificationConfig
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.test.FakeEnterpriseService
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -176,11 +174,7 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
 
     @Test
     fun `test createSimpleEventNotification noisy`() {
-        val sut = createNotificationCreator(
-            enterpriseService = FakeEnterpriseService(
-                getNoisyNotificationChannelIdResult = { null },
-            ),
-        )
+        val sut = createNotificationCreator()
         val result = sut.createSimpleEventNotification(
             notificationAccountParams = aNotificationAccountParams(),
             SimpleNotifiableEvent(
@@ -240,11 +234,7 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
 
     @Test
     fun `test createRoomInvitationNotification noisy`() {
-        val sut = createNotificationCreator(
-            enterpriseService = FakeEnterpriseService(
-                getNoisyNotificationChannelIdResult = { null },
-            ),
-        )
+        val sut = createNotificationCreator()
         val result = sut.createRoomInvitationNotification(
             notificationAccountParams = aNotificationAccountParams(),
             InviteNotifiableEvent(
@@ -286,11 +276,7 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
 
     @Test
     fun `test createSummaryListNotification noisy`() {
-        val sut = createNotificationCreator(
-            enterpriseService = FakeEnterpriseService(
-                getNoisyNotificationChannelIdResult = { null },
-            ),
-        )
+        val sut = createNotificationCreator()
         val matrixUser = aMatrixUser()
         val result = sut.createSummaryListNotification(
             notificationAccountParams = aNotificationAccountParams(user = matrixUser),
@@ -363,11 +349,7 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
 
     @Test
     fun `test createMessagesListNotification should bing and thread`() = runTest {
-        val sut = createNotificationCreator(
-            enterpriseService = FakeEnterpriseService(
-                getNoisyNotificationChannelIdResult = { null },
-            ),
-        )
+        val sut = createNotificationCreator()
         val result = sut.createMessagesListNotification(
             notificationAccountParams = aNotificationAccountParams(),
             roomInfo = RoomEventGroupInfo(
@@ -545,8 +527,7 @@ const val REJECT_INVITATION_ACTION_TITLE = "RejectInvitationAction"
 fun createNotificationCreator(
     context: Context = RuntimeEnvironment.getApplication(),
     buildMeta: BuildMeta = aBuildMeta(),
-    enterpriseService: EnterpriseService = FakeEnterpriseService(),
-    notificationChannels: NotificationChannels = createNotificationChannels(enterpriseService),
+    notificationChannels: NotificationChannels = createNotificationChannels(),
     bitmapLoader: NotificationBitmapLoader = DefaultNotificationBitmapLoader(
         context = context,
         sdkIntProvider = FakeBuildVersionSdkIntProvider(Build.VERSION_CODES.R),
@@ -592,16 +573,13 @@ fun createNotificationCreator(
     )
 }
 
-fun createNotificationChannels(
-    enterpriseService: EnterpriseService = FakeEnterpriseService(),
-): NotificationChannels {
+fun createNotificationChannels(): NotificationChannels { // Telement: no channel per account (TL-FND-002)
     val context = RuntimeEnvironment.getApplication()
     val notificationManagerCompat = NotificationManagerCompat.from(context)
     return DefaultNotificationChannels(
         notificationManager = notificationManagerCompat,
         stringProvider = FakeStringProvider(""),
         context = context,
-        enterpriseService = enterpriseService,
         appPreferencesStore = io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore(),
         coroutineDispatchers = CoroutineDispatchers.Default,
     )

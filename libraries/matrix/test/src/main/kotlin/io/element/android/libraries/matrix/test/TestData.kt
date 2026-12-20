@@ -76,11 +76,6 @@ const val A_SERVER_NAME = "matrix.org"
 const val A_HOMESERVER_URL = "matrix.org"
 const val A_HOMESERVER_URL_2 = "matrix-client.org"
 
-const val AN_ACCOUNT_PROVIDER_URL = "https://account.provider.org"
-const val AN_ACCOUNT_PROVIDER = "matrix.org"
-const val AN_ACCOUNT_PROVIDER_2 = "element.io"
-const val AN_ACCOUNT_PROVIDER_3 = "other.io"
-
 val A_ROOM_NOTIFICATION_MODE = RoomNotificationMode.MUTE
 
 const val AN_AVATAR_URL = "mxc://data"

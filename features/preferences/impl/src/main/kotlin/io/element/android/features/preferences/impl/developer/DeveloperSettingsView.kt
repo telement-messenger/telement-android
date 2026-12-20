@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -35,10 +34,7 @@ import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.mhssn.colorpicker.ColorPickerDialog
-import io.mhssn.colorpicker.ColorPickerType
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun DeveloperSettingsView(
     state: DeveloperSettingsState,
@@ -91,27 +87,6 @@ fun DeveloperSettingsView(
             onPushHistoryClick = onPushHistoryClick,
         )
         MarkAllRoomsAsReadCategory(state)
-
-        if (state.isEnterpriseBuild) {
-            PreferenceCategory(title = "Theme") {
-                ListItem(
-                    content = {
-                        Text("Change brand color")
-                    },
-                    onClick = {
-                        state.eventSink(DeveloperSettingsEvent.SetShowColorPicker(true))
-                    }
-                )
-                ListItem(
-                    content = {
-                        Text("Reset brand color")
-                    },
-                    onClick = {
-                        state.eventSink(DeveloperSettingsEvent.ChangeBrandColor(null))
-                    }
-                )
-            }
-        }
 
         extraOptions()
 
@@ -168,18 +143,6 @@ fun DeveloperSettingsView(
             )
         }
     }
-    ColorPickerDialog(
-        show = state.showColorPicker,
-        type = ColorPickerType.Classic(
-            showAlphaBar = false,
-        ),
-        onDismissRequest = {
-            state.eventSink(DeveloperSettingsEvent.SetShowColorPicker(false))
-        },
-        onPickedColor = {
-            state.eventSink(DeveloperSettingsEvent.ChangeBrandColor(it))
-        },
-    )
 }
 
 @Composable

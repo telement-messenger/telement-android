@@ -5,11 +5,11 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-package io.element.android.features.enterprise.test.remoteconfig
+package io.element.android.features.location.test
 
-import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
+import io.element.android.features.location.api.MapTilerConfig
 
-fun aMapTilerConfig(
+fun aMapTilerConfig( // Telement: moved here from the enterprise test fixtures (TL-FND-011)
     apiKey: String = "test_api_key",
     baseUrl: String? = null,
     lightStyleId: String? = null,

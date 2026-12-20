@@ -26,7 +26,6 @@ setupDependencyInjection()
 
 dependencies {
     api(projects.features.location.api)
-    implementation(projects.features.enterprise.api)
     implementation(projects.features.messages.api)
     implementation(libs.maplibre.compose)
     runtimeOnly(libs.maplibre.compose.runtime.vulkan)
@@ -57,5 +56,4 @@ dependencies {
     testImplementation(projects.libraries.preferences.test)
     testImplementation(projects.libraries.sessionStorage.test)
     testImplementation(projects.features.location.test)
-    testImplementation(projects.features.enterprise.test)
 }

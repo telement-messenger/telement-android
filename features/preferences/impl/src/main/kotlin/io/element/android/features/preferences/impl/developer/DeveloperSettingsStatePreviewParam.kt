@@ -24,15 +24,6 @@ open class DeveloperSettingsStatePreviewParam : PreviewParameterProvider<Develop
                 clearCacheAction = AsyncAction.Loading
             ),
             aDeveloperSettingsState(
-                isEnterpriseBuild = true,
-                // Disable the color picker for now, Paparazzi is failing with:
-                // java.lang.IllegalArgumentException: Cannot round NaN value.
-                //  at kotlin.math.MathKt__MathJVMKt.roundToInt(MathJVM.kt:1210)
-                //  at io.mhssn.colorpicker.ext.ColorExtKt.lighten(ColorExt.kt:86)
-                //  at io.mhssn.colorpicker.pickers.ClassicColorPickerKt$ClassicColorPicker$1$1.invokeSuspend(ClassicColorPicker.kt:53)
-                showColorPicker = false,
-            ),
-            aDeveloperSettingsState(
                 pushRulesAction = AsyncAction.Failure(Exception("A failure"))
             ),
         )
@@ -43,8 +34,6 @@ fun aDeveloperSettingsState(
     clearCacheAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
     markAllRoomsAsReadAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
     pushRulesAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
-    isEnterpriseBuild: Boolean = false,
-    showColorPicker: Boolean = false,
     deviceId: DeviceId = DeviceId("ILAKNDNASDLK"),
     eventSink: (DeveloperSettingsEvent) -> Unit = {},
 ) = DeveloperSettingsState(
@@ -54,8 +43,6 @@ fun aDeveloperSettingsState(
     clearCacheAction = clearCacheAction,
     markAllRoomsAsReadAction = markAllRoomsAsReadAction,
     pushRulesAction = pushRulesAction,
-    isEnterpriseBuild = isEnterpriseBuild,
-    showColorPicker = showColorPicker,
     deviceId = deviceId,
     eventSink = eventSink,
 )

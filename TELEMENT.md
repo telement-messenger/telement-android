@@ -417,10 +417,32 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `element.enterprise` Gradle property and the detection in `settings.gradle.kts`, `Project.isEnterpriseBuild`,
   `allEnterpriseImpl`, the enterprise build's min SDK 33 and its lint exception, the FOSS or Enterprise label in the
   build log, `BuildTimeConfig.SERVICES_MAPTILER_APIKEY`, `SERVICES_MAPTILER_LIGHT_MAPID` and
-  `SERVICES_MAPTILER_DARK_MAPID`, and the IDE's Enterprise scope and copyright profile. The runtime enterprise hooks
-  (`features/enterprise/api` and `impl-foss`, `BuildMeta.isEnterpriseBuild`) stay and answer as an open source build.
+  `SERVICES_MAPTILER_DARK_MAPID`, and the IDE's Enterprise scope and copyright profile.
   Deleted: `.gitmodules` and the `enterprise` gitlink, `plugins/src/main/kotlin/Enterprise.kt`,
   `.idea/scopes/Enterprise.xml`, `.idea/copyright/Element_Enterprise.xml`.
+- TL-FND-002, TL-DAT-014: the runtime hooks Element's enterprise build filled in (owner, 2026-12-19):
+  `EnterpriseService`, `SessionEnterpriseService`, `AppStartupHook`, `ClientBuilderEnterpriseHook`, `ClientEnterpriseHook`,
+  `CustomMapTilerConfigProvider` and `BuildMeta.isEnterpriseBuild`. Telement hardcodes what Element's open source build
+  answered, and what that left unused is deleted with its previews and tests:
+    - colors: the brand color per account, and the color picker in Developer options that set it
+      (`io.mhssn:colorpicker`). The app always uses Compound's colors, and notifications Telement's accent color;
+      `ElementThemeApp` and `ForcedDarkElementTheme` no longer take colors;
+    - sign-in: the allow-list of account providers, with the server it could force on onboarding, the "Choose account
+      provider" screen, the "not allowed" errors, `AccountProvider.Managed` and `AccountProvider.matches`;
+    - calls: the switch that made calls unavailable (`RoomCallState.Unavailable`);
+    - rooms: the homeserver's ban on encryption (new private rooms and DMs are always encrypted) and on public rooms;
+    - URLs: the rewriting of the authentication server's URL, with the SDK's HTTP client it used (`HttpClient`);
+    - push: an account's own noisy notification channel and the deployment's push gateways;
+    - maps: the homeserver's MapTiler configuration. `MapTilerConfig` moved to `features/location/api`, and its test
+      fixture to `features/location/test`.
+
+  Deleted, with their tests: the `features/enterprise` modules (api, impl-foss and test);
+  `features/login/api/…/accesscontrol/`, `features/login/impl/…/accesscontrol/`, `screens/chooseaccountprovider/`,
+  `changeserver/AccountProviderAccessException.kt`, `accountprovider/AccountProviderView.kt` and
+  `AccountProviderPreviewParam.kt`, `features/login/test/…/accesscontrol/`;
+  `libraries/compound/…/colors/SemanticColorsLightDark.kt`; `libraries/matrix/api/…/MatrixClientBuilder.kt` and
+  `network/`, `libraries/matrix/impl/…/RustMatrixClientBuilder.kt` and `network/`,
+  `libraries/matrix/test/…/network/` and `accountprovider/`.
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
@@ -439,7 +461,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   Default" and "Element Fade" notification sounds.
 - Upstream strings of features Telement removed stay in `localazy.xml`, which Telement never edits; nothing uses them
   and lint ignores them there. Among them are the "Element Pro required" error
-  (`screen_change_server_error_element_pro_required_*`) and the Element Classic import's `screen_missing_key_backup_*`
+  (`screen_change_server_error_element_pro_required_*`), the account provider allow-list's
+  `screen_change_server_error_unauthorized_homeserver*`, and the Element Classic import's `screen_missing_key_backup_*`
   and `screen_onboarding_welcome_back`, which TL-FND-005 says to delete.
 - OAuth login hasn't been tried against a server yet. The consent page shows `https://telement.hloth.dev/logo.png`,
   which must be served, and links to the site's root (TL-SEC-001).
@@ -465,6 +488,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-18 | Telement's modules are under `telement/` with package root `dev.hloth.telement`; files in upstream modules use a `telement` subpackage. Default, owner may revise. | [Layout](#module-and-package-layout) |
 | 2026-12-18 | Debug and nightly use the same Telement icon. Default, owner may revise.                                                                                           | TL-FND-008                           |
 | 2026-12-18 | Maps stay off in builds without a MapTiler key. Default, owner may revise.                                                                                         | TL-FND-009, TL-FND-011               |
+| 2026-12-19 | Element's enterprise hooks are deleted, with what they switched; Telement hardcodes the open source build's answers.                                               | TL-FND-002, TL-DAT-014               |
 
 ## Upstream merge log
 

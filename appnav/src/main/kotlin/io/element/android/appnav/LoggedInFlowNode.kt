@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import com.bumble.appyx.core.composable.PermanentChild
@@ -46,11 +45,8 @@ import io.element.android.appnav.loggedin.SendQueues
 import io.element.android.appnav.room.RoomFlowNode
 import io.element.android.appnav.room.RoomNavigationTarget
 import io.element.android.appnav.room.joined.JoinedRoomLoadedFlowNode
-import io.element.android.compound.colors.SemanticColorsLightDark
 import io.element.android.features.callnative.api.NativeCallHost
 import io.element.android.features.createroom.api.CreateRoomEntryPoint
-import io.element.android.features.enterprise.api.EnterpriseService
-import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.ftue.api.FtueEntryPoint
 import io.element.android.features.ftue.api.state.FtueService
 import io.element.android.features.ftue.api.state.FtueState
@@ -139,11 +135,9 @@ class LoggedInFlowNode(
     private val nativeCallHost: NativeCallHost,
     private val incomingVerificationEntryPoint: IncomingVerificationEntryPoint,
     private val mediaPreviewConfigMigration: MediaPreviewConfigMigration,
-    private val sessionEnterpriseService: SessionEnterpriseService,
     private val networkMonitor: NetworkMonitor,
     private val notificationConversationService: NotificationConversationService,
     private val syncService: SyncService,
-    private val enterpriseService: EnterpriseService,
     private val appPreferencesStore: AppPreferencesStore,
     private val featureFlagService: FeatureFlagService,
     private val buildMeta: BuildMeta,
@@ -192,7 +186,6 @@ class LoggedInFlowNode(
     override fun onBuilt() {
         super.onBuilt()
         lifecycleScope.launch {
-            sessionEnterpriseService.init()
             activeLiveLocationShareManager.setup()
         }
         lifecycle.subscribe(
@@ -639,17 +632,11 @@ class LoggedInFlowNode(
 
     @Composable
     override fun View(modifier: Modifier) {
-        val colors by remember {
-            enterpriseService.semanticColorsFlow(sessionId = matrixClient.sessionId)
-        }.collectAsState(SemanticColorsLightDark.default)
-
         val mapTilerConfig by locationService.mapTilerConfig.collectAsState()
 
         ElementThemeApp(
             appPreferencesStore = appPreferencesStore,
             featureFlagService = featureFlagService,
-            compoundLight = colors.light,
-            compoundDark = colors.dark,
             buildMeta = buildMeta,
         ) {
             CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig) {

@@ -12,12 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import dev.zacsweers.metro.Inject
 import io.element.android.features.call.api.CurrentCall
 import io.element.android.features.call.api.CurrentCallService
-import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.notification.CallIntent
@@ -30,13 +28,9 @@ import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsSta
 class RoomCallStatePresenter(
     private val room: JoinedRoom,
     private val currentCallService: CurrentCallService,
-    private val sessionEnterpriseService: SessionEnterpriseService,
 ) : Presenter<RoomCallState> {
     @Composable
     override fun present(): RoomCallState {
-        val isAvailable by produceState(false) {
-            value = sessionEnterpriseService.isElementCallAvailable()
-        }
         val roomInfo by room.roomInfoFlow.collectAsState()
         val canJoinCall by room.permissionsAsState(false) { perms -> perms.canCall() }
         val isUserInTheCall by remember {
@@ -53,7 +47,6 @@ class RoomCallStatePresenter(
         val callState by remember {
             derivedStateOf {
                 when {
-                    isAvailable.not() -> RoomCallState.Unavailable
                     roomInfo.hasRoomCall -> RoomCallState.OnGoing(
                         canJoinCall = canJoinCall,
                         isUserInTheCall = isUserInTheCall,

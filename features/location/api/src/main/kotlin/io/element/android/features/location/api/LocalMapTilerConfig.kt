@@ -8,7 +8,6 @@
 package io.element.android.features.location.api
 
 import androidx.compose.runtime.staticCompositionLocalOf
-import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
 
 /**
  * Provides the [MapTilerConfig] for the MapLibre maps, or null if no map provider is configured.

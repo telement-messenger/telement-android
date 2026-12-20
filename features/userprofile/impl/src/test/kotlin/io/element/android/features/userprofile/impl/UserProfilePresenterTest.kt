@@ -14,7 +14,6 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.startchat.api.ConfirmingStartDmWithMatrixUser
 import io.element.android.features.startchat.api.StartDMAction
 import io.element.android.features.startchat.test.FakeStartDMAction
@@ -84,7 +83,7 @@ class UserProfilePresenterTest {
     fun `present - canCall is true when all the conditions are met`() {
         testCanCall(
             expectedResult = true,
-            skipItems = 3,
+            skipItems = 2, // Telement: no call availability to wait for (TL-FND-002)
             checkThatRoomIsDestroyed = true,
         )
     }
@@ -113,18 +112,9 @@ class UserProfilePresenterTest {
         )
     }
 
-    @Test
-    fun `present - canCall is false when call is not available`() {
-        testCanCall(
-            isElementCallAvailable = false,
-            expectedResult = false,
-        )
-    }
-
     // Only the event types used by the test are expected, any other type is an error
     @Suppress("ElseCaseInsteadOfExhaustiveWhen")
     private fun testCanCall(
-        isElementCallAvailable: Boolean = true,
         canUserJoinCall: Boolean = true,
         dmRoom: RoomId? = A_ROOM_ID,
         canFindRoom: Boolean = true,
@@ -151,7 +141,6 @@ class UserProfilePresenterTest {
         val presenter = createUserProfilePresenter(
             userId = A_USER_ID_2,
             client = client,
-            isElementCallAvailable = isElementCallAvailable,
         )
         presenter.test {
             val initialState = awaitFirstItem(skipItems)
@@ -223,7 +212,7 @@ class UserProfilePresenterTest {
         )
         val presenter = createUserProfilePresenter(client = matrixClient)
         presenter.test {
-            val initialState = awaitFirstItem(count = 2)
+            val initialState = awaitFirstItem()
             initialState.eventSink(UserProfileEvent.BlockUser(needsConfirmation = false))
             assertThat(awaitItem().isBlocked.isLoading()).isTrue()
             val errorState = awaitItem()
@@ -241,7 +230,7 @@ class UserProfilePresenterTest {
         )
         val presenter = createUserProfilePresenter(client = matrixClient)
         presenter.test {
-            val initialState = awaitFirstItem(count = 2)
+            val initialState = awaitFirstItem()
             initialState.eventSink(UserProfileEvent.UnblockUser(needsConfirmation = false))
             assertThat(awaitItem().isBlocked.isLoading()).isTrue()
             val errorState = awaitItem()
@@ -407,15 +396,11 @@ class UserProfilePresenterTest {
         client: MatrixClient = createFakeMatrixClient(),
         userId: UserId = UserId("@alice:server.org"),
         startDMAction: StartDMAction = FakeStartDMAction(),
-        isElementCallAvailable: Boolean = true,
     ): UserProfilePresenter {
         return UserProfilePresenter(
             userId = userId,
             client = client,
             startDMAction = startDMAction,
-            sessionEnterpriseService = FakeSessionEnterpriseService(
-                isElementCallAvailableResult = { isElementCallAvailable },
-            ),
         )
     }
 }

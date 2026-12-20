@@ -31,7 +31,6 @@ setupDependencyInjection(generateNodeFactories = false)
 
 dependencies {
     implementation(projects.appconfig)
-    implementation(projects.features.enterprise.api)
     implementation(projects.libraries.architecture)
     implementation(projects.libraries.androidutils)
     implementation(projects.libraries.audio.api)

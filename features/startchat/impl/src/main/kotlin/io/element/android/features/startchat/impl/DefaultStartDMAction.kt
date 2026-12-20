@@ -10,7 +10,6 @@ package io.element.android.features.startchat.impl
 
 import androidx.compose.runtime.MutableState
 import dev.zacsweers.metro.ContributesBinding
-import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.startchat.api.ConfirmingStartDmWithMatrixUser
 import io.element.android.features.startchat.api.StartDMAction
 import io.element.android.libraries.architecture.AsyncAction
@@ -24,7 +23,6 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 @ContributesBinding(SessionScope::class)
 class DefaultStartDMAction(
     private val matrixClient: MatrixClient,
-    private val sessionEnterpriseService: SessionEnterpriseService,
 ) : StartDMAction {
     override suspend fun execute(
         matrixUser: MatrixUser,
@@ -35,7 +33,7 @@ class DefaultStartDMAction(
         when (val result = matrixClient.startDM(
             userId = matrixUser.userId,
             createIfDmDoesNotExist = createIfDmDoesNotExist,
-            isEncryped = !sessionEnterpriseService.isEncryptionDisabledByHomeserver(),
+            isEncryped = true, // Telement: homeservers can't forbid encryption (TL-FND-002)
         )) {
             is StartDMResult.Success -> {
                 actionState.value = AsyncAction.Success(result.roomId)

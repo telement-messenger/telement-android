@@ -10,10 +10,7 @@ package io.element.android.x.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
-import dev.zacsweers.metro.Multibinds
 import io.element.android.features.callnative.api.NativeCallScreenHost
-import io.element.android.features.enterprise.api.AppStartupHook
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.lockscreen.api.LockScreenEntryPoint
 import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.features.migration.api.MigrationEntryPoint
@@ -40,15 +37,10 @@ interface AppBindings {
 
     fun lockScreenEntryPoint(): LockScreenEntryPoint
 
-    fun enterpriseService(): EnterpriseService
-
     fun featureFlagService(): FeatureFlagService
 
     fun buildMeta(): BuildMeta
 
     /** For `ElementXApplication`, which the native call screen asks for its host. */
     fun nativeCallScreenHost(): NativeCallScreenHost
-
-    @Multibinds(allowEmpty = true)
-    fun appStartupHooks(): Set<AppStartupHook>
 }

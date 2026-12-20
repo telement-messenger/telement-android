@@ -11,8 +11,6 @@ package io.element.android.libraries.matrix.impl.auth
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import io.element.android.features.enterprise.api.ClientEnterpriseHook
-import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.androidutils.crypto.ClientSecret
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.mapFailure
@@ -29,7 +27,6 @@ import io.element.android.libraries.matrix.api.auth.SessionRestorationException
 import io.element.android.libraries.matrix.api.auth.qrlogin.MatrixQrCodeLoginData
 import io.element.android.libraries.matrix.api.auth.qrlogin.QrCodeLoginStep
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.network.HttpClient
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.paths.UnusedSessionPathsCleaner
 import io.element.android.libraries.matrix.api.verification.SessionVerifiedStatus
@@ -71,11 +68,8 @@ class RustMatrixAuthenticationService(
     private val rustMatrixClientFactory: RustMatrixClientFactory,
     private val secretGenerator: SecretGenerator,
     private val oAuthConfigurationProvider: OAuthConfigurationProvider,
-    private val enterpriseService: EnterpriseService,
     private val featureFlagService: FeatureFlagService,
-    private val clientEnterpriseHook: ClientEnterpriseHook,
     private val unusedSessionPathsCleaner: UnusedSessionPathsCleaner,
-    private val httpClientFactory: HttpClient.Factory,
 ) : MatrixAuthenticationService {
     // Passphrase which will be used for new sessions. Existing sessions will use the passphrase
     // stored in the SessionData.
@@ -214,15 +208,7 @@ class RustMatrixAuthenticationService(
                     deviceId = null,
                     additionalScopes = emptyList(),
                 )
-                // We may need to tweak the MAS URL in an enterprise implementation.
-                val httpClient = httpClientFactory.create(homeserverUrl = client.homeserver(), serverName = client.server())
                 val url = oAuthAuthorizationData.loginUrl()
-                    .let {
-                        enterpriseService.tweakMasUrl(
-                            url = it,
-                            httpClient = httpClient,
-                        )
-                    }
                 pendingOAuthAuthorizationData = oAuthAuthorizationData
                 OAuthDetails(url)
             }.mapFailure { failure ->
@@ -367,9 +353,6 @@ class RustMatrixAuthenticationService(
         // Any throwable, including CancellationException, is rethrown after the client is destroyed, so we suppress the warning
         @Suppress("SuspendFunSwallowedCancellation")
         try {
-            // Apply enterprise hooks to the newly created client as soon as possible
-            clientEnterpriseHook(matrixClient)
-
             // Start the sync service to ensure that the client receives the encryption updates we'll wait for next.
             matrixClient.syncService.startSync()
 

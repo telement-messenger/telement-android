@@ -29,7 +29,6 @@ setupDependencyInjection()
 
 dependencies {
     implementation(projects.appconfig)
-    implementation(projects.features.enterprise.api)
     implementation(projects.features.preferences.api)
     implementation(projects.libraries.core)
     implementation(projects.libraries.androidutils)
@@ -50,7 +49,6 @@ dependencies {
     api(projects.features.login.api)
 
     testCommonDependencies(libs, true)
-    testImplementation(projects.features.enterprise.test)
     testImplementation(projects.features.preferences.test)
     testImplementation(projects.libraries.preferences.test)
     testImplementation(projects.libraries.matrix.test)
