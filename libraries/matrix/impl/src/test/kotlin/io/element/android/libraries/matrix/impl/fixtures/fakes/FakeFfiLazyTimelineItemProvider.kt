@@ -18,8 +18,10 @@ import org.matrix.rustcomponents.sdk.ShieldState
 class FakeFfiLazyTimelineItemProvider(
     private val debugInfo: EventTimelineItemDebugInfo = anEventTimelineItemDebugInfo(),
     private val shieldsState: ShieldState = ShieldState.None,
+    private val latestJsonResult: () -> String? = { null }, // Telement: the event JSON Telement reads beyond the SDK
 ) : LazyTimelineItemProvider(NoHandle) {
     override fun getShields(strict: Boolean) = shieldsState
     override fun debugInfo() = debugInfo
     override fun getSendHandle(): SendHandle? = null
+    override fun latestJson(): String? = latestJsonResult()
 }

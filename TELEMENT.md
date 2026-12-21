@@ -203,6 +203,11 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   upstream's features through `allFeaturesImpl`.
 - `:telement:appconfig` holds Telement's constants, as upstream's `:appconfig` does. `:telement:libraries:ui-strings`
   holds Telement's English strings, read through `TelementStrings` as upstream's are through `CommonStrings`.
+- `:telement:libraries:wire` holds the names Telement reads and writes on the wire beyond Element's
+  ([TL-DAT-016](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/data-protocol.md#tl-dat-016-telement-wire-keys-index))
+  and the readers of raw event JSON that use them, with no Matrix code. Upstream modules call them where the Rust SDK
+  doesn't read a field: the timeline through `RawMessageContent` (`libraries/matrix/impl/…/telement/timeline/`), which
+  asks for an item's latest JSON once, and only for the kinds of items that need it.
 - Upstream checks that list `io.element.android` packages also cover `dev.hloth.telement`: the screenshot tests' preview
   scan (`tests/uitests/…/ComposablePreviewProvider.kt`), and Kover's instrumented classes and Metro exclusions
   (`plugins/src/main/kotlin/extension/KoverExtension.kt`, which leaves out `:telement:appconfig` as it leaves out
@@ -476,6 +481,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - The Rust SDK's Sentry client is compiled into `libmatrix_sdk_ffi.so` (sdk-android). It stays off because the app
   passes no `SentryConfig` (`RustTracingService.kt`); removing it needs Telement's own SDK build (TL-FND-016). An
   upstream merge that passes the SDK a Sentry DSN again must drop it.
+- `m.circle` (TL-DAT-009) is read in the timeline only. The Rust SDK gives reply quotes and the chat list's latest
+  message without their JSON, so there a video note flagged only with `m.circle` is an ordinary video until ruma reads
+  the stable key.
 
 ## Decision log
 
@@ -528,6 +536,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-20 | Android ticks a parity entry's box once the entry is merged and tested on `main`.                                                                                  | [Parity legend][parity-legend]                                    |
 | 2026-12-20 | iOS questions wait for an iOS port: icon variants and room emoticons in reactions. Android adds no room emoticons to its reaction picker.                          | [Q10, Q42][pg-questions]; TL-FND-008, TL-STK-021                  |
 | 2026-12-21 | Element's `LICENSE-COMMERCIAL` is removed from Android and Desktop; upstream's file headers are left as they are.                                                  | [License](#license); TL-FND-013                                   |
+| 2026-12-21 | Fields the Rust SDK doesn't read come from each video item's latest JSON, read once; an edit counts by its `m.new_content`.                                        | TL-DAT-009                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

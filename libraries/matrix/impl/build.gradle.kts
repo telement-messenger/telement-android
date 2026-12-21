@@ -52,6 +52,8 @@ dependencies {
     implementation(projects.libraries.sessionStorage.api)
     implementation(projects.libraries.workmanager.api)
     implementation(projects.services.toolbox.api)
+    // Telement: readers of what the SDK doesn't parse in events (TL-DAT-009)
+    implementation(projects.telement.libraries.wire)
     api(projects.libraries.matrix.api)
     implementation(projects.libraries.core)
     implementation(variantOf(libs.jna) { artifactType("aar") })

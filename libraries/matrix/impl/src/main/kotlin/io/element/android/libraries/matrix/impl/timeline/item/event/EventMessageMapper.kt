@@ -110,6 +110,7 @@ class EventMessageMapper {
                 formattedCaption = type.content.formattedCaption?.map(),
                 source = type.content.source.map(),
                 info = type.content.info?.map(),
+                isCircle = type.content.circle, // Telement: MSC4546's unstable flag, which the SDK reads (TL-DAT-009)
             )
         }
         is RustMessageType.Location -> {
@@ -163,6 +164,7 @@ class EventMessageMapper {
                     formattedCaption = type.content.formattedCaption?.map(),
                     source = type.content.source.map(),
                     info = type.content.info?.map(),
+                    isCircle = type.content.circle,
                 )
             )
         }

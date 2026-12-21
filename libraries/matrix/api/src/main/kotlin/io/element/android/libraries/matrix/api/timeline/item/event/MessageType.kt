@@ -81,7 +81,8 @@ data class VideoMessageType(
     override val caption: String?,
     override val formattedCaption: FormattedBody?,
     val source: MediaSource,
-    val info: VideoInfo?
+    val info: VideoInfo?,
+    val isCircle: Boolean = false, // Telement: a round video message, by MSC4546's flag (TL-DAT-009)
 ) : MessageTypeWithAttachment
 
 data class FileMessageType(

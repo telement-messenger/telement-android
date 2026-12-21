@@ -1,0 +1,35 @@
+/*
+ * Copyright 2026 Viktor Shchelochkov
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package dev.hloth.telement.libraries.wire
+
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+object EventJson {
+    /**
+     * The content an event's JSON shows: an edit's `m.new_content`, as a message shows its latest edit, else the event's
+     * own content. Null when the JSON isn't an event.
+     */
+    fun latestContent(eventJson: String): JsonObject? {
+        val event = parse(eventJson) as? JsonObject ?: return null
+        val content = event["content"] as? JsonObject ?: return null
+        val relation = content["m.relates_to"] as? JsonObject
+        val newContent = content["m.new_content"] as? JsonObject
+        return if (relation?.get("rel_type").stringOrNull() == "m.replace" && newContent != null) newContent else content
+    }
+
+    private fun parse(json: String): JsonElement? {
+        return try {
+            Json.parseToJsonElement(json)
+        } catch (ignored: SerializationException) {
+            null
+        }
+    }
+}
