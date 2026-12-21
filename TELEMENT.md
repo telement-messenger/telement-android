@@ -481,9 +481,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - The Rust SDK's Sentry client is compiled into `libmatrix_sdk_ffi.so` (sdk-android). It stays off because the app
   passes no `SentryConfig` (`RustTracingService.kt`); removing it needs Telement's own SDK build (TL-FND-016). An
   upstream merge that passes the SDK a Sentry DSN again must drop it.
-- `m.circle` (TL-DAT-009) and legacy MSC2516 voice messages (TL-DAT-010) are read in the timeline only. The Rust SDK
-  gives reply quotes and the chat list's latest message without their JSON, so there a video note flagged only with
-  `m.circle` is an ordinary video, and a legacy voice message an audio file, until ruma reads those keys.
+- `m.circle` (TL-DAT-009), legacy MSC2516 voice messages (TL-DAT-010) and the stable `m.location` and `m.asset` of
+  shared locations (TL-ROM-022) are read in the timeline only. The Rust SDK gives reply quotes and the chat list's latest
+  message without their JSON, so there a video note flagged only with `m.circle` is an ordinary video, a legacy voice
+  message an audio file, and a location with only stable names the sender's position, until ruma reads those names.
 
 ## Decision log
 
@@ -536,7 +537,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-20 | Android ticks a parity entry's box once the entry is merged and tested on `main`.                                                                                  | [Parity legend][parity-legend]                                    |
 | 2026-12-20 | iOS questions wait for an iOS port: icon variants and room emoticons in reactions. Android adds no room emoticons to its reaction picker.                          | [Q10, Q42][pg-questions]; TL-FND-008, TL-STK-021                  |
 | 2026-12-21 | Element's `LICENSE-COMMERCIAL` is removed from Android and Desktop; upstream's file headers are left as they are.                                                  | [License](#license); TL-FND-013                                   |
-| 2026-12-21 | Fields the Rust SDK doesn't read come from each video and audio item's latest JSON, read once; an edit counts by its `m.new_content`.                              | TL-DAT-009, TL-DAT-010                                            |
+| 2026-12-21 | Fields the Rust SDK doesn't read come from each video, audio and location item's latest JSON, read once; an edit counts by its `m.new_content`.                    | TL-DAT-009, TL-DAT-010, TL-ROM-022                                |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

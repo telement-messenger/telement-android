@@ -11,10 +11,12 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.media.AudioDetails
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.api.room.location.AssetType
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
@@ -32,12 +34,14 @@ import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelin
 import io.element.android.tests.testutils.lambda.lambdaError
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
+import org.matrix.rustcomponents.sdk.LocationContent
 import org.matrix.rustcomponents.sdk.MsgLikeContent
 import org.matrix.rustcomponents.sdk.MsgLikeKind
 import org.matrix.rustcomponents.sdk.TimelineItemContent
 import org.matrix.rustcomponents.sdk.UnstableVoiceContent
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import org.matrix.rustcomponents.sdk.AssetType as RustAssetType
 import org.matrix.rustcomponents.sdk.MessageContent as RustMessageContent
 import org.matrix.rustcomponents.sdk.MessageType as RustMessageType
 
@@ -194,6 +198,67 @@ class RawMessageContentTest {
         )
         assertThat(content.messageType()).isInstanceOf(VoiceMessageType::class.java)
     }
+
+    @Test
+    fun `a location with only MSC3488's stable names is read from them`() {
+        val content = mapItem(
+            rustMessageType = aRustLocation(),
+            latestJson = {
+                anEvent(
+                    """
+                    {
+                        "msgtype": "m.location",
+                        "body": "Location",
+                        "geo_uri": "geo:51.5,-0.12",
+                        "m.location": {"uri": "geo:48.85,2.35", "description": "Paris"},
+                        "m.asset": {"type": "m.pin"}
+                    }
+                    """.trimIndent()
+                )
+            },
+        )
+        assertThat(content.messageType()).isEqualTo(
+            LocationMessageType(body = "Location", geoUri = "geo:48.85,2.35", description = "Paris", assetType = AssetType.PIN)
+        )
+    }
+
+    @Test
+    fun `a location's unstable names win over the stable ones`() {
+        val content = mapItem(
+            rustMessageType = aRustLocation(description = "London", asset = RustAssetType.SENDER),
+            latestJson = {
+                anEvent(
+                    """
+                    {
+                        "msgtype": "m.location",
+                        "body": "Location",
+                        "geo_uri": "geo:51.5,-0.12",
+                        "org.matrix.msc3488.location": {"uri": "geo:51.5,-0.12", "description": "London"},
+                        "org.matrix.msc3488.asset": {"type": "m.self"},
+                        "m.location": {"uri": "geo:48.85,2.35", "description": "Paris"},
+                        "m.asset": {"type": "m.pin"}
+                    }
+                    """.trimIndent()
+                )
+            },
+        )
+        assertThat(content.messageType()).isEqualTo(
+            LocationMessageType(body = "Location", geoUri = "geo:51.5,-0.12", description = "London", assetType = AssetType.SENDER)
+        )
+    }
+
+    @Test
+    fun `a location with an unknown asset type has an unknown asset`() {
+        val content = mapItem(
+            rustMessageType = aRustLocation(),
+            latestJson = { anEvent("""{"msgtype": "m.location", "body": "Location", "geo_uri": "geo:51.5,-0.12", "m.asset": {"type": "m.custom"}}""") },
+        )
+        assertThat((content.messageType() as LocationMessageType).assetType).isEqualTo(AssetType.UNKNOWN)
+    }
+
+    private fun aRustLocation(description: String? = null, asset: RustAssetType = RustAssetType.SENDER) = RustMessageType.Location(
+        content = LocationContent(body = "Location", geoUri = "geo:51.5,-0.12", description = description, zoomLevel = null, asset = asset)
+    )
 
     private fun mapItem(rustMessageType: RustMessageType, latestJson: () -> String?): EventContent {
         return mapper.map(

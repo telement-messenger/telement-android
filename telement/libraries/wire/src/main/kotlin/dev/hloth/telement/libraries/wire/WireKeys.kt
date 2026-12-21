@@ -26,4 +26,16 @@ object WireKeys {
 
     /** MSC1767's audio part of a voice message: its duration and waveform (TL-DAT-010). */
     const val AUDIO = "org.matrix.msc1767.audio"
+
+    /** MSC3488's location part of a static location, which Element writes (TL-ROM-022). */
+    const val LOCATION_UNSTABLE = "org.matrix.msc3488.location"
+
+    /** MSC3488's stable location part, read too (TL-ROM-022). */
+    const val LOCATION = "m.location"
+
+    /** MSC3488's asset part of a static location, which Element writes (TL-ROM-022). */
+    const val LOCATION_ASSET_UNSTABLE = "org.matrix.msc3488.asset"
+
+    /** MSC3488's stable asset part, read too (TL-ROM-022). */
+    const val LOCATION_ASSET = "m.asset"
 }
