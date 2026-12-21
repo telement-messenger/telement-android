@@ -246,8 +246,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 
 - Telement Android as a whole is AGPL-3.0-only ([TL-FND-013](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-013-license-and-third-party-notices)):
   upstream's files are `AGPL-3.0-only OR LicenseRef-Element-Commercial`. `LICENSE` is the AGPL-3.0 text;
-  `LICENSE-GPL-3.0` (copied from Desktop) is for the GPL-3.0 option of Telement's own files; `LICENSE-COMMERCIAL`
-  stays, as upstream's headers name it.
+  `LICENSE-GPL-3.0` (copied from Desktop) is for the GPL-3.0 option of Telement's own files; Element's
+  `LICENSE-COMMERCIAL` is removed, as its option covers only agreements with Element; upstream's headers still name it.
 - `KonsistLicenseTest` accepts upstream's header or Telement's ([header forms](#commits-tags-and-upstream-contributions)).
   A file with Telement's header has exactly one and no `Element Creations Ltd.` line.
 - Android Studio inserts Telement's header in new files: `.idea/copyright/Telement.xml` is the default profile in
@@ -527,6 +527,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-20 | New groups keep Element's order: name, topic, privacy, then invites.                                                                                               | [Q45][pg-questions]; TL-ROM-020                                   |
 | 2026-12-20 | Android ticks a parity entry's box once the entry is merged and tested on `main`.                                                                                  | [Parity legend][parity-legend]                                    |
 | 2026-12-20 | iOS questions wait for an iOS port: icon variants and room emoticons in reactions. Android adds no room emoticons to its reaction picker.                          | [Q10, Q42][pg-questions]; TL-FND-008, TL-STK-021                  |
+| 2026-12-21 | Element's `LICENSE-COMMERCIAL` is removed from Android and Desktop; upstream's file headers are left as they are.                                                  | [License](#license); TL-FND-013                                   |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions
