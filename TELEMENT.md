@@ -69,7 +69,7 @@ git merge-tree --write-tree --name-only main vX.Y.Z   # preview conflicting file
 git merge --no-ff -S299E9A450132A28C -m "Merge upstream vX.Y.Z" vX.Y.Z
 ```
 
-Then build and test with the [local build](#local-builds) settings: `:app:assembleGplayDebug`, `:tests:konsist:test`
+Then build and test as [BUILDING.md](./BUILDING.md) describes: `:app:assembleGplayDebug`, `:tests:konsist:test`
 and the unit tests of the modules Telement changed.
 
 - Set `TelementVersion.RELEASE_NUMBER` back to 1 (see [versions](#versions-and-release-tags)).
@@ -147,24 +147,6 @@ of commits whose history references LFS objects missing locally doesn't fail.
   name; `git push --tags` would also push every upstream tag to origin.
 - Element's release scripts (`tools/release/release.sh`, `releaseV2.sh`, `gplay_release.sh`) publish to Element's Play
   listing and write Element's fastlane changelogs. Don't run them.
-
-## Local builds
-
-Use JDK 21 (here from Homebrew) and keep Gradle within the machine's memory, one Gradle invocation at a time:
-
-```sh
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
-./gradlew --max-workers=4 -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-    -Pkotlin.daemon.jvmargs=-Xmx2g --console=plain <tasks>
-./gradlew --stop   # when done
-```
-
-Until Telement's own maps are built (see [known gaps](#known-gaps)), maps use Element X's MapTiler client, which needs a
-MapTiler key that never goes in git: the environment variables `ELEMENT_ANDROID_MAPTILER_API_KEY`,
-`ELEMENT_ANDROID_MAPTILER_LIGHT_MAP_ID` and `ELEMENT_ANDROID_MAPTILER_DARK_MAP_ID`, or `services.maptiler.apikey`,
-`services.maptiler.lightMapId` and `services.maptiler.darkMapId` in `local.properties`. Without a key, the timeline shows
-a blurred placeholder for locations and location sharing is hidden. Telement ships no MapTiler key
-([TL-FND-011](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-011-build-time-keys-kept-out-of-git)).
 
 ## CI
 
@@ -473,7 +455,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   new Element X app.") becomes "Unsupported call. Ask if the caller can use Element Call."; the "Element Default" and
   "Element Fade" notification sounds become "Telement default" and "Telement fade".
 - Maps still use Element X's MapTiler client and show only in builds with a MapTiler key (see
-  [local builds](#local-builds)). Telement's maps take the homeserver's advertised tile server (`m.tile_server` in
+  [BUILDING.md](./BUILDING.md)). Telement's maps take the homeserver's advertised tile server (`m.tile_server` in
   `.well-known`, which Element X doesn't read), else OpenFreeMap, with no key or account (owner, 2026-12-20, TL-FND-009,
   TL-FND-011). Check OpenFreeMap's terms before building them.
 - Upstream strings of features Telement removed stay in `localazy.xml`, which Telement never edits; nothing uses them
