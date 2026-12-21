@@ -7,12 +7,26 @@
 
 package dev.hloth.telement.libraries.wire
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 
 /** Whether the value is the JSON boolean `true`, not the string `"true"`. */
 internal fun JsonElement?.isTrue(): Boolean = this is JsonPrimitive && !isString && booleanOrNull == true
 
 /** The value as a JSON string, if it is one. */
 internal fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** Whether the value is truthy as JavaScript, and so Element, tells it: anything but `false`, `0`, `""`, `null` or nothing. */
+internal fun JsonElement?.isTruthy(): Boolean = when (this) {
+    null, JsonNull -> false
+    is JsonPrimitive -> if (isString) content.isNotEmpty() else booleanOrNull ?: doubleOrNull?.let { it != 0.0 } ?: true
+    is JsonArray, is JsonObject -> true
+}
+
+/** The value as a JSON number, if it is one. */
+internal fun JsonElement?.numberOrNull(): Double? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull

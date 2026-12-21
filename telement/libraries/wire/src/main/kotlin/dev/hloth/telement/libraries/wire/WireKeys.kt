@@ -17,4 +17,13 @@ object WireKeys {
 
     /** MSC4546's flag once it is accepted, read too (TL-DAT-009). */
     const val VIDEO_NOTE_STABLE = "m.circle"
+
+    /** MSC3245's mark of a voice message, which Element writes (TL-DAT-010). */
+    const val VOICE = "org.matrix.msc3245.voice"
+
+    /** MSC2516's legacy mark of a voice message, read too (TL-DAT-010). */
+    const val VOICE_LEGACY = "org.matrix.msc2516.voice"
+
+    /** MSC1767's audio part of a voice message: its duration and waveform (TL-DAT-010). */
+    const val AUDIO = "org.matrix.msc1767.audio"
 }

@@ -8,13 +8,18 @@
 package io.element.android.libraries.matrix.impl.telement.timeline
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.media.AudioDetails
+import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
+import io.element.android.libraries.matrix.impl.fixtures.factories.aRustAudioMessageContent
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustEventTimelineItem
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustGalleryItemTypeVideo
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustGalleryMessageContent
@@ -25,10 +30,14 @@ import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiLazyTimeli
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventMessageMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelineItemMapper
 import io.element.android.tests.testutils.lambda.lambdaError
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.matrix.rustcomponents.sdk.MsgLikeContent
 import org.matrix.rustcomponents.sdk.MsgLikeKind
 import org.matrix.rustcomponents.sdk.TimelineItemContent
+import org.matrix.rustcomponents.sdk.UnstableVoiceContent
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import org.matrix.rustcomponents.sdk.MessageContent as RustMessageContent
 import org.matrix.rustcomponents.sdk.MessageType as RustMessageType
 
@@ -106,6 +115,84 @@ class RawMessageContentTest {
             )
         ) as GalleryMessageType
         assertThat((gallery.items.single() as GalleryItemType.Video).content.isCircle).isTrue()
+    }
+
+    @Test
+    fun `audio with the legacy MSC2516 voice mark is a voice message with its waveform`() {
+        val content = mapItem(
+            rustMessageType = RustMessageType.Audio(aRustAudioMessageContent(filename = "Voice message.ogg")),
+            latestJson = {
+                anEvent(
+                    """
+                    {
+                        "msgtype": "m.audio",
+                        "body": "Voice message.ogg",
+                        "org.matrix.msc2516.voice": {},
+                        "org.matrix.msc1767.audio": {"duration": 5230, "waveform": [0, 512, 1024]}
+                    }
+                    """.trimIndent()
+                )
+            },
+        )
+        assertThat(content.messageType()).isEqualTo(
+            VoiceMessageType(
+                filename = "Voice message.ogg",
+                caption = null,
+                formattedCaption = null,
+                source = MediaSource(url = "mxc://server/audio", json = """{"url":"mxc://server/audio"}"""),
+                info = null,
+                details = AudioDetails(duration = 5230.milliseconds, waveform = persistentListOf(0f, 0.5f, 1f)),
+            )
+        )
+    }
+
+    @Test
+    fun `a legacy voice message without an audio part has no waveform`() {
+        val content = mapItem(
+            rustMessageType = RustMessageType.Audio(aRustAudioMessageContent()),
+            latestJson = { anEvent("""{"msgtype": "m.audio", "body": "a.ogg", "org.matrix.msc2516.voice": {}}""") },
+        )
+        assertThat((content.messageType() as VoiceMessageType).details).isNull()
+    }
+
+    @Test
+    fun `a legacy voice message's audio part without a duration takes the file's`() {
+        val audio = MessageContent(
+            body = "a.ogg",
+            inReplyTo = null,
+            isEdited = false,
+            threadInfo = null,
+            type = AudioMessageType(
+                filename = "a.ogg",
+                caption = null,
+                formattedCaption = null,
+                source = MediaSource("mxc://server/audio"),
+                info = AudioInfo(duration = 3.seconds, size = null, mimetype = "audio/ogg"),
+            ),
+        )
+        val json = anEvent("""{"msgtype": "m.audio", "org.matrix.msc2516.voice": true, "org.matrix.msc1767.audio": {"waveform": [256]}}""")
+        val result = RawMessageContent.complete(audio) { json }
+        assertThat((result.messageType() as VoiceMessageType).details).isEqualTo(
+            AudioDetails(duration = 3.seconds, waveform = persistentListOf(0.25f))
+        )
+    }
+
+    @Test
+    fun `audio without a voice mark stays audio`() {
+        val content = mapItem(
+            rustMessageType = RustMessageType.Audio(aRustAudioMessageContent()),
+            latestJson = { anEvent("""{"msgtype": "m.audio", "body": "audio.mp3", "org.matrix.msc2516.voice": false}""") },
+        )
+        assertThat(content.messageType()).isInstanceOf(AudioMessageType::class.java)
+    }
+
+    @Test
+    fun `a voice message the SDK knows doesn't ask for its JSON`() {
+        val content = mapItem(
+            rustMessageType = RustMessageType.Audio(aRustAudioMessageContent(voice = UnstableVoiceContent())),
+            latestJson = { lambdaError() },
+        )
+        assertThat(content.messageType()).isInstanceOf(VoiceMessageType::class.java)
     }
 
     private fun mapItem(rustMessageType: RustMessageType, latestJson: () -> String?): EventContent {
