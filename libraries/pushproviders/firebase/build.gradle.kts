@@ -8,6 +8,7 @@
 
 @file:Suppress("UnstableApiUsage")
 
+import config.telement.firebaseProject
 import extension.setupDependencyInjection
 import extension.testCommonDependencies
 
@@ -22,13 +23,28 @@ android {
         resValues = true
     }
 
+    // Telement: the strings FirebaseApp starts from come from Telement's own project, never from git (TL-FND-011)
+    val firebaseProject = project.firebaseProject()
+    if (firebaseProject != null) {
+        defaultConfig {
+            resValue("string", "project_id", firebaseProject.projectId)
+            resValue("string", "gcm_defaultSenderId", firebaseProject.senderId)
+            resValue("string", "google_api_key", firebaseProject.apiKey)
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            firebaseProject?.let { resValue("string", "google_app_id", it.debugAppId) }
+        }
         getByName("release") {
             consumerProguardFiles("consumer-rules.keep")
+            firebaseProject?.let { resValue("string", "google_app_id", it.releaseAppId) }
         }
         register("nightly") {
             consumerProguardFiles("consumer-rules.keep")
             matchingFallbacks += listOf("release")
+            firebaseProject?.let { resValue("string", "google_app_id", it.nightlyAppId) }
         }
     }
 }

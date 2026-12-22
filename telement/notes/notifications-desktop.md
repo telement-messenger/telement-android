@@ -192,8 +192,8 @@ points them at Telement's gateway, supplies its own Firebase project and APNs ke
 decryption step to the Android receiver and the iOS extension. A build without Firebase (for F-Droid) keeps only
 UnifiedPush. Element X Android sets its pusher `app_id` per build type through `BuildTimeConfig.PUSHER_APP_ID_*`,
 falling back to Element's `im.vector.app.android` (`libraries/push/impl/build.gradle.kts`); Telement sets all three to
-`dev.hloth.telement.android`. There is no interim design: until milestone 2 builds the gateway, Android's push stays
-as Element X has it, its Firebase and UnifiedPush providers untouched
-([open question 46](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions)). So Firebase push doesn't work before milestone 2: matrix.org's
-gateway rejects the unknown `app_id`, and the Firebase project is still Element's. Only UnifiedPush can deliver,
-through its public gateway, on a device with a distributor app.
+`dev.hloth.telement.android`. Element's Firebase project is gone: a Google Play build has Firebase push only with
+Telement's own project (TL-FND-011), else only UnifiedPush, and a session that stored Firebase as its provider
+registers again with the first provider that has a distributor (`DefaultPushService.ensurePusherIsRegistered`). Until
+Telement's gateway runs, UnifiedPush goes through its public gateway, and Firebase's pushers would go to matrix.org's,
+which rejects the unknown `app_id`.

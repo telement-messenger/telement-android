@@ -209,10 +209,9 @@ Priority: P1
       homeserver's `m.tile_server`; without a key it hides location sharing, so Android needs Telement's own key
       (TL-FND-009, TL-FND-011). Not checked on iOS.
 - Element X Android contacts more of Element's services, which a port removes or replaces (TL-DAT-019):
-    - Element's Firebase project `vector-alpha` (sender ID `912726360885`, a `google_app_id`
-      `1:912726360885:android:…` per build type, in `libraries/pushproviders/firebase`) and its gateway
-      `https://matrix.org/_matrix/push/v1/notify`, which Telement's Firebase project and gateway replace in milestone 2
-      (TL-NTF-016); until then push stays as Element X has it;
+    - Element's Firebase project `vector-alpha` (sender ID `912726360885`), now removed: a build has Firebase push only
+      with Telement's own project (BUILDING.md). Its gateway `https://matrix.org/_matrix/push/v1/notify` stays until
+      Telement's gateway replaces it (TL-NTF-016);
     - Firebase App Distribution, to which nightly builds are uploaded (`app/build.gradle.kts`), and Diawi
       (`i.diawi.com`), to which upstream's `.github/workflows/build.yml` uploads pull request builds through
       `tools/diawi/`; delete both, and keep upstream's GitHub workflows from running;

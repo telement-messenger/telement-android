@@ -144,10 +144,9 @@ Priority: P1
   In TL-NTF-016's design, UnifiedPush goes through Telement's gateway too: Element X's default UnifiedPush gateway, the
   public `https://matrix.gateway.unifiedpush.org/_matrix/push/v1/notify` (research §1.2), forwards the homeserver's
   notify body as it is.
-- Until milestone 2 builds the gateway, push stays as Element X has it, with its Firebase and UnifiedPush providers
-  untouched ([open question 46](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions)). Firebase push doesn't work in that time: the pusher
-  `app_id` is already `dev.hloth.telement.android`, which matrix.org's gateway doesn't know, and the Firebase project is
-  still Element's. Only UnifiedPush can deliver, through its public gateway, on a device with a distributor app.
+- Until Telement's gateway runs, only UnifiedPush can deliver, through its public gateway, on a device with a
+  distributor app. Firebase push is built only with Telement's own Firebase project (TL-FND-011); its pushers would
+  still go to matrix.org's gateway, which doesn't know the pusher `app_id` `dev.hloth.telement.android`.
 - GIPHY needs a key per platform (TL-FND-011).
 
 ### TL-FND-011 Build-time keys kept out of git
@@ -162,6 +161,8 @@ Priority: P1
   `ELEMENT_ANDROID_MAPTILER_LIGHT_MAP_ID` and `ELEMENT_ANDROID_MAPTILER_DARK_MAP_ID`, else `services.maptiler.apikey`,
   `services.maptiler.lightMapId` and `services.maptiler.darkMapId` in `local.properties`
   (`features/location/api/build.gradle.kts`).
+- Telement's Firebase project is six more values (`FirebaseProject.kt` in the build plugins, BUILDING.md). Unless all
+  are set, `:libraries:pushproviders:firebase` isn't in the Google Play build.
 - Android and iOS each need their own GIPHY key, and the app's own Telegram `api_id` and `api_hash` from
   my.telegram.org (Telegram-iOS's README asks third-party apps to use their own).
 - Builds without keys must work, with the GIFs tab and the Telegram import off as on Desktop, and on Android without

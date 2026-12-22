@@ -12,6 +12,7 @@ import com.android.build.api.variant.BuildConfigField
 import com.android.build.api.variant.FilterConfiguration.FilterType.ABI
 import com.android.build.gradle.internal.tasks.factory.dependsOn
 import config.BuildTimeConfig
+import config.telement.firebaseProject
 import extension.AssetCopyTask
 import extension.GitBranchNameValueSource
 import extension.GitRevisionValueSource
@@ -31,8 +32,6 @@ plugins {
     id("kotlin-parcelize")
     alias(libs.plugins.licensee)
     alias(libs.plugins.kotlin.serialization)
-    // To be able to update the firebase.xml files, uncomment and build the project
-    // alias(libs.plugins.gms.google.services)
 }
 
 android {
@@ -243,7 +242,8 @@ dependencies {
     implementation(projects.appnav)
     implementation(projects.appconfig)
 
-    if (ModulesConfig.pushProvidersConfig.includeFirebase) {
+    // Google Play builds without Telement's own Firebase project have only UnifiedPush, like the F-Droid ones (TL-NTF-016)
+    if (ModulesConfig.pushProvidersConfig.includeFirebase && project.firebaseProject() != null) {
         "gplayImplementation"(projects.libraries.pushproviders.firebase)
     }
     if (ModulesConfig.pushProvidersConfig.includeUnifiedPush) {

@@ -293,6 +293,13 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   (`BuildTimeConfig.ELEMENT_LINKS_ENABLED`). Deleted files: `tools/adb/deeplink_element.sh`,
   `tools/adb/deeplink_external.sh`.
 - TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
+- TL-NTF-016, TL-DAT-018, TL-FND-011: Element's Firebase project (`vector-alpha`, sender 912726360885) with its keys,
+  and the instructions for updating them. Google Play builds have Firebase push only with Telement's own project
+  (`plugins/src/main/kotlin/config/telement/FirebaseProject.kt`, [BUILDING.md](./BUILDING.md)); without one, a session
+  that registered through Firebase registers again through UnifiedPush, and moves to Firebase in a later build that has
+  the project if it never had a UnifiedPush distributor. Deleted files:
+  `libraries/pushproviders/firebase/src/{main,debug,nightly,release}/res/values/firebase.xml`,
+  `libraries/pushproviders/firebase/README.md`; the `gms_google_services` version catalog entry.
 - TL-DAT-018: the upload of nightly builds to Element's Firebase App Distribution (app IDs
   `1:912726360885:android:e17435e0beb0303000427c` and `…3f7e1fe644d99d5a00427c`): the nightly build type's
   `firebaseAppDistribution` block, the `com.google.firebase.appdistribution` plugin and its version catalog entries.
@@ -454,11 +461,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 
 ## Known gaps
 
-- Push stays as Element X has it until milestone 2 (TL-NTF-016), except that pushers register with Telement's app ID
-  `dev.hloth.telement.android`. The Firebase provider still carries Element's Firebase project (`vector-alpha`, sender
-  912726360885, in `libraries/pushproviders/firebase/src/*/res/values/firebase.xml`) and registers pushers with
-  matrix.org's gateway, which holds credentials only for Element's app IDs, so Firebase push can't reach Telement.
-  UnifiedPush goes through the distributor's gateway or `matrix.gateway.unifiedpush.org`.
+- Push doesn't go through Telement's gateway yet (TL-NTF-016). UnifiedPush goes through the distributor's gateway or
+  `matrix.gateway.unifiedpush.org`. Telement has no Firebase project yet, so Google Play builds have only UnifiedPush; a
+  build with one would register its pushers with matrix.org's gateway, which knows only Element's app IDs.
 - Upstream English strings that name Element's apps stay until Telement's English overrides arrive (TL-FND-019,
   milestone 3), which take the owner's wording (2026-12-20): "Be in your element" (`screen_onboarding_welcome_title`)
   becomes "Welcome to Telement"; `screen_room_timeline_legacy_call` ("Unsupported call. Ask if the caller can use the

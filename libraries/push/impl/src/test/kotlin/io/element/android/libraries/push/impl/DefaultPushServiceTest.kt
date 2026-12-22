@@ -618,6 +618,99 @@ class DefaultPushServiceTest {
             )
     }
 
+    // Telement: Google Play builds without a Firebase project don't have the provider that older ones registered with
+    @Test
+    fun `ensurePusher - if this build doesn't have the session's push provider, another one is registered and stored`() = runTest {
+        val registerLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val distributor = Distributor("aDistributorValue", "aDistributorName")
+        val pushProvider = FakePushProvider(
+            index = 1,
+            name = "UnifiedPush",
+            distributors = listOf(distributor),
+            registerWithResult = registerLambda,
+        )
+        val userPushStore = FakeUserPushStore().apply {
+            setPushProviderName("Firebase")
+        }
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(pushProvider),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "Firebase"),
+            userPushStoreFactory = FakeUserPushStoreFactory(
+                userPushStore = { userPushStore },
+            ),
+        )
+        val result = pushService.ensurePusherIsRegistered(aClientWithVerifiedSession())
+        assertThat(result.isSuccess).isTrue()
+        assertThat(userPushStore.getPushProviderName()).isEqualTo("UnifiedPush")
+        registerLambda.assertions()
+            .isCalledOnce()
+            .with(any(), value(distributor))
+    }
+
+    @Test
+    fun `ensurePusher - a provider that never had a distributor gives way to one that has`() = runTest {
+        val registerLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val distributor = Distributor("Firebase", "Firebase")
+        val userPushStore = FakeUserPushStore().apply {
+            setPushProviderName("UnifiedPush")
+        }
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(
+                aUnifiedPushProviderWithoutDistributor(),
+                FakePushProvider(
+                    index = 0,
+                    name = "Firebase",
+                    distributors = listOf(distributor),
+                    registerWithResult = registerLambda,
+                ),
+            ),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "UnifiedPush"),
+            userPushStoreFactory = FakeUserPushStoreFactory(
+                userPushStore = { userPushStore },
+            ),
+        )
+        val result = pushService.ensurePusherIsRegistered(aClientWithVerifiedSession())
+        assertThat(result.isSuccess).isTrue()
+        assertThat(userPushStore.getPushProviderName()).isEqualTo("Firebase")
+        registerLambda.assertions()
+            .isCalledOnce()
+            .with(any(), value(distributor))
+    }
+
+    @Test
+    fun `ensurePusher - a provider without a distributor stays while no other has one`() = runTest {
+        val userPushStore = FakeUserPushStore().apply {
+            setPushProviderName("UnifiedPush")
+        }
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(
+                aUnifiedPushProviderWithoutDistributor(),
+                FakePushProvider(index = 0, name = "Firebase", distributors = emptyList()),
+            ),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "UnifiedPush"),
+            userPushStoreFactory = FakeUserPushStoreFactory(
+                userPushStore = { userPushStore },
+            ),
+        )
+        val result = pushService.ensurePusherIsRegistered(aClientWithVerifiedSession())
+        assertThat(result.exceptionOrNull()).isInstanceOf(PusherRegistrationFailure.NoDistributorsAvailable::class.java)
+        assertThat(userPushStore.getPushProviderName()).isEqualTo("UnifiedPush")
+    }
+
+    private fun aUnifiedPushProviderWithoutDistributor() = FakePushProvider(
+        index = 1,
+        name = "UnifiedPush",
+        distributors = emptyList(),
+        currentDistributorValue = { null },
+        unregisterWithResult = { Result.success(Unit) },
+    )
+
+    private fun aClientWithVerifiedSession() = FakeMatrixClient(
+        sessionVerificationService = FakeSessionVerificationService(
+            initialSessionVerifiedStatus = SessionVerifiedStatus.Verified
+        ),
+    )
+
     private fun createDefaultPushService(
         testPush: TestPush = FakeTestPush(),
         userPushStoreFactory: UserPushStoreFactory = FakeUserPushStoreFactory(),

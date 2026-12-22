@@ -11,6 +11,11 @@
             android:name="firebase_messaging_installation_id_enabled"
             android:value="true" />
 
+        <!-- Telement: else the app registers with Google at its first start, before sign-in and also for who uses UnifiedPush (TL-NTF-016) -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+
         <!-- Firebase components -->
         <meta-data
             android:name="firebase_analytics_collection_deactivated"
