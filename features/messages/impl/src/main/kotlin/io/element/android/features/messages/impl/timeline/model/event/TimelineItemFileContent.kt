@@ -25,6 +25,7 @@ data class TimelineItemFileContent(
     override val formattedFileSize: String,
     override val fileExtension: String,
     override val mimeType: String,
+    val isSticker: Boolean = false, // Telement: a sticker whose media isn't a picture or a video (TL-DAT-007)
 ) : TimelineItemEventContentWithAttachment {
     override val type: String = "TimelineItemFileContent"
 

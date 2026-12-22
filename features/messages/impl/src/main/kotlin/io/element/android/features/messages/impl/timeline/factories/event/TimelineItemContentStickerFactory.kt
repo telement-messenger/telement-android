@@ -8,8 +8,10 @@
 
 package io.element.android.features.messages.impl.timeline.factories.event
 
+import dev.hloth.telement.libraries.wire.StickerContentReader
 import dev.zacsweers.metro.Inject
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemFileContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.libraries.androidutils.filesize.FileSizeFormatter
 import io.element.android.libraries.core.mimetype.MimeTypes
@@ -32,6 +34,8 @@ class TimelineItemContentStickerFactory(
     }
 
     fun create(content: StickerContent): TimelineItemEventContent {
+        // Telement: a sticker whose media isn't a picture or a video shows as a file, as on Desktop (TL-DAT-007)
+        if (!StickerContentReader.isShownAsSticker(content.info.mimetype, content.info.thumbnailInfo?.mimetype)) return createFile(content)
         val aspectRatio = aspectRatioOf(content.info.width, content.info.height)
 
         return TimelineItemStickerContent(
@@ -49,6 +53,23 @@ class TimelineItemContentStickerFactory(
             aspectRatio = aspectRatio,
             formattedFileSize = fileSizeFormatter.format(content.info.size ?: 0),
             fileExtension = fileExtensionExtractor.extractFromName(content.filename)
+        )
+    }
+
+    private fun createFile(content: StickerContent): TimelineItemFileContent {
+        val fileExtension = fileExtensionExtractor.extractFromName(content.filename)
+        return TimelineItemFileContent(
+            filename = content.filename,
+            fileSize = content.info.size ?: 0L,
+            caption = null,
+            formattedCaption = null,
+            isEdited = false,
+            mediaSource = content.source,
+            thumbnailSource = content.info.thumbnailSource,
+            formattedFileSize = fileSizeFormatter.format(content.info.size ?: 0),
+            fileExtension = fileExtension,
+            mimeType = content.info.mimetype ?: MimeTypes.fromFileExtension(fileExtension),
+            isSticker = true,
         )
     }
 }

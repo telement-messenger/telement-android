@@ -176,6 +176,7 @@ class MessagesFlowNode(
             val thumbnailSource: MediaSource?,
             val canUseOverlay: Boolean,
             val blurHash: String?,
+            val isSticker: Boolean = false, // Telement: a sticker shown as a file opens alone, with no Forward (TL-DAT-007)
         ) : NavTarget
 
         @Parcelize
@@ -393,6 +394,7 @@ class MessagesFlowNode(
                     mediaSource = navTarget.mediaSource,
                     thumbnailSource = navTarget.thumbnailSource,
                     blurHash = navTarget.blurHash,
+                    isSticker = navTarget.isSticker,
                 )
                 val callback = object : MediaViewerEntryPoint.Callback {
                     override fun onDone() {
@@ -966,6 +968,7 @@ class MessagesFlowNode(
             thumbnailSource = thumbnailSource,
             canUseOverlay = canUseOverlay,
             blurHash = content.blurHash(),
+            isSticker = (content as? TimelineItemFileContent)?.isSticker == true,
         )
     }
 

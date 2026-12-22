@@ -189,6 +189,7 @@ class MediaViewerPresenter(
                         },
                         mediaInfo = event.data.mediaInfo,
                         thumbnailSource = event.data.thumbnailSource,
+                        canForward = (inputs as? MediaViewerEntryPoint.Params.RoomMedia)?.isSticker != true, // Telement: TL-DAT-007
                     )
                 }
                 is MediaViewerEvent.ConfirmDelete -> {

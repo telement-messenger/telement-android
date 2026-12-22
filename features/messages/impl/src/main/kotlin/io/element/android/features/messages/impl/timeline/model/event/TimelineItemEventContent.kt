@@ -66,12 +66,13 @@ fun TimelineItemEventContent.canBeForwarded(): Boolean =
     when (this) {
         is TimelineItemTextBasedContent,
         is TimelineItemImageContent,
-        is TimelineItemFileContent,
         is TimelineItemAudioContent,
         is TimelineItemVideoContent,
         is TimelineItemVoiceContent,
         is TimelineItemGalleryContent,
         is TimelineItemAttachmentsContent -> true
+        // Telement: nor can a sticker shown as a file (TL-DAT-007)
+        is TimelineItemFileContent -> !isSticker
         // Live location shares can't be forwarded, the SDK rejects them, so we only show the option for static locations
         // See https://github.com/element-hq/element-x-android/issues/7190
         is TimelineItemLocationContent -> mode is TimelineItemLocationContent.Mode.Static

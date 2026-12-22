@@ -21,6 +21,7 @@ sealed interface MediaBottomSheetState {
         val canDelete: Boolean,
         val mediaInfo: MediaInfo,
         val thumbnailSource: MediaSource?,
+        val canForward: Boolean = true, // Telement: a sticker shown as a file can't be forwarded (TL-DAT-007)
     ) : MediaBottomSheetState
 
     data class DeleteConfirmation(

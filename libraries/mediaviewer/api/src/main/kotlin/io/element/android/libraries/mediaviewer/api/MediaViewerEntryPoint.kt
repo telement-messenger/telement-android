@@ -43,6 +43,7 @@ interface MediaViewerEntryPoint : FeatureEntryPoint {
             val mediaSource: MediaSource,
             val thumbnailSource: MediaSource?,
             val blurHash: String?,
+            val isSticker: Boolean = false, // Telement: a sticker shown as a file, opened alone and with no Forward (TL-DAT-007)
         ) : Params
 
         data class EventGallery(

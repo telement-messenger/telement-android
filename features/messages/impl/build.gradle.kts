@@ -75,6 +75,8 @@ dependencies {
     implementation(libs.matrix.emojibase.bindings)
     implementation(projects.features.knockrequests.api)
     implementation(projects.features.roommembermoderation.api)
+    // Telement: which stickers show as stickers (TL-DAT-007)
+    implementation(projects.telement.libraries.wire)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)

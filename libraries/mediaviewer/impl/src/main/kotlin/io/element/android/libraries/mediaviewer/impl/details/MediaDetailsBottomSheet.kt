@@ -141,13 +141,16 @@ fun MediaDetailsBottomSheet(
                         }
                     )
                 }
-                ListItem(
-                    leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Forward())),
-                    content = { Text(stringResource(CommonStrings.action_forward)) },
-                    onClick = {
-                        onForward(state.eventId)
-                    }
-                )
+                // Telement: only what can be forwarded (TL-DAT-007)
+                if (state.canForward) {
+                    ListItem(
+                        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Forward())),
+                        content = { Text(stringResource(CommonStrings.action_forward)) },
+                        onClick = {
+                            onForward(state.eventId)
+                        }
+                    )
+                }
                 if (state.canDelete) {
                     HorizontalDivider()
                     ListItem(

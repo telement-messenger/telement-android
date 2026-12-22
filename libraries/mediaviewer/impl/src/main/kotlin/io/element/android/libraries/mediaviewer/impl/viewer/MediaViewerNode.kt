@@ -35,6 +35,7 @@ import io.element.android.libraries.mediaviewer.api.local.LocalMediaFactory
 import io.element.android.libraries.mediaviewer.impl.datasource.FocusedTimelineMediaGalleryDataSourceFactory
 import io.element.android.libraries.mediaviewer.impl.datasource.TimelineMediaGalleryDataSource
 import io.element.android.libraries.mediaviewer.impl.model.hasEvent
+import io.element.android.libraries.mediaviewer.impl.viewer.telement.stickerFileDataSource
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 
 @ContributesNode(RoomScope::class)
@@ -83,7 +84,10 @@ class MediaViewerNode(
             )
         is MediaViewerEntryPoint.Params.RoomMedia -> {
             val eventId = inputs.eventId
-            if (eventId == null) {
+            if (inputs.isSticker) {
+                // The media timelines leave stickers out, so a sticker shown as a file opens alone (TL-DAT-007)
+                stickerFileDataSource(inputs, eventId?.let { contentValidationCache[it] } ?: NoopContentValidationState())
+            } else if (eventId == null) {
                 // Local echo, the viewer will not be focused on the item
                 timelineMediaGalleryDataSource
             } else {
