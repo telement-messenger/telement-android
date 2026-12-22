@@ -30,8 +30,12 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.Joined
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.NormalizedMatchRoomName
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
+import io.element.android.libraries.matrix.api.search.MessageSearchPaginationState
 import io.element.android.libraries.matrix.api.search.MessageSearchService
+import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.FakeSdkPendingTask
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
@@ -223,6 +227,132 @@ class GlobalSearchPresenterTest {
             val results = (successState.results.dataOrNull() as GlobalSearchResults.MessageSearchResults).results
             assertThat(results).hasSize(1)
             assertThat(results.first()).isInstanceOf(MessageSearchListItem.Message::class.java)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // Telement: image pack rooms aren't chats (TL-LST-023)
+    @Test
+    fun `present - messages of an image pack room aren't found`() = runTest {
+        val messageSearch = FakeMessageSearch()
+        val presenter = createGlobalSearchPresenter(
+            messageSearchService = FakeMessageSearchService(messageSearch),
+            matrixClient = aMatrixClientWithImagePackRoom(),
+        )
+        presenter.test {
+            awaitItem().searchMessages("A query")
+            testScheduler.advanceUntilIdle()
+
+            messageSearch.emitResults(
+                persistentListOf(
+                    aMessageSearchResult(roomId = A_ROOM_ID_2, eventId = AN_EVENT_ID_2),
+                    aMessageSearchResult(roomId = A_ROOM_ID, eventId = AN_EVENT_ID),
+                )
+            )
+            testScheduler.advanceUntilIdle()
+
+            val successState = consumeItemsUntilPredicate { it.results is AsyncData.Success }.last()
+            val results = (successState.results.dataOrNull() as GlobalSearchResults.MessageSearchResults).results
+            assertThat(results.map { it.roomInfo.id }).containsExactly(A_ROOM_ID)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - when every hit is in an image pack room, there are no results at the end`() = runTest {
+        val messageSearch = FakeMessageSearch(controllablePagination = true)
+        val presenter = createGlobalSearchPresenter(
+            messageSearchService = FakeMessageSearchService(messageSearch),
+            matrixClient = aMatrixClientWithImagePackRoom(),
+        )
+        presenter.test {
+            awaitItem().searchMessages("A query")
+            testScheduler.advanceUntilIdle()
+            messageSearch.emitResults(persistentListOf(aMessageSearchResult(roomId = A_ROOM_ID_2)))
+            testScheduler.advanceUntilIdle()
+            assertThat(messageSearch.paginateCallCount).isEqualTo(1)
+            assertThat(messageSearch.cancelledPaginateCallCount).isEqualTo(0)
+
+            messageSearch.completePagination(endReached = true)
+            testScheduler.advanceUntilIdle()
+            val successState = consumeItemsUntilPredicate { it.results is AsyncData.Success }.last()
+            assertThat((successState.results.dataOrNull() as GlobalSearchResults.MessageSearchResults).results).isEmpty()
+            assertThat(messageSearch.paginateCallCount).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - when every hit on a page is in an image pack room, the next page is loaded`() = runTest {
+        val messageSearch = FakeMessageSearch(controllablePagination = true)
+        val presenter = createGlobalSearchPresenter(
+            messageSearchService = FakeMessageSearchService(messageSearch),
+            matrixClient = aMatrixClientWithImagePackRoom(),
+        )
+        presenter.test {
+            awaitItem().searchMessages("A query")
+            testScheduler.advanceUntilIdle()
+            val hitInImagePackRoom = aMessageSearchResult(roomId = A_ROOM_ID_2, eventId = AN_EVENT_ID_2)
+            messageSearch.emitResults(persistentListOf(hitInImagePackRoom))
+            testScheduler.advanceUntilIdle()
+
+            messageSearch.emitResults(persistentListOf(hitInImagePackRoom, aMessageSearchResult(roomId = A_ROOM_ID, eventId = AN_EVENT_ID)))
+            messageSearch.completePagination(endReached = false)
+            testScheduler.advanceUntilIdle()
+            val successState = consumeItemsUntilPredicate { it.results is AsyncData.Success }.last()
+            val results = (successState.results.dataOrNull() as GlobalSearchResults.MessageSearchResults).results
+            assertThat(results.map { it.roomInfo.id }).containsExactly(A_ROOM_ID)
+            assertThat(messageSearch.paginateCallCount).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a next page that can't be loaded isn't asked for again`() = runTest {
+        val messageSearch = FakeMessageSearch(paginateResult = { Result.failure(IllegalStateException("The index is closed")) })
+        val presenter = createGlobalSearchPresenter(
+            messageSearchService = FakeMessageSearchService(messageSearch),
+            matrixClient = aMatrixClientWithImagePackRoom(),
+        )
+        presenter.test {
+            awaitItem().searchMessages("A query")
+            testScheduler.advanceUntilIdle()
+            messageSearch.emitResults(persistentListOf(aMessageSearchResult(roomId = A_ROOM_ID_2)))
+            testScheduler.advanceUntilIdle()
+            // The SDK's search is idle again after the failure
+            messageSearch.emitPaginationState(MessageSearchPaginationState.Loading)
+            testScheduler.advanceUntilIdle()
+            messageSearch.emitPaginationState(MessageSearchPaginationState.Idle(endReached = false))
+            testScheduler.advanceUntilIdle()
+            assertThat(messageSearch.paginateCallCount).isEqualTo(1)
+            assertThat(expectMostRecentItem().results).isEqualTo(AsyncData.Uninitialized)
+        }
+    }
+
+    private fun GlobalSearchState.searchMessages(query: String) {
+        eventSink(GlobalSearchEvent.UpdateTarget(GlobalSearchTarget.MESSAGES))
+        queryState.edit { append(query) }
+    }
+
+    private fun aMatrixClientWithImagePackRoom() = FakeMatrixClient(
+        searchBackfillService = FakeSearchBackfillService(startSearchBackfillLambda = { Result.success(FakeSdkPendingTask()) }),
+    ).apply {
+        getRoomInfoLambda = { roomId -> Result.success(aRoomInfo(id = roomId).copy(isImagePackRoom = roomId == A_ROOM_ID_2)) }
+    }
+
+    @Test
+    fun `present - an image pack room in the search history isn't listed`() = runTest {
+        val searchHistoryStore = FakeSearchHistoryStore().apply {
+            add(SearchHistoryResult.Room(A_ROOM_ID))
+            add(SearchHistoryResult.Room(A_ROOM_ID_2))
+        }
+        val presenter = createGlobalSearchPresenter(
+            matrixClient = aMatrixClientWithImagePackRoom(),
+            searchHistoryStore = searchHistoryStore,
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { it.history is AsyncData.Success }.last()
+            assertThat(state.history.dataOrNull()).containsExactly(SearchHistoryListItem.Room(A_ROOM_ID, aRoomInfo(id = A_ROOM_ID)))
             cancelAndIgnoreRemainingEvents()
         }
     }

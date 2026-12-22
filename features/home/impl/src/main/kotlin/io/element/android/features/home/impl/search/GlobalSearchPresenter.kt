@@ -32,6 +32,7 @@ import io.element.android.libraries.eventformatter.api.RoomLatestEventFormatter
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
@@ -101,7 +102,7 @@ class GlobalSearchPresenter(
                     when (result) {
                         is SearchHistoryResult.Query -> SearchHistoryListItem.Query(term = result.term)
                         is SearchHistoryResult.Room -> {
-                            val roomInfo = matrixClient.getRoomInfo(result.roomId).getOrNull() ?: return@mapNotNull null
+                            val roomInfo = getChatInfo(result.roomId) ?: return@mapNotNull null
                             SearchHistoryListItem.Room(roomId = result.roomId, roomInfo = roomInfo)
                         }
                     }
@@ -154,6 +155,8 @@ class GlobalSearchPresenter(
                 }
                 GlobalSearchTarget.MESSAGES -> {
                     Timber.d("Message search found ${currentMessageSearch.results.value.size} items")
+                    // A search that can't load its next page isn't asked for it again
+                    var canLoadNextPage = true
                     combine(
                         currentMessageSearch.results,
                         currentMessageSearch.paginationState,
@@ -165,6 +168,7 @@ class GlobalSearchPresenter(
                         // This is an intermediate state, where we received a signal that the current search finished, but the results have not been
                         // received yet.
                         if (paginationState is MessageSearchPaginationState.Idle && !paginationState.endReached && results.isEmpty()) {
+                            canLoadNextPage = true
                             return@collectLatest
                         }
 
@@ -172,7 +176,7 @@ class GlobalSearchPresenter(
                         // result, which can be slow if we have a lot of results. The original order is kept by using `awaitAll()`.
                         val mappedResults = results.map { result ->
                             async(coroutineDispatchers.computation) {
-                                val roomInfo = matrixClient.getRoomInfo(result.roomId).getOrNull() ?: return@async null
+                                val roomInfo = getChatInfo(result.roomId) ?: return@async null
                                 val formattedTimestamp = dateFormatter.format(
                                     timestamp = result.timestamp,
                                     mode = DateFormatterMode.TimeOrDate,
@@ -198,6 +202,19 @@ class GlobalSearchPresenter(
                                 AsyncData.Success(GlobalSearchResults.MessageSearchResults(results = persistentListOf()))
                             }
                             paginationState is MessageSearchPaginationState.Loading -> {
+                                AsyncData.Loading(prevData = searchResults.dataOrNull())
+                            }
+                            // Every hit so far is in an image pack room, so look for chats on the next page
+                            canLoadNextPage -> {
+                                // Not in this block's own job: the page starts with a new state, which cancels this block, and the SDK's
+                                // search doesn't recover from a cancelled page
+                                coroutineScope.launch {
+                                    currentMessageSearch.paginate().onFailure {
+                                        Timber.e(it, "Could not load the next page of the message search")
+                                        canLoadNextPage = false
+                                        searchResults = AsyncData.Uninitialized
+                                    }
+                                }
                                 AsyncData.Loading(prevData = searchResults.dataOrNull())
                             }
                             else -> {
@@ -289,6 +306,11 @@ class GlobalSearchPresenter(
             showLearnMoreBottomSheet = showLearnMoreBottomSheet,
             eventSink = ::handleEvent,
         )
+    }
+
+    // Telement: image pack rooms aren't chats, so neither they nor their messages are found (TL-LST-023)
+    private suspend fun getChatInfo(roomId: RoomId): RoomInfo? {
+        return matrixClient.getRoomInfo(roomId).getOrNull()?.takeUnless { it.isImagePackRoom }
     }
 
     private fun mapMessageContent(
