@@ -89,6 +89,7 @@ import io.element.android.libraries.matrix.impl.search.RustMessageSearchService
 import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
 import io.element.android.libraries.matrix.impl.spaces.RustSpaceService
 import io.element.android.libraries.matrix.impl.sync.RustSyncService
+import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
 import io.element.android.libraries.matrix.impl.user.UserSearchResultMapper
 import io.element.android.libraries.matrix.impl.user.into
@@ -215,6 +216,10 @@ class RustMatrixClient(
         client = innerClient,
         dispatchers = dispatchers,
     )
+
+    // Which rooms hold image packs, for everything that lists, counts or notifies for rooms (TL-LST-023)
+    private val imagePackRoomTypes = ImagePackRoomTypes()
+
     private val notificationProcessSetup = NotificationProcessSetup.SingleProcess(innerSyncService)
     private val innerNotificationClient = runBlocking { innerClient.notificationClient(notificationProcessSetup) }
     override val notificationService = RustNotificationService(sessionId, innerNotificationClient, dispatchers, clock)
@@ -244,6 +249,7 @@ class RustMatrixClient(
         sessionDispatcher = sessionDispatcher,
         roomListFactory = RoomListFactory(
             innerRoomListService = innerRoomListService,
+            imagePackRoomTypes = imagePackRoomTypes,
         ),
         roomSyncSubscriber = roomSyncSubscriber,
     )
@@ -271,7 +277,7 @@ class RustMatrixClient(
         sessionDispatcher = sessionDispatcher,
     )
 
-    private val roomInfoMapper = RoomInfoMapper()
+    private val roomInfoMapper = RoomInfoMapper(imagePackRoomTypes::isImagePackRoom)
 
     private val roomFactory = RustRoomFactory(
         roomListService = roomListService,
@@ -287,6 +293,7 @@ class RustMatrixClient(
         timelineEventFilterFactory = timelineEventFilterFactory,
         roomMembershipObserver = roomMembershipObserver,
         roomInfoMapper = roomInfoMapper,
+        imagePackRoomTypes = imagePackRoomTypes,
         featureFlagService = featureFlagService,
     )
 
@@ -908,6 +915,7 @@ class RustMatrixClient(
     override suspend fun getRoomInfo(roomId: RoomId): Result<RoomInfo?> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerRoomListService.roomOrNull(roomId)?.use { room ->
+                imagePackRoomTypes.check(room)
                 roomInfoMapper.map(room.roomInfo())
             }
         }
@@ -915,7 +923,9 @@ class RustMatrixClient(
 
     override fun getRoomInfoFlow(roomId: RoomId): Flow<Optional<RoomInfo>> {
         return mxCallbackFlow {
-            val roomNotFound = innerRoomListService.roomOrNull(roomId).use { it == null }
+            val roomNotFound = innerRoomListService.roomOrNull(roomId).use { room ->
+                room?.let { imagePackRoomTypes.check(it) } == null
+            }
             if (roomNotFound) {
                 channel.send(Optional.empty())
             }

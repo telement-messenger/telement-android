@@ -25,7 +25,7 @@ object EventJson {
         return if (relation?.get("rel_type").stringOrNull() == "m.replace" && newContent != null) newContent else content
     }
 
-    private fun parse(json: String): JsonElement? {
+    internal fun parse(json: String): JsonElement? {
         return try {
             Json.parseToJsonElement(json)
         } catch (ignored: SerializationException) {

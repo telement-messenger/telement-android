@@ -13,6 +13,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListDynamicEntriesController
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListService
+import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -56,7 +57,7 @@ class RustDynamicRoomListTest {
                 summaries,
                 FakeFfiRoomListService(),
                 coroutineContext = StandardTestDispatcher(testScheduler),
-                roomSummaryFactory = RoomSummaryFactory(),
+                roomSummaryFactory = RoomSummaryFactory(ImagePackRoomTypes()), // Telement: which rooms aren't chats (TL-LST-023)
             ),
             pageSize = 10,
             initialFilter = RoomListFilter.all(),

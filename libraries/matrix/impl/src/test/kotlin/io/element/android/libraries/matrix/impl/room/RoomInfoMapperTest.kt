@@ -26,6 +26,7 @@ import io.element.android.libraries.matrix.test.AN_AVATAR_URL
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ALIAS
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_3
 import io.element.android.libraries.matrix.test.A_USER_ID_6
@@ -231,6 +232,14 @@ class RoomInfoMapperTest {
                 isDm = false,
             )
         )
+    }
+
+    // Telement: the SDK's room info has no room type (TL-LST-023)
+    @Test
+    fun `an image pack room is flagged by its ID`() {
+        val mapper = RoomInfoMapper(isImagePackRoom = { it == A_ROOM_ID })
+        assertThat(mapper.map(aRustRoomInfo(id = A_ROOM_ID.value)).isImagePackRoom).isTrue()
+        assertThat(mapper.map(aRustRoomInfo(id = A_ROOM_ID_2.value)).isImagePackRoom).isFalse()
     }
 
     @Test

@@ -25,11 +25,13 @@ import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomInfo
 import org.matrix.rustcomponents.sdk.RoomInfoListener
 import org.matrix.rustcomponents.sdk.RoomMembersIterator
+import org.matrix.rustcomponents.sdk.RoomStateEvent
 import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.ThreadListService
 import org.matrix.rustcomponents.sdk.Timeline
 import org.matrix.rustcomponents.sdk.TimelineConfiguration
 import uniffi.matrix_sdk.RoomMemberRole
+import uniffi.ruma_events.StateEventType
 
 class FakeFfiRoom(
     private val roomId: RoomId = A_ROOM_ID,
@@ -44,6 +46,7 @@ class FakeFfiRoom(
     // Telement: the receipts for the whole room and for the messages outside threads (TL-LST-014)
     private val markAsReadLambda: (ReceiptType) -> Unit = { lambdaError() },
     private val timelineWithConfigurationLambda: (TimelineConfiguration) -> Timeline = { lambdaError() },
+    private val stateEventsLambda: (StateEventType) -> List<RoomStateEvent> = { emptyList() }, // The room's type (TL-LST-023)
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -74,6 +77,10 @@ class FakeFfiRoom(
     }
 
     override fun threadListService(): ThreadListService = FakeFfiThreadListService()
+
+    override suspend fun stateEvents(eventType: StateEventType): List<RoomStateEvent> {
+        return stateEventsLambda(eventType)
+    }
 
     override suspend fun latestEvent(): LatestEventValue {
         return latestEventLambda()

@@ -56,4 +56,10 @@ object WireKeys {
 
     /** What mautrix bridges say in an image's info about a sticker bridged from another network, read only (TL-DAT-006). */
     const val BRIDGED_STICKER = "fi.mau.bridged_sticker"
+
+    /** MSC4476's type of a room that holds image packs, the only one Telement writes (TL-LST-023). */
+    const val IMAGE_PACK_ROOM_TYPE_UNSTABLE = "com.beeper.image_pack"
+
+    /** MSC4476's stable room type, read too (TL-LST-023). */
+    const val IMAGE_PACK_ROOM_TYPE_STABLE = "m.image_pack"
 }

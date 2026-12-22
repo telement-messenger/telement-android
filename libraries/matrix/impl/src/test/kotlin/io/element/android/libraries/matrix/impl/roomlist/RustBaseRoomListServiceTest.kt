@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListService
 import io.element.android.libraries.matrix.impl.room.RoomSyncSubscriber
+import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -49,6 +50,7 @@ private fun TestScope.createRustRoomListService(
     sessionDispatcher = StandardTestDispatcher(testScheduler),
     roomListFactory = RoomListFactory(
         innerRoomListService = roomListService,
+        imagePackRoomTypes = ImagePackRoomTypes(), // Telement: which rooms aren't chats (TL-LST-023)
     ),
     roomSyncSubscriber = RoomSyncSubscriber(
         roomListService = roomListService,

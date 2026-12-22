@@ -222,8 +222,11 @@ Priority: P1
 Priority: P0
 
 - matrix-rust-sdk's room list filters have no room-type filter, and joined rooms' `RoomInfo` exposes only `is_space`
-  (research §2). Hiding these rooms needs an SDK change (expose the room type or add a filter) or a client-side check
-  of the create event.
+  (research §2). So Telement reads the create event from the SDK's store, once per room and session, before a room's
+  summary is shown (`ImagePackRoomTypes` in `libraries/matrix/impl`), and flags the room as `RoomInfo.isImagePackRoom`.
+  Sliding sync always asks for `m.room.create`, and invites carry it as stripped state; a room without it is a chat.
+  A room that has just arrived in a sync is listed before the SDK saves its state, so a new pack room can show without a
+  name for a moment. It isn't held back, as that could hide a chat whose create event never comes.
 - Apply the same exclusion to every room picker the port has (share, forward, mentions, space management) and to the
   launcher badge count.
 

@@ -12,6 +12,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.impl.room.RoomInfoMapper
+import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.map
 import org.matrix.rustcomponents.sdk.Room
@@ -20,10 +21,12 @@ import uniffi.matrix_sdk_ui.LatestEventValueLocalState
 import org.matrix.rustcomponents.sdk.LatestEventValue as RustLatestEventValue
 
 class RoomSummaryFactory(
+    private val imagePackRoomTypes: ImagePackRoomTypes,
     private val contentMapper: TimelineEventContentMapper = TimelineEventContentMapper(),
-    private val roomInfoMapper: RoomInfoMapper = RoomInfoMapper(),
+    private val roomInfoMapper: RoomInfoMapper = RoomInfoMapper(imagePackRoomTypes::isImagePackRoom),
 ) {
     suspend fun create(room: Room): RoomSummary {
+        imagePackRoomTypes.check(room) // Telement: before the summary is built, so that a synced pack room is flagged from the start (TL-LST-023)
         val roomInfo = roomInfoMapper.map(room.roomInfo())
         val latestEvent = room.latestEvent().use { event ->
             when (event) {

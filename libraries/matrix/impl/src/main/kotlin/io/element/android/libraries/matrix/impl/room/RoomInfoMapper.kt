@@ -35,7 +35,9 @@ import org.matrix.rustcomponents.sdk.RoomInfo as RustRoomInfo
 import org.matrix.rustcomponents.sdk.RoomNotificationMode as RustRoomNotificationMode
 import org.matrix.rustcomponents.sdk.RoomPowerLevels as RustRoomPowerLevels
 
-class RoomInfoMapper {
+class RoomInfoMapper(
+    private val isImagePackRoom: (RoomId) -> Boolean = { false }, // Telement: the SDK doesn't give it (TL-LST-023)
+) {
     fun map(rustRoomInfo: RustRoomInfo): RoomInfo = rustRoomInfo.let {
         return RoomInfo(
             id = RoomId(it.id),
@@ -80,6 +82,7 @@ class RoomInfoMapper {
             privilegedCreatorRole = it.privilegedCreatorsRole,
             isLowPriority = it.isLowPriority,
             activeCallIntentConsensus = it.activeRoomCallConsensusIntent.map(),
+            isImagePackRoom = isImagePackRoom(RoomId(it.id)),
         )
     }
 }

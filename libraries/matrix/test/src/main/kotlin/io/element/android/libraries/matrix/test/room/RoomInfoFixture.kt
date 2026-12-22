@@ -72,6 +72,7 @@ fun aRoomInfo(
     isLowPriority: Boolean = false,
     activeCallIntentConsensus: CallIntentConsensus = CallIntentConsensus.None,
     isDm: Boolean = false,
+    isImagePackRoom: Boolean = false, // Telement: such a room isn't a chat (TL-LST-023)
 ) = RoomInfo(
     id = id,
     name = name,
@@ -111,4 +112,5 @@ fun aRoomInfo(
     isLowPriority = isLowPriority,
     activeCallIntentConsensus = activeCallIntentConsensus,
     isDm = isDm,
+    isImagePackRoom = isImagePackRoom,
 )

@@ -24,6 +24,7 @@ import io.element.android.libraries.matrix.api.roomlist.awaitLoaded
 import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.preview.RoomPreviewInfoMapper
 import io.element.android.libraries.matrix.impl.roomlist.roomOrNull
+import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -58,6 +59,7 @@ class RustRoomFactory(
     private val featureFlagService: FeatureFlagService,
     private val roomMembershipObserver: RoomMembershipObserver,
     private val roomInfoMapper: RoomInfoMapper,
+    private val imagePackRoomTypes: ImagePackRoomTypes,
 ) {
     private val dispatcher = dispatchers.computation.limitedParallelism(1)
     private val mutex = Mutex()
@@ -79,6 +81,7 @@ class RustRoomFactory(
                 return@withContext null
             }
             val room = awaitRoomInRoomList(roomId) ?: return@withContext null
+            imagePackRoomTypes.check(room)
             getBaseRoom(sdkRoom = room, roomInfo = room.roomInfo())
         }
     }
@@ -103,6 +106,7 @@ class RustRoomFactory(
             }
 
             val sdkRoom = awaitRoomInRoomList(roomId) ?: return@withLock null
+            imagePackRoomTypes.check(sdkRoom)
             val roomInfo = sdkRoom.roomInfo()
 
             // Telement: no performance transactions around getting the room and its timeline (TL-DAT-015)

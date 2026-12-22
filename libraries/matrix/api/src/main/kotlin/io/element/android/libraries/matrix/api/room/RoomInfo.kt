@@ -79,6 +79,7 @@ data class RoomInfo(
     val privilegedCreatorRole: Boolean,
     val isLowPriority: Boolean,
     val activeCallIntentConsensus: CallIntentConsensus,
+    val isImagePackRoom: Boolean = false, // Telement: such a room isn't a chat, so it stays hidden (TL-LST-023)
 ) {
     val aliases: List<RoomAlias>
         get() = listOfNotNull(canonicalAlias) + alternativeAliases

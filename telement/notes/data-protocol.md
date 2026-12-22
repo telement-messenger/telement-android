@@ -179,7 +179,7 @@ iOS's send path for timing metadata before release.
 
 Priority: P0
 
-- Keep these names as constants in one module per platform, mirroring `imagePackEvents.ts`.
+- The names are in `WireKeys` (`:telement:libraries:wire`); each arrives with its first reader.
 - Port the JSON fixtures of the Desktop unit tests named in TL-DAT-001 to TL-DAT-011 as golden tests on both
   platforms, so all three clients read and write the same bytes.
 
