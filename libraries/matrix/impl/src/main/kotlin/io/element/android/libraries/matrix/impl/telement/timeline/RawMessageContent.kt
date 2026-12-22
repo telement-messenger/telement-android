@@ -7,8 +7,11 @@
 
 package io.element.android.libraries.matrix.impl.telement.timeline
 
+import dev.hloth.telement.libraries.wire.AnimatedFlags
 import dev.hloth.telement.libraries.wire.EventJson
 import dev.hloth.telement.libraries.wire.SharedLocation
+import dev.hloth.telement.libraries.wire.StickerContentReader
+import dev.hloth.telement.libraries.wire.StickerPackReference
 import dev.hloth.telement.libraries.wire.VideoNote
 import dev.hloth.telement.libraries.wire.VoiceAudio
 import dev.hloth.telement.libraries.wire.VoiceMessage
@@ -20,8 +23,10 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.telement.TelementStickerData
 import io.element.android.libraries.matrix.impl.media.fromMSC3246range
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.JsonObject
@@ -38,10 +43,15 @@ internal object RawMessageContent {
         if (!content.needsRawJson()) return content
         val raw = latestJson()?.let(EventJson::latestContent) ?: return content
         if (content is MessageContent) return content.copy(type = content.type.complete(raw))
+        if (content is StickerContent) return content.copy(telement = raw.toTelementStickerData())
         return content
     }
 
-    private fun EventContent.needsRawJson(): Boolean = this is MessageContent && type.needsRawJson()
+    private fun EventContent.needsRawJson(): Boolean {
+        // The SDK reads only the stable animated flag, and none of Telement's sticker fields
+        if (this is StickerContent) return true
+        return this is MessageContent && type.needsRawJson()
+    }
 
     private fun MessageType.needsRawJson(): Boolean {
         // The SDK reads only MSC4546's unstable flag
@@ -82,5 +92,19 @@ internal object RawMessageContent {
     private fun VoiceAudio.toAudioDetails(info: AudioInfo?) = AudioDetails(
         duration = durationMillis?.milliseconds ?: info?.duration ?: Duration.ZERO,
         waveform = waveform.map { it.toUShort() }.fromMSC3246range().toImmutableList(),
+    )
+
+    private fun JsonObject.toTelementStickerData() = TelementStickerData(
+        isAnimated = (get("info") as? JsonObject)?.let(AnimatedFlags::readAnimatedFlag),
+        packReference = StickerContentReader.readPackReference(this)?.toPackReference(),
+        packLink = StickerContentReader.readPackLink(this),
+    )
+
+    private fun StickerPackReference.toPackReference() = TelementStickerData.PackReference(
+        roomId = roomId,
+        stateKey = stateKey,
+        shortcode = shortcode,
+        via = via.toImmutableList(),
+        snapshotUrl = snapshotUrl,
     )
 }

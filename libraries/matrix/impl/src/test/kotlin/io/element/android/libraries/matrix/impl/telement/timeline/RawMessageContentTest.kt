@@ -19,8 +19,10 @@ import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessag
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.telement.TelementStickerData
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustAudioMessageContent
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustEventTimelineItem
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustGalleryItemTypeVideo
@@ -29,11 +31,13 @@ import io.element.android.libraries.matrix.impl.fixtures.factories.aRustMessageT
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustTimelineItemContentMsgLike
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustVideoMessageContent
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiLazyTimelineItemProvider
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiMediaSource
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventMessageMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelineItemMapper
 import io.element.android.tests.testutils.lambda.lambdaError
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
+import org.matrix.rustcomponents.sdk.ImageInfo
 import org.matrix.rustcomponents.sdk.LocationContent
 import org.matrix.rustcomponents.sdk.MsgLikeContent
 import org.matrix.rustcomponents.sdk.MsgLikeKind
@@ -259,6 +263,103 @@ class RawMessageContentTest {
     private fun aRustLocation(description: String? = null, asset: RustAssetType = RustAssetType.SENDER) = RustMessageType.Location(
         content = LocationContent(body = "Location", geoUri = "geo:51.5,-0.12", description = description, zoomLevel = null, asset = asset)
     )
+
+    @Test
+    fun `a sticker carries its animated flags and pack reference`() {
+        val sticker = """
+            {
+                "body": "😁",
+                "url": "mxc://example.org/grin",
+                "info": {
+                    "w": 256,
+                    "h": 256,
+                    "mimetype": "image/webp",
+                    "is_animated": false,
+                    "org.matrix.msc4230.is_animated": false,
+                    "dev.hloth.telement.emoji": ["😁"]
+                },
+                "m.mentions": {},
+                "com.beeper.msc4459.image_source_packs": {
+                    "mxc://example.org/grin": {
+                        "room_id": "!moods:example.org",
+                        "via": ["example.org", "other.org"],
+                        "state_key": "moods-a1b2c3",
+                        "shortcode": "grin",
+                        "dev.hloth.telement.snapshot": "mxc://example.org/snapshot-7"
+                    }
+                }
+            }
+        """.trimIndent()
+        val content = mapSticker(latestJson = { aSticker(sticker) })
+        assertThat(content.telement).isEqualTo(
+            TelementStickerData(
+                isAnimated = false,
+                packReference = TelementStickerData.PackReference(
+                    roomId = "!moods:example.org",
+                    stateKey = "moods-a1b2c3",
+                    shortcode = "grin",
+                    via = persistentListOf("example.org", "other.org"),
+                    snapshotUrl = "mxc://example.org/snapshot-7",
+                ),
+                packLink = null,
+            )
+        )
+    }
+
+    @Test
+    fun `a bridged sticker carries MSC4230's unstable flag and its pack link`() {
+        val sticker = """
+            {
+                "body": "👍",
+                "url": "mxc://example.org/cat",
+                "info": {
+                    "mimetype": "video/webm",
+                    "org.matrix.msc4230.is_animated": true,
+                    "fi.mau.bridged_sticker": {"network": "telegram", "id": "1", "emoji": "👍", "pack_url": "https://t.me/addstickers/Cats"}
+                }
+            }
+        """.trimIndent()
+        val content = mapSticker(latestJson = { aSticker(sticker) })
+        assertThat(content.telement).isEqualTo(
+            TelementStickerData(isAnimated = true, packReference = null, packLink = "https://t.me/addstickers/Cats")
+        )
+    }
+
+    @Test
+    fun `a sticker without JSON carries nothing of Telement's`() {
+        assertThat(mapSticker(latestJson = { null }).telement).isNull()
+    }
+
+    private fun mapSticker(latestJson: () -> String?): StickerContent {
+        return mapper.map(
+            aRustEventTimelineItem(
+                content = TimelineItemContent.MsgLike(
+                    content = MsgLikeContent(
+                        kind = MsgLikeKind.Sticker(
+                            body = "sticker",
+                            info = ImageInfo(
+                                height = null,
+                                width = null,
+                                mimetype = null,
+                                size = null,
+                                thumbnailInfo = null,
+                                thumbnailSource = null,
+                                blurhash = null,
+                                isAnimated = null,
+                            ),
+                            source = FakeFfiMediaSource("mxc://example.org/grin"),
+                        ),
+                        threadRoot = null,
+                        inReplyTo = null,
+                        threadSummary = null,
+                    ),
+                ),
+                lazyProvider = FakeFfiLazyTimelineItemProvider(latestJsonResult = latestJson),
+            )
+        ).content as StickerContent
+    }
+
+    private fun aSticker(content: String) = $$"""{"type": "m.sticker", "event_id": "$sticker", "content": $$content}"""
 
     private fun mapItem(rustMessageType: RustMessageType, latestJson: () -> String?): EventContent {
         return mapper.map(

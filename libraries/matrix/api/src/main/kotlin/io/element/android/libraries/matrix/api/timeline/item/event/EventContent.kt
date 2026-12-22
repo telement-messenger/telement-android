@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.poll.PollKind
 import io.element.android.libraries.matrix.api.room.location.AssetType
 import io.element.android.libraries.matrix.api.room.location.LiveLocationInfo
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
+import io.element.android.libraries.matrix.api.timeline.item.event.telement.TelementStickerData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 
@@ -42,6 +43,7 @@ data class StickerContent(
     val info: ImageInfo,
     val source: MediaSource,
     val threadInfo: EventThreadInfo?,
+    val telement: TelementStickerData? = null, // Telement: what Telement reads from the event beyond the SDK (TL-DAT-007, TL-DAT-008)
 ) : EventContent {
     val bestDescription: String
         get() = body ?: filename
