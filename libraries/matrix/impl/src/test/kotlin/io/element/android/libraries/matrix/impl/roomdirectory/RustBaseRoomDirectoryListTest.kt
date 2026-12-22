@@ -10,10 +10,13 @@ package io.element.android.libraries.matrix.impl.roomdirectory
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomdirectory.RoomDirectoryList
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomDescription
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomDirectorySearch
+import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
+import io.element.android.libraries.matrix.test.A_ROOM_ID_3
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -78,11 +81,37 @@ class RustBaseRoomDirectoryListTest {
         }
     }
 
+    // Telement: image pack rooms aren't chats (TL-LST-023)
+    @Test
+    fun `a known image pack room is left out, and a later removal still hits the right room`() = runTest {
+        val roomDirectorySearch = FakeFfiRoomDirectorySearch()
+        val sut = createRustRoomDirectoryList(
+            roomDirectorySearch = roomDirectorySearch,
+            isImagePackRoom = { it == A_ROOM_ID },
+        )
+        // Let the mxCallback be ready
+        runCurrent()
+        sut.state.test {
+            roomDirectorySearch.emitResult(
+                listOf(
+                    RoomDirectorySearchEntryUpdate.Append(
+                        listOf(A_ROOM_ID, A_ROOM_ID_2, A_ROOM_ID_3).map { aRustRoomDescription(it.value) }
+                    )
+                )
+            )
+            assertThat(awaitItem().items.map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID_3).inOrder()
+            roomDirectorySearch.emitResult(listOf(RoomDirectorySearchEntryUpdate.Remove(1u)))
+            assertThat(awaitItem().items.map { it.roomId }).containsExactly(A_ROOM_ID_3)
+        }
+    }
+
     private fun TestScope.createRustRoomDirectoryList(
         roomDirectorySearch: RoomDirectorySearch = FakeFfiRoomDirectorySearch(),
+        isImagePackRoom: (RoomId) -> Boolean = { false },
     ) = RustRoomDirectoryList(
         inner = roomDirectorySearch,
         coroutineScope = backgroundScope,
         coroutineContext = StandardTestDispatcher(testScheduler),
+        isImagePackRoom = isImagePackRoom,
     )
 }

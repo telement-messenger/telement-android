@@ -227,6 +227,9 @@ Priority: P0
   Sliding sync always asks for `m.room.create`, and invites carry it as stripped state; a room without it is a chat.
   A room that has just arrived in a sync is listed before the SDK saves its state, so a new pack room can show without a
   name for a moment. It isn't held back, as that could hide a chat whose create event never comes.
+- `RoomListFactory` leaves flagged rooms out of every room list after the SDK's updates are applied, as those address
+  the rooms of the SDK's own list by index, and out of the number of rooms that decides whether the chat list is empty.
+  So every picker built on `RoomListService` leaves them out too.
 - Apply the same exclusion to every room picker the port has (share, forward, mentions, space management) and to the
   launcher badge count.
 

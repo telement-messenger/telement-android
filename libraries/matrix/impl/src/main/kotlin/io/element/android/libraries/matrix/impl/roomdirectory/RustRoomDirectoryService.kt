@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.impl.roomdirectory
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomdirectory.RoomDirectoryList
 import io.element.android.libraries.matrix.api.roomdirectory.RoomDirectoryService
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,8 +18,9 @@ import org.matrix.rustcomponents.sdk.Client
 class RustRoomDirectoryService(
     private val client: Client,
     private val sessionDispatcher: CoroutineDispatcher,
+    private val isImagePackRoom: (RoomId) -> Boolean, // Telement: the SDK gives no room type for directory results (TL-LST-023)
 ) : RoomDirectoryService {
     override fun createRoomDirectoryList(scope: CoroutineScope): RoomDirectoryList {
-        return RustRoomDirectoryList(client.roomDirectorySearch(), scope, sessionDispatcher)
+        return RustRoomDirectoryList(client.roomDirectorySearch(), scope, sessionDispatcher, isImagePackRoom)
     }
 }

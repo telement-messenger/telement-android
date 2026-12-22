@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.impl.roomdirectory
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomdirectory.RoomDirectoryList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ class RustRoomDirectoryList(
     private val inner: RoomDirectorySearch,
     coroutineScope: CoroutineScope,
     private val coroutineContext: CoroutineContext,
+    isImagePackRoom: (RoomId) -> Boolean, // Telement: they aren't chats to join (TL-LST-023)
 ) : RoomDirectoryList {
     private val hasMoreToLoad = MutableStateFlow(true)
     private val processor = RoomDirectorySearchProcessor(coroutineContext)
@@ -79,7 +81,7 @@ class RustRoomDirectoryList(
         combine(hasMoreToLoad, processor.roomDescriptionsFlow) { hasMoreToLoad, items ->
             RoomDirectoryList.SearchResult(
                 hasMoreToLoad = hasMoreToLoad,
-                items = items
+                items = items.filterNot { isImagePackRoom(it.roomId) }
             )
         }
             .flowOn(coroutineContext)

@@ -25,7 +25,8 @@ fun MatrixClient.getRecentlyVisitedRoomInfoFlow(
     for (roomId in recentlyVisitedRooms) {
         getRoom(roomId)?.use { room ->
             val info = room.info()
-            if (predicate(info)) {
+            // Telement: image pack rooms aren't chats (TL-LST-023)
+            if (!info.isImagePackRoom && predicate(info)) {
                 emit(info)
             }
         }

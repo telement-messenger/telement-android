@@ -11,8 +11,9 @@ import io.element.android.libraries.matrix.api.roomlist.DynamicRoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.matrix.rustcomponents.sdk.RoomListDynamicEntriesController
@@ -20,7 +21,8 @@ import org.matrix.rustcomponents.sdk.RoomListDynamicEntriesController
 private const val DEFAULT_ADD_PAGES_COUNT = 3
 
 internal class RustDynamicRoomList(
-    override val summaries: MutableSharedFlow<List<RoomSummary>>,
+    override val summaries: SharedFlow<List<RoomSummary>>, // Telement: the processor's rooms without image pack rooms (TL-LST-023)
+    val imagePackRooms: Flow<List<RoomSummary>>,
     override val loadingState: MutableStateFlow<RoomList.LoadingState>,
     private val processor: RoomSummaryListProcessor,
     override val pageSize: Int,

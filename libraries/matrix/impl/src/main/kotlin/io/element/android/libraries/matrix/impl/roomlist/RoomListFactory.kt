@@ -8,7 +8,6 @@
 
 package io.element.android.libraries.matrix.impl.roomlist
 
-import io.element.android.libraries.matrix.api.roomlist.DynamicRoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.Companion.all
@@ -17,10 +16,16 @@ import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import org.matrix.rustcomponents.sdk.RoomListLoadingState
 import org.matrix.rustcomponents.sdk.RoomListService
 import kotlin.coroutines.CoroutineContext
@@ -41,14 +46,22 @@ internal class RoomListFactory(
         coroutineScope: CoroutineScope,
         initialFilter: RoomListFilter = all(),
         innerProvider: suspend () -> InnerRoomList
-    ): DynamicRoomList {
+    ): RustDynamicRoomList {
         val loadingStateFlow: MutableStateFlow<RoomList.LoadingState> = MutableStateFlow(RoomList.LoadingState.NotLoaded)
         val summariesFlow = MutableSharedFlow<List<RoomSummary>>(replay = 1, extraBufferCapacity = 1)
         // Telement: no performance transactions or error reporting (TL-DAT-015, TL-FND-016)
         val processor = RoomSummaryListProcessor(summariesFlow, innerRoomListService, coroutineContext, roomSummaryFactory)
+        // Image pack rooms are left out only here, as the SDK's updates address the rooms of its own list by index (TL-LST-023)
+        val chatSummariesFlow = summariesFlow
+            .map { summaries -> summaries.filterNot { it.info.isImagePackRoom } }
+            .shareIn(coroutineScope + coroutineContext, SharingStarted.Eagerly, replay = 1)
+        val imagePackRoomsFlow = summariesFlow
+            .map { summaries -> summaries.filter { it.info.isImagePackRoom } }
+            .distinctUntilChanged()
         var innerRoomList: InnerRoomList? = null
         val dynamicRoomList = RustDynamicRoomList(
-            summaries = summariesFlow,
+            summaries = chatSummariesFlow,
+            imagePackRooms = imagePackRoomsFlow,
             loadingState = loadingStateFlow,
             processor = processor,
             pageSize = pageSize,
@@ -72,7 +85,9 @@ internal class RoomListFactory(
                 }.launchIn(this)
 
                 innerRoomList.loadingStateFlow()
-                    .map { it.toLoadingState() }
+                    .combine(imagePackRoomsFlow.onStart { emit(emptyList()) }) { state, imagePackRooms ->
+                        state.toLoadingState(imagePackRoomCount = imagePackRooms.size)
+                    }
                     .onEach {
                         loadingStateFlow.value = it
                     }
@@ -85,9 +100,11 @@ internal class RoomListFactory(
     }
 }
 
-private fun RoomListLoadingState.toLoadingState(): RoomList.LoadingState {
+private fun RoomListLoadingState.toLoadingState(imagePackRoomCount: Int): RoomList.LoadingState {
     return when (this) {
-        is RoomListLoadingState.Loaded -> RoomList.LoadingState.Loaded(maximumNumberOfRooms?.toInt() ?: 0)
+        is RoomListLoadingState.Loaded -> RoomList.LoadingState.Loaded(
+            numberOfRooms = ((maximumNumberOfRooms?.toInt() ?: 0) - imagePackRoomCount).coerceAtLeast(0)
+        )
         RoomListLoadingState.NotLoaded -> RoomList.LoadingState.NotLoaded
     }
 }

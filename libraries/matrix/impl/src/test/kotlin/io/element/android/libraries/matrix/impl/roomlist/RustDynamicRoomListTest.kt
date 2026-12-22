@@ -16,6 +16,7 @@ import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListSe
 import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -52,6 +53,7 @@ class RustDynamicRoomListTest {
         val summaries = MutableSharedFlow<List<RoomSummary>>(replay = 1)
         return RustDynamicRoomList(
             summaries = summaries,
+            imagePackRooms = emptyFlow(),
             loadingState = MutableStateFlow(RoomList.LoadingState.NotLoaded),
             processor = RoomSummaryListProcessor(
                 summaries,

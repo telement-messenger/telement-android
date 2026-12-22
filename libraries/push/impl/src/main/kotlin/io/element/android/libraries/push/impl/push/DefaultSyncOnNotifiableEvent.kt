@@ -82,9 +82,14 @@ class DefaultSyncOnNotifiableEvent(
     private suspend fun syncUsingSession(sessionId: SessionId, requests: List<PushRequest>): Boolean = withTimeoutOrNull(SYNC_TIMEOUT) {
         val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return@withTimeoutOrNull false
 
-        val roomListSummariesFlow = client.roomListService.allRooms.summaries
+        // Telement: the room list leaves out image pack rooms, so watch them too: a push for one may change nothing else (TL-LST-023)
+        val roomListSummariesFlow = combine(
+            client.roomListService.allRooms.summaries,
+            client.roomListService.imagePackRooms,
+        ) { chats, imagePackRooms -> chats + imagePackRooms }
         val currentRoomSummaries = roomListSummariesFlow.first { it.isNotEmpty() }
         val mostRecentRoomIds = currentRoomSummaries
+            .filterNot { it.info.isImagePackRoom }
             .take(MAX_ROOMS_TO_SUBSCRIBE_TO)
             .map { it.roomId }
         client.roomListService.subscribeToVisibleRooms(mostRecentRoomIds)

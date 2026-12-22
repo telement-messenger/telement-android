@@ -65,6 +65,11 @@ interface RoomListService {
     val allRooms: RoomList
 
     /**
+     * The rooms that hold image packs, which no room list has.
+     */
+    val imagePackRooms: Flow<List<RoomSummary>> // Telement: they aren't chats (TL-LST-023)
+
+    /**
      * The sync indicator as a flow.
      */
     val syncIndicator: StateFlow<SyncIndicator>

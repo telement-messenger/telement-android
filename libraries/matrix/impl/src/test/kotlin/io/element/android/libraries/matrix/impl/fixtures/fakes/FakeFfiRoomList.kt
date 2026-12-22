@@ -12,6 +12,7 @@ import io.element.android.tests.testutils.lambda.lambdaError
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.RoomList
 import org.matrix.rustcomponents.sdk.RoomListEntriesListener
+import org.matrix.rustcomponents.sdk.RoomListEntriesUpdate
 import org.matrix.rustcomponents.sdk.RoomListEntriesWithDynamicAdaptersResult
 import org.matrix.rustcomponents.sdk.RoomListLoadingState
 import org.matrix.rustcomponents.sdk.RoomListLoadingStateListener
@@ -23,8 +24,16 @@ class FakeFfiRoomList(
         RoomListLoadingStateResult(state = RoomListLoadingState.NotLoaded, stateStream = FakeFfiTaskHandle())
     },
 ) : RoomList(NoHandle) {
+    private var entriesListener: RoomListEntriesListener? = null
+
     override fun entriesWithDynamicAdapters(pageSize: UInt, listener: RoomListEntriesListener): RoomListEntriesWithDynamicAdaptersResult {
+        entriesListener = listener
         return entriesWithDynamicAdaptersResult()
+    }
+
+    // Telement: for the tests of lists without image pack rooms (TL-LST-023)
+    fun emitEntries(vararg updates: RoomListEntriesUpdate) {
+        entriesListener?.onUpdate(updates.toList())
     }
 
     override fun loadingState(listener: RoomListLoadingStateListener): RoomListLoadingStateResult {

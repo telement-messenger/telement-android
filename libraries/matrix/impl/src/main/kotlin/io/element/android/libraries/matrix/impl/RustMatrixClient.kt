@@ -234,6 +234,7 @@ class RustMatrixClient(
     override val roomDirectoryService = RustRoomDirectoryService(
         client = innerClient,
         sessionDispatcher = sessionDispatcher,
+        isImagePackRoom = imagePackRoomTypes::isImagePackRoom,
     )
 
     override val messageSearchService = RustMessageSearchService(

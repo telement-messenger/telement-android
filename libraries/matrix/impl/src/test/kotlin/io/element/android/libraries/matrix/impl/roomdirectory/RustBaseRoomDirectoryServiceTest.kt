@@ -20,6 +20,7 @@ class RustBaseRoomDirectoryServiceTest {
         val sut = RustRoomDirectoryService(
             client = client,
             sessionDispatcher = StandardTestDispatcher(testScheduler),
+            isImagePackRoom = { false }, // Telement: directory results have no room type (TL-LST-023)
         )
         sut.createRoomDirectoryList(backgroundScope)
     }

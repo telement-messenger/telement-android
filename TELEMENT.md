@@ -500,6 +500,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   thread message, as a client without threads sends (Element X with its default settings, for one). With threads on, the
   Rust SDK looks for the receipt only among the messages outside threads. Opening the chat, or marking it as read here
   or on Desktop, clears it (TL-LST-014).
+- The room directory still lists image pack rooms this device has never synced, as the Rust SDK gives directory results
+  no room type (TL-LST-023). Telement's own pack rooms aren't in the directory (TL-STK-016), so only other clients'
+  public ones show.
 - `m.circle` (TL-DAT-009), legacy MSC2516 voice messages (TL-DAT-010) and the stable `m.location` and `m.asset` of
   shared locations (TL-ROM-022) are read in the timeline only. The Rust SDK gives reply quotes and the chat list's latest
   message without their JSON, so there a video note flagged only with `m.circle` is an ordinary video, a legacy voice

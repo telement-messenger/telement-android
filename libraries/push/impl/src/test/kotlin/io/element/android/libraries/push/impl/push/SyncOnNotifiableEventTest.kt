@@ -13,6 +13,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.sync.SyncState
@@ -25,6 +26,7 @@ import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
@@ -263,6 +265,45 @@ class SyncOnNotifiableEventTest {
 
         assertThat(currentTime).isEqualTo(delayAmount.inWholeMilliseconds)
     }
+
+    // Telement: image pack rooms aren't in the room list (TL-LST-023)
+    @Test
+    fun `when app is in background, the sync ends as soon as an image pack room is updated, and counts as completed`() = runTest {
+        val imagePackRooms = MutableStateFlow(listOf(anImagePackRoom(numUnreadMessages = 0)))
+        val getPendingPushRequestsFlow = lambdaRecorder<SessionId, Instant, MutableStateFlow<List<PushRequest>>> { _, _ ->
+            MutableStateFlow(emptyList())
+        }
+        val subscribedRoomIds = mutableListOf<List<RoomId>>()
+        val sut = createSyncOnNotifiableEvent(
+            client = FakeMatrixClient(
+                syncService = syncService,
+                roomListService = FakeRoomListService(
+                    subscribeToVisibleRoomsLambda = { subscribedRoomIds.add(it) },
+                    allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID)))),
+                    imagePackRooms = imagePackRooms,
+                ),
+            ),
+            appForegroundStateService = FakeAppForegroundStateService(initialForegroundValue = false),
+            pushHistoryService = FakePushHistoryService(getPendingPushRequestsFlow = getPendingPushRequestsFlow),
+        )
+        val delayAmount = 3.seconds
+        launch {
+            delay(delayAmount)
+            imagePackRooms.value = listOf(anImagePackRoom(numUnreadMessages = 1))
+        }
+
+        sut(listOf(notificationRequest))
+
+        assertThat(currentTime).isEqualTo(delayAmount.inWholeMilliseconds)
+        assertThat(subscribedRoomIds).containsExactly(listOf(A_ROOM_ID))
+        // A completed sync isn't repeated within a minute
+        sut(listOf(notificationRequest))
+        assert(getPendingPushRequestsFlow).isCalledOnce()
+    }
+
+    private fun anImagePackRoom(numUnreadMessages: Long) = aRoomSummary(
+        info = aRoomInfo(id = A_ROOM_ID_2, isImagePackRoom = true, numUnreadMessages = numUnreadMessages),
+    )
 
     @Test
     fun `when app is in background, a new sync is skipped if the previous one completed less than a minute ago`() = runTest {
