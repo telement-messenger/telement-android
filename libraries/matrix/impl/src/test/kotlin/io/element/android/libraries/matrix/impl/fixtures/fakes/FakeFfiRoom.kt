@@ -18,12 +18,17 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.matrix.rustcomponents.sdk.LatestEventValue
+import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.NoHandle
+import org.matrix.rustcomponents.sdk.ReceiptType
 import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomInfo
 import org.matrix.rustcomponents.sdk.RoomInfoListener
 import org.matrix.rustcomponents.sdk.RoomMembersIterator
 import org.matrix.rustcomponents.sdk.TaskHandle
+import org.matrix.rustcomponents.sdk.ThreadListService
+import org.matrix.rustcomponents.sdk.Timeline
+import org.matrix.rustcomponents.sdk.TimelineConfiguration
 import uniffi.matrix_sdk.RoomMemberRole
 
 class FakeFfiRoom(
@@ -36,6 +41,9 @@ class FakeFfiRoom(
     private val roomInfo: RoomInfo = aRustRoomInfo(id = roomId.value),
     // Required to use subscribeToRoomInfoUpdates, typically the `backgroundScope` of the test.
     private val testScope: CoroutineScope? = null,
+    // Telement: the receipts for the whole room and for the messages outside threads (TL-LST-014)
+    private val markAsReadLambda: (ReceiptType) -> Unit = { lambdaError() },
+    private val timelineWithConfigurationLambda: (TimelineConfiguration) -> Timeline = { lambdaError() },
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -56,6 +64,16 @@ class FakeFfiRoom(
     override suspend fun roomInfo(): RoomInfo {
         return roomInfo
     }
+
+    override fun membership(): Membership = roomInfo.membership
+
+    override suspend fun markAsRead(receiptType: ReceiptType) = markAsReadLambda(receiptType)
+
+    override suspend fun timelineWithConfiguration(configuration: TimelineConfiguration): Timeline {
+        return timelineWithConfigurationLambda(configuration)
+    }
+
+    override fun threadListService(): ThreadListService = FakeFfiThreadListService()
 
     override suspend fun latestEvent(): LatestEventValue {
         return latestEventLambda()

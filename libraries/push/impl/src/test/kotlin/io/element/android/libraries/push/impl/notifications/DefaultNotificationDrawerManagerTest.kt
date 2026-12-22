@@ -570,6 +570,31 @@ class DefaultNotificationDrawerManagerTest {
     }
 
     @Test
+    fun `clearMessagesForRoomAndThreads cancels the notifications of the room and of its threads`() = runTest {
+        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
+        val threadTag = "$A_ROOM_ID|$A_THREAD_ID"
+        val sut = createDefaultNotificationDrawerManager(
+            notificationDisplayer = FakeNotificationDisplayer(cancelNotificationResult = cancelNotificationResult),
+            activeNotificationsProvider = FakeActiveNotificationsProvider(
+                getAllMessageNotificationsForRoomResult = { _, _ ->
+                    listOf(
+                        aRoomStatusBarNotification(A_ROOM_ID, 1),
+                        mockk<StatusBarNotification> {
+                            every { id } returns 1
+                            every { tag } returns threadTag
+                        },
+                    )
+                },
+            ),
+        )
+        sut.clearMessagesForRoomAndThreads(A_SESSION_ID, A_ROOM_ID)
+        cancelNotificationResult.assertions().isCalledExactly(2).withSequence(
+            listOf(value(A_ROOM_ID.value), value(1)),
+            listOf(value(threadTag), value(1)),
+        )
+    }
+
+    @Test
     fun `clearReadRoomsNotifications cancels notifications of rooms without unread counts`() = runTest {
         val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
         val sut = createClearReadRoomsManager(
@@ -632,7 +657,7 @@ class DefaultNotificationDrawerManagerTest {
     }
 
     @Test
-    fun `clearReadRoomsNotifications cancels thread notifications of rooms without unread counts`() = runTest {
+    fun `clearReadRoomsNotifications keeps thread notifications, as a room's unread counts leave out its threads`() = runTest {
         val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
         val threadTag = "$A_ROOM_ID|$A_THREAD_ID"
         val sut = createClearReadRoomsManager(
@@ -647,7 +672,7 @@ class DefaultNotificationDrawerManagerTest {
         )
         sut.clearReadRoomsNotifications(A_SESSION_ID)
         runCurrent()
-        cancelNotificationResult.assertions().isCalledOnce().with(value(threadTag), value(1))
+        cancelNotificationResult.assertions().isNeverCalled()
     }
 
     @Test

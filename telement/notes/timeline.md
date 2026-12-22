@@ -273,8 +273,15 @@ Priority: P2 (tablets only)
 
 - On phones a thread opens full screen, so no summary is visible beside it; the selected look applies to tablets and
   iPad with the thread beside the chat.
-- Element X keeps threads behind Labs (Android `feature.thread_timeline` defaults to false, iOS `threadsEnabled` to
-  false); a port must turn them on.
+- Element X keeps threads behind Labs (iOS `threadsEnabled` defaults to false); a port must turn them on. Telement
+  Android does in code (`FeatureFlags.Threads`). matrix-rust-sdk (26.12.17) stores threads and their summaries either
+  way; the setting takes thread messages out of the chat's timeline and unread counts, and makes opening the chat send
+  receipts for its main timeline only. For the counts the SDK looks for receipts only among the messages outside threads
+  (`RoomReadReceiptEventFilter`), so an unthreaded receipt on a thread message doesn't count, and clearing the cache
+  doesn't help, as the server returns the same receipt. So Mark as read sends the unthreaded receipt, which covers the
+  threads, and one for the main timeline (`Room.markMainTimelineAsRead`). Once the SDK has matched the main one, it
+  keeps it in the room's info (`ReadReceipts.latest_active`), so it still counts after a restart, although a search of
+  stored receipts would take the unthreaded one first. On a new sign-in the server sends both.
 
 ### TL-TML-030 Editing messages
 

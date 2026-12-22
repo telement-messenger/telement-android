@@ -18,16 +18,13 @@ internal class LabsStatePreviewParam : PreviewParameterProvider<LabsState> {
     override val values: Sequence<LabsState>
         get() = sequenceOf(
             aLabsState(features = aFeatureList()),
-            aLabsState(features = aFeatureList(), isApplyingChanges = true),
         )
 }
 
 internal fun aLabsState(
     features: List<FeatureUiModel> = emptyList(),
-    isApplyingChanges: Boolean = false,
 ) = LabsState(
     features = features.toImmutableList(),
-    isApplyingChanges = isApplyingChanges,
     eventSink = {},
 )
 

@@ -153,6 +153,12 @@ class DefaultNotificationDrawerManager(
         clearSummaryNotificationIfNeeded(sessionId)
     }
 
+    override fun clearMessagesForRoomAndThreads(sessionId: SessionId, roomId: RoomId) {
+        activeNotificationsProvider.getAllMessageNotificationsForRoom(sessionId, roomId)
+            .forEach { notificationDisplayer.cancelNotification(it.tag, it.id) }
+        clearSummaryNotificationIfNeeded(sessionId)
+    }
+
     /**
      * Should be called when the application is currently opened and showing timeline for the given threadId.
      * Used to ignore events related to that thread (no need to display notification) and clean any existing notification on this room.
@@ -189,8 +195,12 @@ class DefaultNotificationDrawerManager(
 
     override fun clearReadRoomsNotifications(sessionId: SessionId) {
         val notifications = activeNotificationsProvider.getNotificationsForSession(sessionId)
+        // Telement: threads are always on and a room's counts leave out their messages, so only the room's own notification
+        // follows them; a thread's goes once the thread is opened or the whole chat is marked as read (TL-NTF-001)
         val notificationsGroupedByRoomId = notifications.mapNotNull {
-            it.tag?.let(NotificationCreator::getMessageNotificationRoomId)?.let { roomId -> roomId to it }
+            it.tag?.let(NotificationCreator::getMessageNotificationRoomId)
+                ?.takeIf { roomId -> it.tag == NotificationCreator.messageTag(roomId, threadId = null) }
+                ?.let { roomId -> roomId to it }
         }
 
         if (notificationsGroupedByRoomId.isEmpty()) return

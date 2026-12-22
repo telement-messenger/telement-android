@@ -14,11 +14,15 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.data.bytes
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.paths.SessionPaths
+import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomInfo
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustUserProfile
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiHomeserverCapabilities
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoom
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiSyncService
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiTimeline
 import io.element.android.libraries.matrix.impl.room.FakeTimelineEventFilterFactory
 import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
 import io.element.android.libraries.matrix.impl.search.workmanager.SearchBackfillRequestBuilder
@@ -26,6 +30,9 @@ import io.element.android.libraries.matrix.test.AN_AVATAR_URL
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_PASSWORD
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
+import io.element.android.libraries.matrix.test.A_ROOM_ID_3
+import io.element.android.libraries.matrix.test.A_ROOM_ID_4
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_NAME
@@ -56,6 +63,7 @@ import org.matrix.rustcomponents.sdk.ClientDelegate
 import org.matrix.rustcomponents.sdk.CreateRoomParameters
 import org.matrix.rustcomponents.sdk.IgnoredUsersListener
 import org.matrix.rustcomponents.sdk.MediaSource
+import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.RoomHistoryVisibility
 import org.matrix.rustcomponents.sdk.StoreSizes
 import org.matrix.rustcomponents.sdk.SyncService
@@ -533,6 +541,41 @@ class RustMatrixClientTest {
         client.assertSessionRestored(setDelegateResult, events, "deactivate")
         client.destroy()
     }
+
+    // Telement: with threads on, the SDK's receipt can leave the messages outside threads unread (TL-LST-014)
+    @Test
+    fun `markAllRoomsAsRead also sends unread rooms a receipt for the messages outside threads`() = runTest {
+        val markedRoomIds = mutableListOf<RoomId>()
+        val client = createRustMatrixClient(
+            client = FakeFfiClient(
+                markAllRoomsAsReadResult = {},
+                roomsResult = {
+                    listOf(
+                        aRustRoomToMarkAsRead(A_ROOM_ID, numUnreadMessages = 1uL) { error("The timeline can't be opened") },
+                        aRustRoomToMarkAsRead(A_ROOM_ID_2, numUnreadMessages = 2uL) { markedRoomIds.add(A_ROOM_ID_2) },
+                        aRustRoomToMarkAsRead(A_ROOM_ID_3, numUnreadMessages = 0uL) { markedRoomIds.add(A_ROOM_ID_3) },
+                        aRustRoomToMarkAsRead(A_ROOM_ID_4, numUnreadMessages = 1uL, membership = Membership.LEFT) { markedRoomIds.add(A_ROOM_ID_4) },
+                    )
+                },
+            )
+        )
+        assertThat(client.markAllRoomsAsRead().isSuccess).isTrue()
+        assertThat(markedRoomIds).containsExactly(A_ROOM_ID_2)
+        client.destroy()
+    }
+
+    private fun aRustRoomToMarkAsRead(
+        roomId: RoomId,
+        numUnreadMessages: ULong,
+        membership: Membership = Membership.JOINED,
+        onMarkAsRead: () -> Unit,
+    ) = FakeFfiRoom(
+        roomId = roomId,
+        roomInfo = aRustRoomInfo(id = roomId.value, numUnreadMessages = numUnreadMessages, membership = membership),
+        timelineWithConfigurationLambda = {
+            FakeFfiTimeline().apply { markAsReadResult = { onMarkAsRead() } }
+        },
+    )
 
     private fun RustMatrixClient.assertSessionRestored(
         setDelegateResult: LambdaOneParamRecorder<ClientDelegate?, Unit>,

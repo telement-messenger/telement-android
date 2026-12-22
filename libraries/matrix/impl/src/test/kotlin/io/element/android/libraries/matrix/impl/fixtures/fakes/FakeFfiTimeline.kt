@@ -8,8 +8,10 @@
 
 package io.element.android.libraries.matrix.impl.fixtures.fakes
 
+import io.element.android.tests.testutils.lambda.lambdaError
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.PaginationStatusListener
+import org.matrix.rustcomponents.sdk.ReceiptType
 import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.Timeline
 import org.matrix.rustcomponents.sdk.TimelineDiff
@@ -48,4 +50,15 @@ class FakeFfiTimeline : Timeline(NoHandle) {
     }
 
     override suspend fun fetchMembers() = Unit
+
+    // Telement: a receipt of its own for the messages outside threads (TL-LST-014)
+    var markAsReadResult: (ReceiptType) -> Unit = { lambdaError() }
+    override suspend fun markAsRead(receiptType: ReceiptType) = markAsReadResult(receiptType)
+
+    var isClosed = false
+        private set
+
+    override fun destroy() {
+        isClosed = true
+    }
 }

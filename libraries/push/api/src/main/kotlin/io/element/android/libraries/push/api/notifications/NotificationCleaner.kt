@@ -35,6 +35,14 @@ interface NotificationCleaner {
     fun clearMessagesForRoom(sessionId: SessionId, roomId: RoomId)
 
     /**
+     * Dismisses the message notifications of one room and of all its threads, as marking a chat as read covers them.
+     *
+     * @param sessionId the session the room belongs to.
+     * @param roomId the room whose notifications are dismissed.
+     */
+    fun clearMessagesForRoomAndThreads(sessionId: SessionId, roomId: RoomId) // Telement: threads are always on (TL-NTF-001)
+
+    /**
      * Dismisses the message notifications of one thread, leaving the rest of the room's notifications in place.
      *
      * @param sessionId the session the room belongs to.

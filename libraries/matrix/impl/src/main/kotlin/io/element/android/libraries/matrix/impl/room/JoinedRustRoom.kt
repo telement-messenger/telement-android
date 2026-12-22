@@ -196,7 +196,8 @@ class JoinedRustRoom(
         val hideThreadedEvents = featureFlagService.isFeatureEnabled(FeatureFlags.Threads)
         val focus = when (createTimelineParams) {
             is CreateTimelineParams.PinnedOnly -> TimelineFocus.PinnedEvents
-            is CreateTimelineParams.MediaOnly -> TimelineFocus.Live(hideThreadedEvents = hideThreadedEvents)
+            // Media and files lists what was sent in threads too, as Desktop does (TL-ROM-002)
+            is CreateTimelineParams.MediaOnly -> TimelineFocus.Live(hideThreadedEvents = false)
             is CreateTimelineParams.Focused -> TimelineFocus.Event(
                 eventId = createTimelineParams.focusedEventId.value,
                 numContextEvents = 50u,

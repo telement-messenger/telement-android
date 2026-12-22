@@ -89,6 +89,7 @@ import io.element.android.libraries.matrix.impl.search.RustMessageSearchService
 import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
 import io.element.android.libraries.matrix.impl.spaces.RustSpaceService
 import io.element.android.libraries.matrix.impl.sync.RustSyncService
+import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
 import io.element.android.libraries.matrix.impl.user.UserSearchResultMapper
 import io.element.android.libraries.matrix.impl.user.into
 import io.element.android.libraries.matrix.impl.user.map
@@ -153,6 +154,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 import org.matrix.rustcomponents.sdk.CreateRoomParameters as RustCreateRoomParameters
+import org.matrix.rustcomponents.sdk.ReceiptType as RustReceiptType
 import org.matrix.rustcomponents.sdk.RoomPreset as RustRoomPreset
 import org.matrix.rustcomponents.sdk.SyncService as ClientSyncService
 
@@ -1021,6 +1023,13 @@ class RustMatrixClient(
     override suspend fun markAllRoomsAsRead(): Result<Unit> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerClient.markAllRoomsAsRead()
+            // Telement: when the newest message is in a thread, the SDK's receipt leaves the chat's own messages unread (TL-LST-014)
+            innerClient.rooms()
+                .filter { it.membership() == Membership.JOINED && it.roomInfo().numUnreadMessages > 0uL }
+                .forEach { room ->
+                    runCatchingExceptions { room.markMainTimelineAsRead(RustReceiptType.READ_PRIVATE) }
+                        .onFailure { Timber.w(it, "Failed to mark the messages outside threads of ${room.id()} as read") }
+                }
         }
     }
 

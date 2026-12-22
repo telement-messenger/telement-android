@@ -653,7 +653,7 @@ class RoomDetailsPresenterTest {
         )
         val clearMessagesForRoomResult = lambdaRecorder<SessionId, RoomId, Unit> { _, _ -> Result.success(Unit) }
         val notificationCleaner = FakeNotificationCleaner(
-            clearMessagesForRoomLambda = clearMessagesForRoomResult,
+            clearMessagesForRoomAndThreadsLambda = clearMessagesForRoomResult,
         )
         val presenter = createRoomDetailsPresenter(
             room = room,
@@ -684,7 +684,7 @@ class RoomDetailsPresenterTest {
         )
         val clearMessagesForRoomResult = lambdaRecorder<SessionId, RoomId, Unit> { _, _ -> Result.success(Unit) }
         val notificationCleaner = FakeNotificationCleaner(
-            clearMessagesForRoomLambda = clearMessagesForRoomResult,
+            clearMessagesForRoomAndThreadsLambda = clearMessagesForRoomResult,
         )
         val presenter = createRoomDetailsPresenter(
             room = room,

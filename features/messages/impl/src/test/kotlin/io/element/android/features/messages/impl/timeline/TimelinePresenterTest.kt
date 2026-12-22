@@ -2066,6 +2066,8 @@ class TimelinePresenterTest {
             initialState = mapOf(
                 FeatureFlags.NewTimelineEventRenderer.key to false,
                 FeatureFlags.TimelineAnimations.key to false,
+                // Telement: threads are always on (TL-FND-001), but here they would only add a state to every test, like the flags above
+                FeatureFlags.Threads.key to false,
             )
         ),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),

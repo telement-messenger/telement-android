@@ -36,6 +36,7 @@ import io.element.android.libraries.matrix.impl.room.powerlevels.RoomPowerLevels
 import io.element.android.libraries.matrix.impl.room.powerlevels.RustRoomPermissions
 import io.element.android.libraries.matrix.impl.room.tombstone.map
 import io.element.android.libraries.matrix.impl.roomdirectory.map
+import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
 import io.element.android.libraries.matrix.impl.timeline.toRustReceiptType
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
 import kotlinx.coroutines.CoroutineScope
@@ -228,6 +229,10 @@ class RustBaseRoom(
     override suspend fun markAsRead(receiptType: ReceiptType): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
             innerRoom.markAsRead(receiptType.toRustReceiptType())
+            // Telement: when the newest message is in a thread, that receipt leaves the chat's own messages unread (TL-LST-014)
+            if (receiptType != ReceiptType.FULLY_READ) {
+                innerRoom.markMainTimelineAsRead(receiptType.toRustReceiptType())
+            }
         }
     }
 

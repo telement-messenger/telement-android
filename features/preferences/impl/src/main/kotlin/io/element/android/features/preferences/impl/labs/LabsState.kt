@@ -13,6 +13,5 @@ import kotlinx.collections.immutable.ImmutableList
 
 data class LabsState(
     val features: ImmutableList<FeatureUiModel>,
-    val isApplyingChanges: Boolean,
     val eventSink: (LabsEvent) -> Unit,
 )

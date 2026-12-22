@@ -272,7 +272,7 @@ class RoomDetailsPresenter(
     }
 
     private fun CoroutineScope.markAsRead() = launch {
-        notificationCleaner.clearMessagesForRoom(client.sessionId, room.roomId)
+        notificationCleaner.clearMessagesForRoomAndThreads(client.sessionId, room.roomId) // Telement: threads are always on (TL-NTF-001)
         room.setUnreadFlag(isUnread = false)
         val receiptType = if (sessionPreferencesStore.isSendPublicReadReceiptsEnabled().first()) {
             ReceiptType.READ

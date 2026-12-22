@@ -77,8 +77,9 @@ enum class FeatureFlags(
         key = "feature.thread_timeline",
         title = "Threads",
         description = "Renders thread messages as a dedicated timeline. Restarting the app is required for this setting to fully take effect.",
-        defaultValue = { false },
-        isFinished = false,
+        // Telement: always on (TL-FND-001)
+        defaultValue = { true },
+        isFinished = true,
         isInLabs = true,
     ),
     MultiAccount(

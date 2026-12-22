@@ -447,6 +447,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `libraries/compound/…/colors/SemanticColorsLightDark.kt`; `libraries/matrix/api/…/MatrixClientBuilder.kt` and
   `network/`, `libraries/matrix/impl/…/RustMatrixClientBuilder.kt` and `network/`,
   `libraries/matrix/test/…/network/` and `accountprovider/`.
+- TL-FND-001, TL-ROM-004: the Threads switch in Labs, with the cache clear and the progress dialog that followed it.
+  Threads are always on (`FeatureFlags.Threads`).
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
@@ -488,6 +490,16 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - The Rust SDK's Sentry client is compiled into `libmatrix_sdk_ffi.so` (sdk-android). It stays off because the app
   passes no `SentryConfig` (`RustTracingService.kt`); removing it needs Telement's own SDK build (TL-FND-016). An
   upstream merge that passes the SDK a Sentry DSN again must drop it.
+- Nothing marks unread threads (TL-ROM-004). A chat with only unread thread messages shows no counter, as on Desktop,
+  but the chat's Threads button and the thread list never show a dot either, as the Rust SDK keeps its unread counts per
+  thread to itself, and there is no "Threads activity". A thread's notification stays until the thread is opened here or
+  the chat is marked as read here, even when the thread was read on another device (TL-NTF-001).
+- The chat list previews a chat's newest message even when it is in a thread, where Desktop previews the newest one
+  outside threads, as the Rust SDK's latest message doesn't say that it is in a thread (TL-LST-006).
+- A chat can show as unread, sometimes with a large count, when its last read receipt covers the whole chat but is on a
+  thread message, as a client without threads sends (Element X with its default settings, for one). With threads on, the
+  Rust SDK looks for the receipt only among the messages outside threads. Opening the chat, or marking it as read here
+  or on Desktop, clears it (TL-LST-014).
 - `m.circle` (TL-DAT-009), legacy MSC2516 voice messages (TL-DAT-010) and the stable `m.location` and `m.asset` of
   shared locations (TL-ROM-022) are read in the timeline only. The Rust SDK gives reply quotes and the chat list's latest
   message without their JSON, so there a video note flagged only with `m.circle` is an ordinary video, a legacy voice

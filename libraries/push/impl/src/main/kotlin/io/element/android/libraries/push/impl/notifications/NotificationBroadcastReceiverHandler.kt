@@ -123,6 +123,8 @@ class NotificationBroadcastReceiverHandler(
         val timeline = if (threadId != null) {
             room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrNull()
         } else {
+            // Telement: with threads on, this timeline's receipt leaves out threads, so the SDK keeps the unread mark (TL-LST-014)
+            room.setUnreadFlag(isUnread = false)
             room.liveTimeline
         }
         timeline?.markAsRead(receiptType)

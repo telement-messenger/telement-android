@@ -9,6 +9,7 @@
 package io.element.android.libraries.push.impl.notifications
 
 import android.content.Intent
+import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -223,8 +224,9 @@ class NotificationBroadcastReceiverHandlerTest : RobolectricTest() {
         val clearMessagesForRoomLambda = lambdaRecorder<SessionId, RoomId, Unit> { _, _ -> }
         val markAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.success(Unit) }
         val timeline = FakeTimeline(markAsReadResult = markAsReadResult)
+        val baseRoom = FakeBaseRoom()
         val joinedRoom = FakeJoinedRoom(
-            baseRoom = FakeBaseRoom(),
+            baseRoom = baseRoom,
             liveTimeline = timeline,
             createTimelineResult = { Result.success(timeline) },
         )
@@ -247,6 +249,34 @@ class NotificationBroadcastReceiverHandlerTest : RobolectricTest() {
             .isCalledOnce()
             .with(value(A_SESSION_ID), value(A_ROOM_ID))
         markAsReadResult.assertions().isCalledOnce().with(value(expectedReceiptType))
+        assertThat(baseRoom.setUnreadFlagCalls).containsExactly(false)
+    }
+
+    // Telement: only marking the whole room as read removes its unread mark (TL-LST-014)
+    @Test
+    fun `Test mark thread as read keeps the room's unread mark`() = runTest {
+        val markAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.success(Unit) }
+        val baseRoom = FakeBaseRoom()
+        val sut = createNotificationBroadcastReceiverHandler(
+            sessionPreferencesStore = FakeSessionPreferencesStoreFactory(
+                getLambda = lambdaRecorder<SessionId, CoroutineScope, SessionPreferencesStore> { _, _ -> InMemorySessionPreferencesStore() },
+            ),
+            joinedRoom = FakeJoinedRoom(
+                baseRoom = baseRoom,
+                createTimelineResult = { Result.success(FakeTimeline(markAsReadResult = markAsReadResult)) },
+            ),
+            notificationCleaner = FakeNotificationCleaner(clearMessagesForThreadLambda = { _, _, _ -> }),
+        )
+        sut.onReceive(
+            createIntent(
+                action = actionIds.markRoomRead,
+                roomId = A_ROOM_ID,
+                threadId = A_THREAD_ID,
+            ),
+        )
+        advanceUntilIdle()
+        markAsReadResult.assertions().isCalledOnce()
+        assertThat(baseRoom.setUnreadFlagCalls).isEmpty()
     }
 
     @Test

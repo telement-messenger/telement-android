@@ -27,7 +27,6 @@ import io.element.android.features.preferences.impl.R
 import io.element.android.libraries.designsystem.atomic.molecules.IconTitleSubtitleMolecule
 import io.element.android.libraries.designsystem.atomic.pages.HeaderFooterPage
 import io.element.android.libraries.designsystem.components.BigIcon
-import io.element.android.libraries.designsystem.components.ProgressDialog
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.list.SwitchListItem
@@ -45,14 +44,7 @@ fun LabsView(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (state.isApplyingChanges) {
-        ProgressDialog()
-    }
-
-    BackHandler(
-        enabled = !state.isApplyingChanges,
-        onBack = onBack,
-    )
+    BackHandler(onBack = onBack) // Telement: no cache clear to wait for, as threads are always on (TL-FND-001)
 
     HeaderFooterPage(
         modifier = modifier
@@ -63,7 +55,7 @@ fun LabsView(
             TopAppBar(
                 titleStr = stringResource(R.string.screen_labs_title),
                 navigationIcon = {
-                    BackButton(onClick = onBack, enabled = !state.isApplyingChanges)
+                    BackButton(onClick = onBack)
                 }
             )
         },

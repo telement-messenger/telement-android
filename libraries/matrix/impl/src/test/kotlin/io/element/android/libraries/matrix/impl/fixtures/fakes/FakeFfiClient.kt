@@ -35,6 +35,7 @@ import org.matrix.rustcomponents.sdk.OAuthConfiguration
 import org.matrix.rustcomponents.sdk.ProfileListener
 import org.matrix.rustcomponents.sdk.PusherIdentifiers
 import org.matrix.rustcomponents.sdk.PusherKind
+import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomDirectorySearch
 import org.matrix.rustcomponents.sdk.Session
 import org.matrix.rustcomponents.sdk.SessionVerificationController
@@ -81,6 +82,9 @@ class FakeFfiClient(
     private val logoutResult: () -> Unit = { lambdaError() },
     private val deactivateAccountResult: (String, Boolean) -> Unit = { _, _ -> lambdaError() },
     private val sessionVerificationController: SessionVerificationController = FakeFfiSessionVerificationController(),
+    // Telement: a receipt of its own for the messages outside threads (TL-LST-014)
+    private val roomsResult: () -> List<Room> = { lambdaError() },
+    private val markAllRoomsAsReadResult: () -> Unit = { lambdaError() },
 ) : Client(NoHandle) {
     override fun userId(): String = userId
     override fun deviceId(): String = deviceId
@@ -119,6 +123,10 @@ class FakeFfiClient(
         subscribeToIgnoredUsersResult(listener)
         return FakeFfiTaskHandle()
     }
+
+    override fun rooms(): List<Room> = roomsResult()
+
+    override suspend fun markAllRoomsAsRead() = markAllRoomsAsReadResult()
 
     override suspend fun isUserStatusSupported(): Boolean = isUserStatusSupportedResult()
 

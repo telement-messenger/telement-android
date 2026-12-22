@@ -16,9 +16,11 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembershipObserver
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevels
+import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.item.event.MembershipChange
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoom
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListService
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiTimeline
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -32,7 +34,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.matrix.rustcomponents.sdk.TimelineFocus
 import uniffi.matrix_sdk.RoomMemberRole
+import org.matrix.rustcomponents.sdk.ReceiptType as RustReceiptType
 
 class RustBaseRoomTest {
     @Test
@@ -141,6 +145,33 @@ class RustBaseRoomTest {
         assertThat(result).isNotNull()
         assertThat(result).isEqualTo(RoomMember.Role.Admin)
 
+        rustBaseRoom.destroy()
+    }
+
+    // Telement: with threads on, one receipt doesn't cover both the threads and the messages outside them (TL-LST-014)
+    @Test
+    fun `markAsRead sends a receipt for the whole room, then one for the messages outside threads`() = runTest {
+        val receipts = mutableListOf<Pair<String, RustReceiptType>>()
+        var timelineFocus: TimelineFocus? = null
+        val mainTimeline = FakeFfiTimeline().apply {
+            markAsReadResult = { receipts.add("main timeline" to it) }
+        }
+        val rustBaseRoom = createRustBaseRoom(
+            innerRoom = FakeFfiRoom(
+                markAsReadLambda = { receipts.add("room" to it) },
+                timelineWithConfigurationLambda = {
+                    timelineFocus = it.focus
+                    mainTimeline
+                },
+            ),
+        )
+        assertThat(rustBaseRoom.markAsRead(ReceiptType.READ_PRIVATE).isSuccess).isTrue()
+        assertThat(receipts).containsExactly(
+            "room" to RustReceiptType.READ_PRIVATE,
+            "main timeline" to RustReceiptType.READ_PRIVATE,
+        ).inOrder()
+        assertThat(timelineFocus).isEqualTo(TimelineFocus.Live(hideThreadedEvents = true))
+        assertThat(mainTimeline.isClosed).isTrue()
         rustBaseRoom.destroy()
     }
 
