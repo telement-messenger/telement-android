@@ -13,8 +13,20 @@ plugins {
 
 android {
     namespace = "dev.hloth.telement.libraries.webmsticker"
+
+    sourceSets {
+        // The device tests decode the unit tests' files.
+        getByName("androidTest").resources.directories.add("src/test/resources")
+    }
 }
 
 dependencies {
+    implementation(libs.coil)
+    implementation(libs.coroutines.core)
+
     testCommonDependencies(libs)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.coroutines.core)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.truth)
 }

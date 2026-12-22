@@ -21,3 +21,6 @@ internal class StickerDecodingException(message: String, cause: Throwable? = nul
 
 /** The phone has no decoder to spare, which says nothing about the file. */
 internal class NoDecoderException(cause: Throwable?) : WebmStickerException("No VP9 decoder is free", cause)
+
+/** A stranger's file may break a decoder in ways nobody foresaw, which counts against the file too. */
+internal fun Exception.toStickerException(): WebmStickerException = this as? WebmStickerException ?: StickerDecodingException("Unexpected error", this)
