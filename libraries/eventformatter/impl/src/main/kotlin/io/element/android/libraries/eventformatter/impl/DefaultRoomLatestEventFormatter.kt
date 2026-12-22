@@ -45,6 +45,8 @@ import io.element.android.libraries.matrix.api.timeline.item.event.UnknownConten
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import io.element.android.libraries.matrix.ui.messages.telement.PlainReplyFallback
+import io.element.android.libraries.matrix.ui.messages.telement.toPlainTextWithoutReplyFallback
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
@@ -135,10 +137,11 @@ class DefaultRoomLatestEventFormatter(
         val message = when (val messageType: MessageType = type) {
             // Doesn't need a prefix
             is EmoteMessageType -> {
-                return "* ${senderDisambiguatedDisplayName.bidiIsolate()} ${messageType.body}"
+                // Telement: without an older client's reply fallback, which the SDK leaves in latest messages (TL-TML-034)
+                return "* ${senderDisambiguatedDisplayName.bidiIsolate()} ${PlainReplyFallback.remove(messageType.body)}"
             }
             is TextMessageType -> {
-                messageType.toPlainText(permalinkParser)
+                messageType.toPlainTextWithoutReplyFallback(permalinkParser)
             }
             is VideoMessageType -> {
                 messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_video))
@@ -172,7 +175,7 @@ class DefaultRoomLatestEventFormatter(
                 messageType.body.prefixWith(sp.getString(CommonStrings.common_gallery))
             }
             is NoticeMessageType -> {
-                messageType.body
+                PlainReplyFallback.remove(messageType.body)
             }
         }
         return message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)

@@ -174,6 +174,33 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
         assertThat(boldSpanStyle.end).isEqualTo(senderName.length + 2)
     }
 
+    // Telement: older clients' plain text reply fallbacks aren't shown (TL-TML-034)
+    @Test
+    @Config(qualifiers = "en")
+    fun `a reply's plain text fallback is not shown`() {
+        val fallback = "> <@alice:example.org> Hello\n> there\n\n"
+        listOf(
+            TextMessageType("${fallback}Hi Alice", null) to "⁨Bob⁩: Hi Alice",
+            NoticeMessageType("${fallback}Hi Alice", null) to "⁨Bob⁩: Hi Alice",
+            EmoteMessageType("> * <@alice:example.org> waves\n\nwaves back", null) to "* ⁨Bob⁩ waves back",
+        ).forEach { (type, expected) ->
+            val message = createLatestEvent(sentByYou = false, senderDisplayName = "Bob", content = MessageContent("", null, false, null, type))
+            assertThat(formatter.format(message, false).toString()).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `a message starting with quotes that are not a reply fallback is shown whole`() {
+        listOf(
+            TextMessageType("> <alice> hi\n> <bob> hello", null) to "⁨Bob⁩: > <alice> hi\n> <bob> hello",
+            TextMessageType("> <@alice:example.org> Hello\n> there", null) to "⁨Bob⁩: > <@alice:example.org> Hello\n> there",
+        ).forEach { (type, expected) ->
+            val message = createLatestEvent(sentByYou = false, senderDisplayName = "Bob", content = MessageContent("", null, false, null, type))
+            assertThat(formatter.format(message, false).toString()).isEqualTo(expected)
+        }
+    }
+
     // region Message contents
 
     @Test

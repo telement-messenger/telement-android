@@ -538,6 +538,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-20 | iOS questions wait for an iOS port: icon variants and room emoticons in reactions. Android adds no room emoticons to its reaction picker.                          | [Q10, Q42][pg-questions]; TL-FND-008, TL-STK-021                  |
 | 2026-12-21 | Element's `LICENSE-COMMERCIAL` is removed from Android and Desktop; upstream's file headers are left as they are.                                                  | [License](#license); TL-FND-013                                   |
 | 2026-12-21 | Fields the Rust SDK doesn't read come from each video, audio and location item's latest JSON, read once; an edit counts by its `m.new_content`.                    | TL-DAT-009, TL-DAT-010, TL-ROM-022                                |
+| 2026-12-21 | Chat list previews and reply quotes drop plain text reply fallbacks (first line starting `> <@` or `> * <@`), reply or not, unless no text would be left.          | TL-TML-034                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

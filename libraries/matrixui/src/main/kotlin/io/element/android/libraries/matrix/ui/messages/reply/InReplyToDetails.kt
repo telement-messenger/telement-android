@@ -30,7 +30,8 @@ import io.element.android.libraries.matrix.api.timeline.item.event.StickerConten
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.UnableToDecryptContent
 import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
-import io.element.android.libraries.matrix.ui.messages.toPlainText
+import io.element.android.libraries.matrix.ui.messages.telement.PlainReplyFallback
+import io.element.android.libraries.matrix.ui.messages.telement.toPlainTextWithoutReplyFallback
 
 @Immutable
 sealed interface InReplyToDetails {
@@ -69,7 +70,9 @@ fun InReplyTo.map(
         textContent = when (content) {
             is MessageContent -> {
                 val messageContent = content as MessageContent
-                (messageContent.type as? TextMessageType)?.toPlainText(permalinkParser = permalinkParser) ?: messageContent.body
+                // Telement: without an older client's reply fallback, which the SDK leaves in quoted messages (TL-TML-034)
+                (messageContent.type as? TextMessageType)?.toPlainTextWithoutReplyFallback(permalinkParser = permalinkParser)
+                    ?: PlainReplyFallback.remove(messageContent.body)
             }
             is StickerContent -> {
                 val stickerContent = content as StickerContent
