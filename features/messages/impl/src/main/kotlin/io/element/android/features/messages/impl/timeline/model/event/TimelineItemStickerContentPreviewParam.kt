@@ -20,21 +20,34 @@ open class TimelineItemStickerContentPreviewParam : PreviewParameterProvider<Tim
             aTimelineItemStickerContent(aspectRatio = 1.0f),
             aTimelineItemStickerContent(aspectRatio = 1.5f),
             aTimelineItemStickerContent(blurhash = null),
+            // Telement: a WebM sticker with a still (TL-STK-013)
+            aTimelineItemStickerContent(
+                aspectRatio = 1.0f,
+                blurhash = null,
+                mediaSource = MediaSource("mxc://example.org/sticker"),
+                thumbnailSource = MediaSource("mxc://example.org/still"),
+                mimeType = MimeTypes.VIDEO_WEBM,
+                fileSize = 200 * 1024L,
+            ),
         )
 }
 
 fun aTimelineItemStickerContent(
     aspectRatio: Float = 0.5f,
     blurhash: String? = A_BLUR_HASH,
+    mediaSource: MediaSource = MediaSource(""),
+    thumbnailSource: MediaSource? = null,
+    mimeType: String = MimeTypes.IMAGE_JPEG,
+    fileSize: Long = 4 * 1024 * 1024L,
 ) = TimelineItemStickerContent(
     filename = "a sticker.gif",
-    fileSize = 4 * 1024 * 1024L,
+    fileSize = fileSize,
     caption = "a body",
     formattedCaption = null,
     isEdited = false,
-    mediaSource = MediaSource(""),
-    thumbnailSource = null,
-    mimeType = MimeTypes.IMAGE_JPEG,
+    mediaSource = mediaSource,
+    thumbnailSource = thumbnailSource,
+    mimeType = mimeType,
     blurhash = blurhash,
     width = null,
     height = 128,

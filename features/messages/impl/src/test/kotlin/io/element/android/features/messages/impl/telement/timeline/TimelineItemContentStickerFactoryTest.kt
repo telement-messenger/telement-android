@@ -75,7 +75,30 @@ class TimelineItemContentStickerFactoryTest {
         assertThat((result as TimelineItemFileContent).mimeType).isEqualTo("video/webm")
     }
 
-    private fun aSticker(mimetype: String?, thumbnailMimetype: String? = null) = aStickerContent(
+    @Test
+    fun `a WebM sticker needs no still to show as a sticker`() {
+        val result = sut.create(aSticker(mimetype = "video/webm")) as TimelineItemStickerContent
+        assertThat(result.preferredMediaSource).isEqualTo(MediaSource("mxc://example.org/cat"))
+        assertThat(result.stillSource).isNull()
+    }
+
+    @Test
+    fun `a video sticker that doesn't play shows its still`() {
+        val still = MediaSource("mxc://example.org/still")
+        val result = sut.create(aSticker(mimetype = "video/mp4", thumbnailMimetype = "image/webp", thumbnailSource = still)) as TimelineItemStickerContent
+        assertThat(result.preferredMediaSource).isEqualTo(still)
+    }
+
+    @Test
+    fun `a video sticker that doesn't play and has no still shows as a file`() {
+        listOf(null, MediaSource(""), MediaSource("mxc://example.org/cat")).forEach { thumbnailSource ->
+            val result = sut.create(aSticker(mimetype = "video/mp4", thumbnailSource = thumbnailSource))
+            assertThat((result as TimelineItemFileContent).isSticker).isTrue()
+            assertThat(result.mimeType).isEqualTo("video/mp4")
+        }
+    }
+
+    private fun aSticker(mimetype: String?, thumbnailMimetype: String? = null, thumbnailSource: MediaSource? = null) = aStickerContent(
         filename = "cat.pdf",
         info = ImageInfo(
             height = 256,
@@ -83,7 +106,7 @@ class TimelineItemContentStickerFactoryTest {
             mimetype = mimetype,
             size = 8192,
             thumbnailInfo = thumbnailMimetype?.let { ThumbnailInfo(height = 256, width = 256, mimetype = it, size = 1024) },
-            thumbnailSource = null,
+            thumbnailSource = thumbnailSource,
             blurhash = null,
         ),
         mediaSource = MediaSource("mxc://example.org/cat"),

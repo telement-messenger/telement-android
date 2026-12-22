@@ -33,6 +33,12 @@ object AnimatedFlags {
     /** Whether a sticker's file is a video, such as the WebM of a Telegram video sticker. */
     fun isVideoSticker(mimetype: String?): Boolean = mimetype?.startsWith("video/") == true
 
+    /** Whether a sticker's file is a WebM video, the only kind of video Telement plays as a sticker (TL-STK-013). */
+    fun isWebmSticker(mimetype: String?): Boolean = mimetype?.substringBefore(';')?.trim() == "video/webm"
+
+    /** Whether a sticker's file is a video Telement doesn't play, so that only its thumbnail can show it. */
+    fun isUnplayableVideoSticker(mimetype: String?): Boolean = isVideoSticker(mimetype) && !isWebmSticker(mimetype)
+
     /** Whether an image of this mimetype may move when its flags don't say. */
     fun mayBeAnimated(mimetype: String?): Boolean = mimetype in maybeAnimatedMimetypes
 }

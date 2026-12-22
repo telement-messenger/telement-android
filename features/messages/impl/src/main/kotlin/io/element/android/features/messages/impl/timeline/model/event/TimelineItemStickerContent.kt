@@ -8,8 +8,11 @@
 
 package io.element.android.features.messages.impl.timeline.model.event
 
+import dev.hloth.telement.libraries.wire.AnimatedFlags
+import io.element.android.features.messages.impl.telement.timeline.isTooLargeToPlay
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
 import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.ui.messages.telement.videoStickerStill
 
 data class TimelineItemStickerContent(
     override val filename: String,
@@ -31,7 +34,17 @@ data class TimelineItemStickerContent(
 ) : TimelineItemEventContentWithAttachment {
     override val type: String = "TimelineItemStickerContent"
 
+    // Telement: a WebM sticker plays over its still, unless it is too large to (TL-STK-013)
+    private val webmStill = if (AnimatedFlags.isWebmSticker(mimeType)) videoStickerStill(mediaSource, thumbnailSource) else null
+
     /* Stickers are supposed to be small images so
-       we allow using the mediaSource (unless the url is empty) */
-    val preferredMediaSource = if (mediaSource.safeUrl.isEmpty()) thumbnailSource else mediaSource
+       we allow using the mediaSource (unless the url is empty, or it is a video that doesn't play as a sticker) */
+    val preferredMediaSource = when {
+        mediaSource.safeUrl.isEmpty() || AnimatedFlags.isUnplayableVideoSticker(mimeType) -> thumbnailSource
+        webmStill != null && isTooLargeToPlay(fileSize) -> webmStill
+        else -> mediaSource
+    }
+
+    /** The picture under a WebM sticker until it plays. */
+    val stillSource: MediaSource? = webmStill.takeUnless { it == preferredMediaSource }
 }

@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline.factories.event
 
+import dev.hloth.telement.libraries.wire.AnimatedFlags
 import dev.hloth.telement.libraries.wire.StickerContentReader
 import dev.zacsweers.metro.Inject
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
@@ -16,6 +17,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.libraries.androidutils.filesize.FileSizeFormatter
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
+import io.element.android.libraries.matrix.ui.messages.telement.videoStickerStill
 import io.element.android.libraries.mediaviewer.api.util.FileExtensionExtractor
 
 @Inject
@@ -35,7 +37,7 @@ class TimelineItemContentStickerFactory(
 
     fun create(content: StickerContent): TimelineItemEventContent {
         // Telement: a sticker whose media isn't a picture or a video shows as a file, as on Desktop (TL-DAT-007)
-        if (!StickerContentReader.isShownAsSticker(content.info.mimetype, content.info.thumbnailInfo?.mimetype)) return createFile(content)
+        if (!isShownAsSticker(content)) return createFile(content)
         val aspectRatio = aspectRatioOf(content.info.width, content.info.height)
 
         return TimelineItemStickerContent(
@@ -54,6 +56,12 @@ class TimelineItemContentStickerFactory(
             formattedFileSize = fileSizeFormatter.format(content.info.size ?: 0),
             fileExtension = fileExtensionExtractor.extractFromName(content.filename)
         )
+    }
+
+    /** A video Telement can't play as a sticker (TL-STK-013) needs a still to show. */
+    private fun isShownAsSticker(content: StickerContent): Boolean {
+        if (!StickerContentReader.isShownAsSticker(content.info.mimetype, content.info.thumbnailInfo?.mimetype)) return false
+        return !AnimatedFlags.isUnplayableVideoSticker(content.info.mimetype) || videoStickerStill(content.source, content.info.thumbnailSource) != null
     }
 
     private fun createFile(content: StickerContent): TimelineItemFileContent {

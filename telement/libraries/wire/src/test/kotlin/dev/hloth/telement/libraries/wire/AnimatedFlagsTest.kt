@@ -31,6 +31,15 @@ class AnimatedFlagsTest {
     }
 
     @Test
+    fun `only WebM is a WebM sticker, with or without its codecs`() {
+        assertThat(AnimatedFlags.isWebmSticker("video/webm")).isTrue()
+        assertThat(AnimatedFlags.isWebmSticker("video/webm; codecs=vp9")).isTrue()
+        listOf(null, "", "video/webm2", "video/mp4", "audio/webm", "image/webp").forEach { mimetype ->
+            assertThat(AnimatedFlags.isWebmSticker(mimetype)).isFalse()
+        }
+    }
+
+    @Test
     fun `a picture sticker moves as its flags say`() {
         assertThat(AnimatedFlags.isAnimatedSticker(mimetype = "image/webp", animatedFlag = false)).isFalse()
         assertThat(AnimatedFlags.isAnimatedSticker(mimetype = "image/jpeg", animatedFlag = true)).isTrue()

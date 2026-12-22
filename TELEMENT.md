@@ -203,6 +203,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   upstream's features through `allFeaturesImpl`.
 - `:telement:appconfig` holds Telement's constants, as upstream's `:appconfig` does. `:telement:libraries:ui-strings`
   holds Telement's English strings, read through `TelementStrings` as upstream's are through `CommonStrings`.
+- `:telement:libraries:webmsticker` reads WebM stickers and plays them as a Coil decoder (TL-STK-013). Only a sticker's
+  own request sets it, so that other pictures never take the phone's video decoders.
 - `:telement:libraries:wire` holds the names Telement reads and writes on the wire beyond Element's
   ([TL-DAT-016](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/data-protocol.md#tl-dat-016-telement-wire-keys-index))
   and the readers of raw event JSON that use them, with no Matrix code. Upstream modules call them where the Rust SDK
@@ -485,6 +487,19 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   shared locations (TL-ROM-022) are read in the timeline only. The Rust SDK gives reply quotes and the chat list's latest
   message without their JSON, so there a video note flagged only with `m.circle` is an ordinary video, a legacy voice
   message an audio file, and a location with only stable names the sender's position, until ruma reads those names.
+- WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:
+  the look, the speed and the behavior of the phones' own decoders are unchecked. `MediaCodecVp9DecoderTest` in
+  `:telement:libraries:webmsticker` checks the decoders of a connected phone and is run by hand.
+- At most 6 WebM stickers play at once, 2 on phones with little memory and fewer while pictures come late; the others
+  wait for their turn on their first or last picture. The ones on the screen share 16 MiB for their files and alpha (8
+  on phones with little memory), and those beyond stay on their first picture.
+- A WebM sticker within TL-STK-013's limits still doesn't play when its alpha takes more than 3 MiB compressed, which
+  long or large ones with detailed edges reach, or when a phone needs more than 10 s to load it, 30 s for a long one.
+- Without a still, a WebM sticker shows only its blurhash, if any, where TL-STK-013 asks for its first picture: in the
+  two cases above, when its file is over 1 MiB or 1024px or isn't 8-bit 4:2:0 VP9, and when no decoder of the phone can
+  play it. Android 10 to 13's software decoder takes only even sizes.
+- WebM stickers loop even under the system's reduced motion, and start over when they come back on the screen, where
+  TL-STK-010 lets them resume.
 
 ## Decision log
 
@@ -539,6 +554,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-21 | Element's `LICENSE-COMMERCIAL` is removed from Android and Desktop; upstream's file headers are left as they are.                                                  | [License](#license); TL-FND-013                                   |
 | 2026-12-21 | Fields the Rust SDK doesn't read come from each sticker, video, audio and location item's latest JSON, read once; an edit counts by its `m.new_content`.           | TL-DAT-007 to TL-DAT-010, TL-ROM-022                              |
 | 2026-12-21 | Chat list previews and reply quotes drop plain text reply fallbacks (first line starting `> <@` or `> * <@`), reply or not, unless no text would be left.          | TL-TML-034                                                        |
+| 2026-12-22 | WebM stickers play through Telement's own WebM reader and Android's VP9 decoder, not libvpx. Their alpha is decoded once and kept compressed in memory.            | TL-STK-013                                                        |
+| 2026-12-22 | A video sticker that isn't WebM shows its still, else a file. Transparent stickers lose Element X's white background and their blurhash once they show.            | TL-STK-013                                                        |
+| 2026-12-22 | A received WebM sticker over 1 MiB, 1024px or 600 frames doesn't play; its still shows, else its first picture where that is safe.                                 | TL-STK-013                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

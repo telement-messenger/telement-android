@@ -144,10 +144,13 @@ Priority: P0 (showing them; adding WebM files in the editor is P1)
 
 - Showing these stickers is the interop part: a port that treats `m.sticker` as an image shows them broken.
 - iOS: AVFoundation doesn't play WebM, so a port needs its own VP9 decoder (libvpx or FFmpeg), as Telegram for iOS has.
-- Android: Media3/ExoPlayer reads WebM and MediaCodec decodes VP9, but the alpha channel is a second VP9 stream in
-  `BlockAdditional`; expect to decode it with libvpx and combine it yourself, as Telegram for Android does with its own
-  decoder (verify on devices).
-- Element X Android renders `m.sticker`; whether either Element X app plays a `video/webm` sticker is unchecked.
+- Android: `:telement:libraries:webmsticker` reads the WebM file itself for its alpha, a second VP9 stream in
+  `BlockAdditional`. MediaCodec decodes the alpha once, when the sticker loads, and it stays compressed in memory, so a
+  playing sticker needs one codec instead of two. Unchecked on devices.
+- If two stickers can't hold 24 pictures a second on a cheap phone, or a phone's decoder changes the pictures, replace
+  `MediaCodecVp9Decoder` with libvpx in an isolated process. The rest stays.
+- Element X Android's image loader has no decoder for a `video/webm` sticker. Whether Element X iOS plays one is
+  unchecked.
 
 ### TL-STK-014 Animated TGS stickers converted to video
 
