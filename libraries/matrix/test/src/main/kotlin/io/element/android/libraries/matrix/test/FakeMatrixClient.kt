@@ -141,6 +141,7 @@ class FakeMatrixClient(
     private val isShuttingDownResult: () -> Boolean = { false },
 ) : MatrixClient {
     override val totalUnreadCountFlow = MutableStateFlow(0L)
+    override val chatsUnreadCountFlow: StateFlow<Long> = totalUnreadCountFlow // Telement: a session without image pack rooms (TL-NTF-002)
     var setDisplayNameCalled: Boolean = false
         private set
     var uploadAvatarCalled: Boolean = false

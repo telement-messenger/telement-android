@@ -10,6 +10,7 @@
 
 package io.element.android.libraries.matrix.impl
 
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.data.bytes
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -21,11 +22,15 @@ import io.element.android.libraries.matrix.impl.fixtures.factories.aRustUserProf
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiHomeserverCapabilities
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoom
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomList
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListEntriesWithDynamicAdaptersResult
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListService
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiSyncService
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiTimeline
 import io.element.android.libraries.matrix.impl.room.FakeTimelineEventFilterFactory
 import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
 import io.element.android.libraries.matrix.impl.search.workmanager.SearchBackfillRequestBuilder
+import io.element.android.libraries.matrix.impl.telement.room.aRustRoomCreateEvent
 import io.element.android.libraries.matrix.test.AN_AVATAR_URL
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_PASSWORD
@@ -62,9 +67,11 @@ import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.ClientDelegate
 import org.matrix.rustcomponents.sdk.CreateRoomParameters
 import org.matrix.rustcomponents.sdk.IgnoredUsersListener
+import org.matrix.rustcomponents.sdk.LatestEventValue
 import org.matrix.rustcomponents.sdk.MediaSource
 import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.RoomHistoryVisibility
+import org.matrix.rustcomponents.sdk.RoomListEntriesUpdate
 import org.matrix.rustcomponents.sdk.StoreSizes
 import org.matrix.rustcomponents.sdk.SyncService
 import java.io.File
@@ -575,6 +582,41 @@ class RustMatrixClientTest {
         timelineWithConfigurationLambda = {
             FakeFfiTimeline().apply { markAsReadResult = { onMarkAsRead() } }
         },
+    )
+
+    // Image pack rooms aren't chats (TL-NTF-002)
+    @Test
+    fun `chatsUnreadCountFlow leaves out image pack rooms, and totalUnreadCountFlow keeps them`() = runTest {
+        val allRooms = FakeFfiRoomList(
+            entriesWithDynamicAdaptersResult = { FakeFfiRoomListEntriesWithDynamicAdaptersResult() },
+        )
+        val client = createRustMatrixClient(
+            client = FakeFfiClient(totalUnreadNotifications = 5uL),
+            innerSyncService = FakeFfiSyncService(roomListService = FakeFfiRoomListService(allRoomsResult = { allRooms })),
+        )
+        client.chatsUnreadCountFlow.test {
+            // The room list hasn't loaded yet
+            assertThat(awaitItem()).isEqualTo(5)
+            runCurrent()
+            allRooms.emitEntries(
+                RoomListEntriesUpdate.Append(
+                    listOf(
+                        aRustRoom(A_ROOM_ID, roomType = "m.image_pack", numUnreadNotifications = 2uL),
+                        aRustRoom(A_ROOM_ID_2, roomType = null, numUnreadNotifications = 3uL),
+                    )
+                )
+            )
+            assertThat(awaitItem()).isEqualTo(3)
+        }
+        assertThat(client.totalUnreadCountFlow.value).isEqualTo(5)
+        client.destroy()
+    }
+
+    private fun aRustRoom(roomId: RoomId, roomType: String?, numUnreadNotifications: ULong) = FakeFfiRoom(
+        roomId = roomId,
+        roomInfo = aRustRoomInfo(id = roomId.value, numUnreadNotifications = numUnreadNotifications),
+        latestEventLambda = { LatestEventValue.None },
+        stateEventsLambda = { listOf(aRustRoomCreateEvent(roomType = roomType)) },
     )
 
     private fun RustMatrixClient.assertSessionRestored(

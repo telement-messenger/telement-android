@@ -44,10 +44,12 @@ import org.matrix.rustcomponents.sdk.StoreSizes
 import org.matrix.rustcomponents.sdk.SyncService
 import org.matrix.rustcomponents.sdk.SyncServiceBuilder
 import org.matrix.rustcomponents.sdk.TaskHandle
+import org.matrix.rustcomponents.sdk.TotalUnreadNotificationsListener
 import org.matrix.rustcomponents.sdk.UnableToDecryptDelegate
 import org.matrix.rustcomponents.sdk.UserProfile
 import uniffi.matrix_sdk.SearchBackfillStrategy
 import uniffi.matrix_sdk_base.MediaRetentionPolicy
+import java.time.Duration
 
 class FakeFfiClient(
     private val userId: String = A_USER_ID.value,
@@ -85,6 +87,7 @@ class FakeFfiClient(
     // Telement: a receipt of its own for the messages outside threads (TL-LST-014)
     private val roomsResult: () -> List<Room> = { lambdaError() },
     private val markAllRoomsAsReadResult: () -> Unit = { lambdaError() },
+    private val totalUnreadNotifications: ULong = 0uL, // The total that image pack rooms count toward (TL-NTF-002)
 ) : Client(NoHandle) {
     override fun userId(): String = userId
     override fun deviceId(): String = deviceId
@@ -127,6 +130,13 @@ class FakeFfiClient(
     override fun rooms(): List<Room> = roomsResult()
 
     override suspend fun markAllRoomsAsRead() = markAllRoomsAsReadResult()
+
+    override fun totalUnreadNotifications(): ULong = totalUnreadNotifications
+
+    override fun observeTotalUnreadNotifications(listener: TotalUnreadNotificationsListener, minInterval: Duration): TaskHandle {
+        listener.onUpdate(totalUnreadNotifications)
+        return FakeFfiTaskHandle()
+    }
 
     override suspend fun isUserStatusSupported(): Boolean = isUserStatusSupportedResult()
 

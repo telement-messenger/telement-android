@@ -59,7 +59,7 @@ class HomePresenter(
     override fun present(): HomeState {
         val coroutineScope = rememberCoroutineScope()
         val matrixUser by client.userProfile.collectAsState()
-        val totalUnreadCount by client.totalUnreadCountFlow.collectAsState()
+        val totalUnreadCount by client.chatsUnreadCountFlow.collectAsState() // Telement: without image pack rooms (TL-NTF-002)
         val currentUserAndNeighbors by remember {
             combine(
                 client.userProfile,

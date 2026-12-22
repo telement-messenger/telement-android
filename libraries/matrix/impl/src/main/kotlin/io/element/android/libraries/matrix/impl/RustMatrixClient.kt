@@ -90,6 +90,7 @@ import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
 import io.element.android.libraries.matrix.impl.spaces.RustSpaceService
 import io.element.android.libraries.matrix.impl.sync.RustSyncService
 import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
+import io.element.android.libraries.matrix.impl.telement.room.chatsUnreadCount
 import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
 import io.element.android.libraries.matrix.impl.user.UserSearchResultMapper
 import io.element.android.libraries.matrix.impl.user.into
@@ -117,6 +118,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -124,6 +126,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -368,6 +371,18 @@ class RustMatrixClient(
             scope = sessionCoroutineScope,
             started = SharingStarted.WhileSubscribed(),
             initialValue = runCatchingExceptions { innerClient.totalUnreadNotifications().toLong() }.getOrDefault(0L),
+        )
+
+    // The image pack rooms start out empty, so that the count shows before the room list has loaded
+    override val chatsUnreadCountFlow: StateFlow<Long> =
+        combine(
+            totalUnreadCountFlow,
+            roomListService.imagePackRooms.onStart { emit(emptyList()) },
+            ::chatsUnreadCount,
+        ).stateIn(
+            scope = sessionCoroutineScope,
+            started = SharingStarted.WhileSubscribed(),
+            initialValue = totalUnreadCountFlow.value,
         )
 
     init {

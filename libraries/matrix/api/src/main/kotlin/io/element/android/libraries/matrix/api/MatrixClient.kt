@@ -152,6 +152,12 @@ interface MatrixClient {
      */
     val totalUnreadCountFlow: StateFlow<Long>
 
+    /**
+     * Returns a flow of the number of unread notifications to show for this session: those of [totalUnreadCountFlow] without
+     * the rooms that hold image packs.
+     */
+    val chatsUnreadCountFlow: StateFlow<Long> // Telement: they aren't chats (TL-NTF-002)
+
     /** Whether the session is in the process of shutting down, either because it is being logged out or its cache is being cleared. */
     val isShuttingDown: Boolean
 

@@ -34,7 +34,10 @@ Priority: P1
   unread notifications plus invites, which leaves muted rooms out as Telement does, but it can't know about unsent
   messages. Recompute from the SDK's rooms after a sync.
 - Leaving pack rooms out needs the room type, which matrix-sdk-ffi's `RoomInfo` doesn't expose for joined rooms
-  (research §2); pack rooms rarely notify, so the push count is a fair stand-in until the SDK can tell.
+  (research §2); pack rooms rarely notify, so the push count is a fair stand-in. Telement Android reads the type from
+  the create event (TL-LST-023) and takes these rooms' notifications off the SDK's total in
+  `MatrixClient.chatsUnreadCountFlow`, which the Chats tab and other accounts show. `totalUnreadCountFlow` keeps the
+  SDK's total, as `LoggedInEventProcessor` uses its changes to clear the notifications of read chats.
 - Android has no API for a launcher number: launchers show a dot, and some a number, from the active notifications
   (`NotificationCompat.Builder.setNumber`, `setBadgeIconType`). Keep one notification per unread room so the dot
   matches, and post none for muted rooms (the push rules already stop them).

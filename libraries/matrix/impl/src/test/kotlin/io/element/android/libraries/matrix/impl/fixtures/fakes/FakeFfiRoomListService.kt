@@ -16,9 +16,11 @@ import org.matrix.rustcomponents.sdk.RoomListServiceSyncIndicator
 import org.matrix.rustcomponents.sdk.RoomListServiceSyncIndicatorListener
 import org.matrix.rustcomponents.sdk.TaskHandle
 
-class FakeFfiRoomListService : RoomListService(NoHandle) {
+class FakeFfiRoomListService(
+    private val allRoomsResult: () -> RoomList = { FakeFfiRoomList() }, // Telement: a list with image pack rooms (TL-LST-023)
+) : RoomListService(NoHandle) {
     override suspend fun allRooms(): RoomList {
-        return FakeFfiRoomList()
+        return allRoomsResult()
     }
 
     private var listener: RoomListServiceSyncIndicatorListener? = null
