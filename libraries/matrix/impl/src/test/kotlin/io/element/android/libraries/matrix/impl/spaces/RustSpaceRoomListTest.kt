@@ -18,13 +18,17 @@ import io.element.android.libraries.matrix.impl.fixtures.factories.aRustSpaceRoo
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiSpaceRoomList
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
+import io.element.android.libraries.matrix.test.A_ROOM_ID_3
+import io.element.android.libraries.matrix.test.A_ROOM_ID_4
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.matrix.rustcomponents.sdk.RoomType
 import org.matrix.rustcomponents.sdk.SpaceListUpdate
 import uniffi.matrix_sdk_ui.SpaceRoomListPaginationState
 import org.matrix.rustcomponents.sdk.SpaceRoomList as InnerSpaceRoomList
@@ -71,6 +75,37 @@ class RustSpaceRoomListTest {
             val rooms = awaitItem()
             assertThat(rooms).hasSize(1)
             assertThat(rooms[0].roomId).isEqualTo(A_ROOM_ID_2)
+        }
+    }
+
+    // Telement: image pack rooms aren't chats (TL-LST-023)
+    @Test
+    fun `image pack rooms are left out, and later updates still hit the right rooms`() = runTest {
+        val innerSpaceRoomList = FakeFfiSpaceRoomList(
+            paginationStateResult = { SpaceRoomListPaginationState.Idle(false) }
+        )
+        val sut = createRustSpaceRoomList(
+            innerSpaceRoomList = innerSpaceRoomList,
+        )
+        sut.spaceRoomsFlow.map { rooms -> rooms.map { it.roomId } }.test {
+            // Give time for the subscription to be set
+            runCurrent()
+            innerSpaceRoomList.triggerRoomListUpdate(
+                listOf(
+                    SpaceListUpdate.Append(
+                        listOf(
+                            aRustSpaceRoom(roomId = A_ROOM_ID, roomType = RoomType.Custom("com.beeper.image_pack")),
+                            aRustSpaceRoom(roomId = A_ROOM_ID_2, roomType = RoomType.Room),
+                            aRustSpaceRoom(roomId = A_ROOM_ID_3, roomType = RoomType.Custom("m.image_pack")),
+                        )
+                    )
+                )
+            )
+            assertThat(awaitItem()).containsExactly(A_ROOM_ID_2)
+            innerSpaceRoomList.triggerRoomListUpdate(listOf(SpaceListUpdate.Insert(1u, aRustSpaceRoom(roomId = A_ROOM_ID_4))))
+            assertThat(awaitItem()).containsExactly(A_ROOM_ID_4, A_ROOM_ID_2).inOrder()
+            innerSpaceRoomList.triggerRoomListUpdate(listOf(SpaceListUpdate.Remove(2u)))
+            assertThat(awaitItem()).containsExactly(A_ROOM_ID_4)
         }
     }
 

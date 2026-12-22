@@ -230,6 +230,8 @@ Priority: P0
 - `RoomListFactory` leaves flagged rooms out of every room list after the SDK's updates are applied, as those address
   the rooms of the SDK's own list by index, and out of the number of rooms that decides whether the chat list is empty.
   So every picker built on `RoomListService` leaves them out too.
+- A space's rooms carry the type the server gives (`SpaceRoom.roomType`), so `RustSpaceRoomList` and
+  `RustLeaveSpaceHandle` also leave out pack rooms the user hasn't joined. The space's room count stays the server's.
 - Apply the same exclusion to every room picker the port has (share, forward, mentions, space management) and to the
   launcher badge count.
 

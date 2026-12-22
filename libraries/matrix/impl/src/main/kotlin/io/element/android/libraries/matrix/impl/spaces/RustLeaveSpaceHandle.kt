@@ -14,6 +14,7 @@ import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomMembershipObserver
 import io.element.android.libraries.matrix.api.spaces.LeaveSpaceHandle
 import io.element.android.libraries.matrix.api.spaces.LeaveSpaceRoom
+import io.element.android.libraries.matrix.impl.telement.room.isImagePackRoom
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +48,7 @@ class RustLeaveSpaceHandle(
                     isLastOwner = leaveSpaceRoom.isLastOwner,
                     areCreatorsPrivileged = leaveSpaceRoom.areCreatorsPrivileged,
                 )
-            }
+            }.filterNot { it.spaceRoom.isImagePackRoom() } // Telement: leaving the user's pack room loses their packs (TL-ROM-017)
         }
     }
 
