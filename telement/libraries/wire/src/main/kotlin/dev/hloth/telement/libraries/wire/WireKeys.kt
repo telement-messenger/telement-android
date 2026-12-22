@@ -38,4 +38,22 @@ object WireKeys {
 
     /** MSC3488's stable asset part, read too (TL-ROM-022). */
     const val LOCATION_ASSET = "m.asset"
+
+    /** MSC4230's stable animated flag in an image's info (spec v1.18), which mautrix, gomuks and ruma read (TL-DAT-008). */
+    const val IS_ANIMATED = "is_animated"
+
+    /** MSC4230's unstable animated flag in an image's info, which Element reads (TL-DAT-008). */
+    const val IS_ANIMATED_UNSTABLE = "org.matrix.msc4230.is_animated"
+
+    /** MSC4459's stable map from a sent image's URL to the pack it came from, read first (TL-DAT-007). */
+    const val IMAGE_SOURCE_PACKS = "m.image_source_packs"
+
+    /** MSC4459's unstable map, the only one Telement writes (TL-DAT-007). */
+    const val IMAGE_SOURCE_PACKS_UNSTABLE = "com.beeper.msc4459.image_source_packs"
+
+    /** A shared pack's snapshot in the media repository, named in an MSC4459 reference by its `mxc://` URL (TL-DAT-004). */
+    const val PACK_SNAPSHOT = "dev.hloth.telement.snapshot"
+
+    /** What mautrix bridges say in an image's info about a sticker bridged from another network, read only (TL-DAT-006). */
+    const val BRIDGED_STICKER = "fi.mau.bridged_sticker"
 }

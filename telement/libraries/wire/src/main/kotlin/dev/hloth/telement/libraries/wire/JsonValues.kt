@@ -30,3 +30,9 @@ internal fun JsonElement?.isTruthy(): Boolean = when (this) {
 
 /** The value as a JSON number, if it is one. */
 internal fun JsonElement?.numberOrNull(): Double? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
+
+/** The value as a JSON boolean, if it is one. */
+internal fun JsonElement?.booleanValueOrNull(): Boolean? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+
+/** The strings of a JSON list, or none when the value isn't a list. */
+internal fun JsonElement?.stringList(): List<String> = (this as? JsonArray)?.mapNotNull { it.stringOrNull() }.orEmpty()
