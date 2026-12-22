@@ -225,7 +225,14 @@ class RustMatrixClient(
 
     private val notificationProcessSetup = NotificationProcessSetup.SingleProcess(innerSyncService)
     private val innerNotificationClient = runBlocking { innerClient.notificationClient(notificationProcessSetup) }
-    override val notificationService = RustNotificationService(sessionId, innerNotificationClient, dispatchers, clock)
+    override val notificationService = RustNotificationService(
+        sessionId = sessionId,
+        notificationClient = innerNotificationClient,
+        dispatchers = dispatchers,
+        clock = clock,
+        imagePackRoomTypes = imagePackRoomTypes,
+        findSyncedRoom = innerRoomListService::roomOrNull,
+    )
     override val notificationSettingsService = RustNotificationSettingsService(innerClient, sessionCoroutineScope, dispatchers)
     override val encryptionService = RustEncryptionService(
         client = innerClient,

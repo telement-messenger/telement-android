@@ -232,6 +232,10 @@ Priority: P0
   So every picker built on `RoomListService` leaves them out too.
 - A space's rooms carry the type the server gives (`SpaceRoom.roomType`), so `RustSpaceRoomList` and
   `RustLeaveSpaceHandle` also leave out pack rooms the user hasn't joined. The space's room count stays the server's.
+- `RustNotificationService` answers `EventFilteredOut` for every pushed event of a pack room without fetching it, so
+  messages, invites, calls and the fallback for undecryptable events never notify or ring. For a room this device hasn't
+  synced yet, it reads the create event from the notification client's own store (`NotificationClient.getRoom`) once
+  that client has fetched the event, with no request of its own.
 - Apply the same exclusion to every room picker the port has (share, forward, mentions, space management) and to the
   launcher badge count.
 

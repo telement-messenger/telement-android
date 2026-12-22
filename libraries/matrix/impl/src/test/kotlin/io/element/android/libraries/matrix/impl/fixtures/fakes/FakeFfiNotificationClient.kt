@@ -12,14 +12,22 @@ import org.matrix.rustcomponents.sdk.BatchNotificationResult
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.NotificationClient
 import org.matrix.rustcomponents.sdk.NotificationItemsRequest
+import org.matrix.rustcomponents.sdk.Room
 
 class FakeFfiNotificationClient(
     var notificationItemResult: Map<String, BatchNotificationResult> = emptyMap(),
-    val closeResult: () -> Unit = { }
+    val closeResult: () -> Unit = { },
+    private val getRoomResult: (String) -> Room? = { null }, // Telement: a room only this client has synced (TL-LST-023)
 ) : NotificationClient(NoHandle) {
+    // Which rooms were asked for, as image pack rooms the app has synced never are
+    val requestedRoomIds = mutableListOf<List<String>>()
+
     override suspend fun getNotifications(requests: List<NotificationItemsRequest>): Map<String, BatchNotificationResult> {
+        requestedRoomIds.add(requests.map { it.roomId })
         return notificationItemResult
     }
+
+    override fun getRoom(roomId: String): Room? = getRoomResult(roomId)
 
     override fun close() = closeResult()
 }
