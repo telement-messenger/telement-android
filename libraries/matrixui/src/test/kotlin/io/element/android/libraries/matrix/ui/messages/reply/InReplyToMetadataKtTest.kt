@@ -147,6 +147,41 @@ class InReplyToMetadataKtTest : RobolectricTest() {
     }
 
     @Test
+    fun `a video sticker message content`() = runTest {
+        val still = aMediaSource(url = "still")
+        listOf(
+            still to false,
+            still to true,
+            null to false,
+            // The sticker itself, which can't be shown as a picture.
+            aMediaSource(url = "url") to false,
+        ).forEach { (thumbnailSource, hideImage) ->
+            moleculeFlow(RecompositionMode.Immediate) {
+                anInReplyToDetailsReady(
+                    eventContent = StickerContent(
+                        filename = "filename",
+                        body = "body",
+                        info = anImageInfo().copy(mimetype = "video/webm", thumbnailSource = thumbnailSource),
+                        source = aMediaSource(url = "url"),
+                        threadInfo = null,
+                    )
+                ).metadata(hideImage = hideImage)
+            }.test {
+                assertThat(awaitItem()).isEqualTo(
+                    InReplyToMetadata.Thumbnail(
+                        attachmentThumbnailInfo = AttachmentThumbnailInfo(
+                            thumbnailSource = still.takeIf { thumbnailSource == still && !hideImage },
+                            textContent = "body",
+                            type = AttachmentThumbnailType.Image,
+                            blurHash = A_BLUR_HASH,
+                        )
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
     fun `a sticker message content, no thumbnail`() = runTest {
         moleculeFlow(RecompositionMode.Immediate) {
             anInReplyToDetailsReady(
