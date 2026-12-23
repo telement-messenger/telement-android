@@ -207,7 +207,8 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             existingNotification = null,
             threadId = null,
         )
-        assertThat(result.number).isEqualTo(2)
+        // The number counts chats, not messages (TL-NTF-002)
+        assertThat(result.number).isEqualTo(1)
         assertThat(result.`when`).isEqualTo(A_TIMESTAMP + 10)
         val actionTitles = result.actions?.map { it.title }
         assertThat(actionTitles).isEqualTo(

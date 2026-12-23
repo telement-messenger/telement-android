@@ -205,7 +205,8 @@ class DefaultNotificationCreator(
         messagingStyle.addMessagesFromEvents(newEvents, imageLoader)
         return builder
             .setCategory(category)
-            .setNumber(events.size)
+            // Launchers add these numbers up in the app's badge, which counts chats, not messages (TL-NTF-002)
+            .setNumber(1)
             .setOnlyAlertOnce(roomInfo.isUpdated || newEvents.isEmpty())
             .setWhen(lastMessageTimestamp)
             // MESSAGING_STYLE sets title and content for API 16 and above devices.
@@ -346,6 +347,8 @@ class DefaultNotificationCreator(
             ?.getInt(FALLBACK_COUNTER_EXTRA)
             ?: 0
         val counter = existingCounter + fallbackNotifiableEvents.size
+        val existingRoomIds = existingNotification?.extras?.getStringArrayList(FALLBACK_ROOM_IDS_EXTRA).orEmpty()
+        val roomIds = (existingRoomIds + fallbackNotifiableEvents.map { it.roomId.value }).distinct()
         return NotificationCompat.Builder(context, channelId)
             .setOnlyAlertOnce(true)
             .setContentTitle(buildMeta.applicationName.annotateForDebug(7))
@@ -354,9 +357,12 @@ class DefaultNotificationCreator(
                     .annotateForDebug(8)
             )
             .setExtras(
-                Bundle().apply { putInt(FALLBACK_COUNTER_EXTRA, counter) },
+                Bundle().apply {
+                    putInt(FALLBACK_COUNTER_EXTRA, counter)
+                    putStringArrayList(FALLBACK_ROOM_IDS_EXTRA, ArrayList(roomIds))
+                },
             )
-            .setNumber(counter)
+            .setNumber(roomIds.size)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
             .configureWith(notificationAccountParams)
             .setAutoCancel(true)
@@ -573,6 +579,7 @@ class DefaultNotificationCreator(
     companion object {
         const val MESSAGE_EVENT_ID = "message_event_id"
         private const val FALLBACK_COUNTER_EXTRA = "COUNTER"
+        private const val FALLBACK_ROOM_IDS_EXTRA = "ROOM_IDS"
     }
 }
 

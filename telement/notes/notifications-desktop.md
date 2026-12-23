@@ -44,8 +44,8 @@ Priority: P1
 - iOS: set the app icon badge to the same number, from the Notification Service Extension (`content.badge`) or with
   `UNUserNotificationCenter.setBadgeCount(_:)` (iOS 16+) once the app has synced; it needs the `.badge` authorization.
   The push's `counts.unread` is close: Synapse by default (`push.group_unread_count_by_room: true`) counts rooms with
-  unread notifications plus invites, which leaves muted rooms out as Telement does, but it can't know about unsent
-  messages. Recompute from the SDK's rooms after a sync.
+  unread notifications, those with only unread thread messages included, plus invites. That leaves muted rooms out as
+  Telement does, but it can't know about unsent messages. Recompute from the SDK's rooms after a sync.
 - Leaving pack rooms out needs the room type, which matrix-sdk-ffi's `RoomInfo` doesn't expose for joined rooms
   (research §2); pack rooms rarely notify, so the push count is a fair stand-in. Telement Android reads the type from
   the create event (TL-LST-023) and takes these rooms' notifications off the SDK's total in
@@ -53,7 +53,10 @@ Priority: P1
   SDK's total, as `LoggedInEventProcessor` uses its changes to clear the notifications of read chats.
 - Android has no API for a launcher number: launchers show a dot, and some a number, from the active notifications
   (`NotificationCompat.Builder.setNumber`, `setBadgeIconType`). Keep one notification per unread room so the dot
-  matches, and post none for muted rooms (the push rules already stop them).
+  matches, and post none for muted rooms (the push rules already stop them). Each room's notification has the number 1,
+  and the general one, which stands for several rooms, their number. The push's `counts.unread` isn't used: Synapse adds
+  the unread notifications of a room's threads, so a room with only unread thread messages counts there but neither on
+  Desktop nor in the app's own total.
 - The tray, the window title and close-to-tray have no phone counterpart. On iPad with several windows, a scene title
   could carry the room name (P2).
 - Telegram for macOS, iOS and Android each have a Badge Counter section: Include Muted Chats and Count Unread Messages

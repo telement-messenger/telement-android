@@ -17,11 +17,13 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.appconfig.NotificationConfig
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.A_COLOR_INT
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.core.aBuildMeta
@@ -144,6 +146,27 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
             expectedCategory = null,
         )
         channelIdForMessage.assertions().isCalledOnce().with(value(A_SESSION_ID), value(true))
+    }
+
+    @Test
+    fun `a fallback notification counts messages in its text and chats in its number`() {
+        val sut = createNotificationCreator()
+        val existingNotification = sut.createFallbackNotification(
+            existingNotification = null,
+            notificationAccountParams = aNotificationAccountParams(),
+            fallbackNotifiableEvents = listOf(
+                aFallbackNotifiableEvent(roomId = A_ROOM_ID),
+                aFallbackNotifiableEvent(roomId = A_ROOM_ID_2, eventId = AN_EVENT_ID_2),
+            )
+        )
+        assertThat(existingNotification.number).isEqualTo(2)
+        val result = sut.createFallbackNotification(
+            existingNotification = existingNotification,
+            notificationAccountParams = aNotificationAccountParams(),
+            fallbackNotifiableEvents = listOf(aFallbackNotifiableEvent(roomId = A_ROOM_ID, eventId = EventId("\$third")))
+        )
+        assertThat(result.number).isEqualTo(2)
+        assertThat(result.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString()).isEqualTo("test (3) 3")
     }
 
     @Test
@@ -392,6 +415,21 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
             existingNotification = existingNotification,
         )
         assertThat(result.messageTexts()).containsExactly("A message", "Another message").inOrder()
+    }
+
+    @Test
+    fun `a chat's notification counts as one, however many messages it has`() = runTest {
+        val sut = createNotificationCreator()
+        val existingNotification = sut.createRoomNotification(
+            events = listOf(aNotifiableMessageEvent(), aNotifiableMessageEvent(eventId = AN_EVENT_ID_2)),
+        )
+        assertThat(existingNotification.number).isEqualTo(1)
+        val result = sut.createRoomNotification(
+            events = listOf(aNotifiableMessageEvent(eventId = EventId("\$third"))),
+            existingNotification = existingNotification,
+        )
+        assertThat(result.messageTexts()).hasSize(3)
+        assertThat(result.number).isEqualTo(1)
     }
 
     @Test

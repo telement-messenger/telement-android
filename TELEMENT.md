@@ -499,6 +499,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   but the chat's Threads button and the thread list never show a dot either, as the Rust SDK keeps its unread counts per
   thread to itself, and there is no "Threads activity". A thread's notification stays until the thread is opened here or
   the chat is marked as read here, even when the thread was read on another device (TL-NTF-001).
+- The app's badge is what the launcher makes of the notifications on the screen, as Android has no API for a number:
+  each chat's notification counts as one. Unsent messages and chats whose notification was dismissed aren't in it
+  (TL-NTF-002).
 - The chat list previews a chat's newest message even when it is in a thread, where Desktop previews the newest one
   outside threads, as the Rust SDK's latest message doesn't say that it is in a thread (TL-LST-006).
 - A chat can show as unread, sometimes with a large count, when its last read receipt covers the whole chat but is on a
