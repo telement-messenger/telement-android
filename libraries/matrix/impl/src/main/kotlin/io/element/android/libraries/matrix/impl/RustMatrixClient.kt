@@ -299,7 +299,7 @@ class RustMatrixClient(
         sessionCoroutineScope = sessionCoroutineScope,
         dispatchers = dispatchers,
         systemClock = clock,
-        roomContentForwarder = RoomContentForwarder(innerRoomListService),
+        roomContentForwarder = RoomContentForwarder(innerRoomListService, sessionId),
         roomSyncSubscriber = roomSyncSubscriber,
         timelineEventFilterFactory = timelineEventFilterFactory,
         roomMembershipObserver = roomMembershipObserver,

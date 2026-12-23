@@ -24,6 +24,15 @@ object WireKeys {
     /** MSC2516's legacy mark of a voice message, read too (TL-DAT-010). */
     const val VOICE_LEGACY = "org.matrix.msc2516.voice"
 
+    /** MSC4144's unstable name for whom a message is shown as coming from, as bridges and webhooks write it (TL-ROM-014). */
+    const val PER_MESSAGE_PROFILE_UNSTABLE = "com.beeper.per_message_profile"
+
+    /** MSC4144's stable name for it (TL-ROM-014). */
+    const val PER_MESSAGE_PROFILE = "m.per_message_profile"
+
+    /** The mautrix bridge a message came through for the user, which ignores messages with its own name (TL-ROM-014). */
+    const val DOUBLE_PUPPET_SOURCE = "fi.mau.double_puppet_source"
+
     /** MSC1767's audio part of a voice message: its duration and waveform (TL-DAT-010). */
     const val AUDIO = "org.matrix.msc1767.audio"
 

@@ -179,6 +179,10 @@ Priority: P1
   (not in the research); restyle its pickers with 52pt/dp rows and 36pt/dp avatars.
 - The preview stays non-interactive.
 - "New message" should open from the chat list's compose button, as in Telegram ("New Message" on iOS).
+- The FFI forwards a message from its typed fields only, so Android adds the rest of the event's JSON
+  (`ForwardedMessage`, `sendWithExtraContent`). The SDK merges in only what it doesn't write itself, inside `info` too.
+  An edit that isn't sent yet isn't in that JSON. The mentions are read from the text again, as on Desktop
+  (`TextMentions`).
 
 ### TL-ROM-015 Report dialogs
 

@@ -61,6 +61,25 @@ class TextMentionsTest {
     }
 
     @Test
+    fun `the room is named by its text only`() {
+        assertThat(TextMentions.namesRoom(body = "Hi @room", html = null)).isTrue()
+        assertThat(TextMentions.namesRoom(body = "Hi @room", html = "Hi <b>@room</b>")).isTrue()
+        assertThat(TextMentions.namesRoom(body = "Hi", html = null)).isFalse()
+        assertThat(TextMentions.namesRoom(body = null, html = null)).isFalse()
+        assertThat(TextMentions.namesRoom(body = "Hi `@room`", html = "Hi <code>@room</code>")).isFalse()
+        assertThat(TextMentions.namesRoom(body = "link", html = "<a href='https://example.org/@room'>link</a>")).isFalse()
+        assertThat(TextMentions.namesRoom(body = "yes", html = "<mx-reply><blockquote>@room</blockquote></mx-reply>yes")).isFalse()
+        assertThat(TextMentions.namesRoom(body = "@room", html = "<a href='https://example.org'>@room</a>")).isTrue()
+    }
+
+    @Test
+    fun `a user whose name starts like the room's mention doesn't name the room`() {
+        val bot = "<a href='https://matrix.to/#/@roombot:example.org'>@roombot:example.org</a>"
+        assertThat(TextMentions.namesRoom(body = "@roombot:example.org", html = bot)).isFalse()
+        assertThat(TextMentions.namesRoom(body = "@roombot:example.org @room", html = "$bot @room")).isTrue()
+    }
+
+    @Test
     fun `the quoted sender is whom a reply mentions beyond its text`() {
         val reply = """
             {

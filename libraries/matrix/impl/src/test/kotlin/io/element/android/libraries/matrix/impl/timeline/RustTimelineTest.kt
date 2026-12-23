@@ -183,7 +183,7 @@ private fun TestScope.createRustTimeline(
     joinedRoom: JoinedRoom = FakeJoinedRoom().apply { givenRoomInfo(aRoomInfo()) },
     coroutineScope: CoroutineScope = backgroundScope,
     dispatcher: CoroutineDispatcher = testCoroutineDispatchers().io,
-    roomContentForwarder: RoomContentForwarder = RoomContentForwarder(FakeFfiRoomListService()),
+    roomContentForwarder: RoomContentForwarder = RoomContentForwarder(FakeFfiRoomListService(), A_USER_ID),
 ): RustTimeline {
     return RustTimeline(
         inner = inner,

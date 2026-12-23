@@ -21,6 +21,7 @@ import io.element.android.libraries.matrix.impl.room.RoomSyncSubscriber
 import io.element.android.libraries.matrix.impl.room.RustBaseRoom
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
@@ -66,7 +67,7 @@ class MediaTimelineTest {
             notificationSettingsService = FakeNotificationSettingsService(),
             coroutineDispatchers = dispatchers,
             systemClock = FakeSystemClock(),
-            roomContentForwarder = RoomContentForwarder(FakeFfiRoomListService()),
+            roomContentForwarder = RoomContentForwarder(FakeFfiRoomListService(), A_USER_ID),
             featureFlagService = FakeFeatureFlagService(),
         )
     }

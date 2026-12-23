@@ -12,22 +12,25 @@ import io.element.android.libraries.core.coroutine.parallelMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.ForwardEventException
 import io.element.android.libraries.matrix.impl.roomlist.roomOrNull
+import io.element.android.libraries.matrix.impl.telement.room.toForwardedMessage
 import kotlinx.coroutines.withTimeout
 import org.matrix.rustcomponents.sdk.MsgLikeKind
 import org.matrix.rustcomponents.sdk.RoomListService
 import org.matrix.rustcomponents.sdk.Timeline
 import org.matrix.rustcomponents.sdk.TimelineItemContent
-import org.matrix.rustcomponents.sdk.contentWithoutRelationFromMessage
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Helper to forward event contents from a room to a set of other rooms.
  * @param roomListService the [RoomListService] to fetch room instances to forward the event to
+ * @param ownUserId the user who forwards, whom the messages never mention
  */
 class RoomContentForwarder(
     private val roomListService: RoomListService,
+    private val ownUserId: UserId,
 ) {
     /**
      * Forwards the events with the given [eventIds] from the [fromTimeline] to the given [toRoomIds].
@@ -47,7 +50,8 @@ class RoomContentForwarder(
             val timelineEvent = fromTimeline.getEventTimelineItemByEventId(eventId.value)
             val content = timelineEvent.content as? TimelineItemContent.MsgLike ?: throw ForwardEventException(toRoomIds)
             val message = content.content.kind as? MsgLikeKind.Message ?: throw ForwardEventException(toRoomIds)
-            contentWithoutRelationFromMessage(message.content)
+            // Telement: with all its fields and with m.mentions (TL-ROM-014)
+            message.content.toForwardedMessage(timelineEvent.lazyProvider, ownUserId)
         }
         val targetRooms = toRoomIds.toSet().mapNotNull { roomId -> roomListService.roomOrNull(roomId) }
         val failedForwardingTo = mutableSetOf<RoomId>()
@@ -58,7 +62,7 @@ class RoomContentForwarder(
                         // Send the contents sequentially, so that they are received in the same order
                         contents.forEach { content ->
                             withTimeout(timeoutMs.milliseconds) {
-                                timeline.send(content)
+                                content.sendTo(timeline)
                             }
                         }
                     }
