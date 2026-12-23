@@ -16,7 +16,6 @@ import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.TransactionId
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
-import io.element.android.libraries.matrix.api.media.GalleryItemInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.media.VideoInfo
@@ -287,21 +286,6 @@ interface Timeline : AutoCloseable {
         file: File,
         audioInfo: AudioInfo,
         waveform: List<Float>,
-        inReplyToEventId: EventId?,
-    ): Result<MediaUploadHandler>
-
-    /**
-     * Starts sending several media items as a single gallery message, with the same upload contract as [sendImage].
-     *
-     * @param items the media making up the gallery, in the order they should appear.
-     * @param caption the text shown along with the gallery, or `null` for none.
-     * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
-     * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
-     */
-    suspend fun sendGallery(
-        items: List<GalleryItemInfo>,
-        caption: String?,
-        formattedCaption: String?,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler>
 

@@ -15,7 +15,6 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
-import io.element.android.libraries.matrix.api.media.GalleryItemInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.media.VideoInfo
@@ -32,7 +31,6 @@ import io.element.android.libraries.matrix.api.timeline.TimelineException
 import io.element.android.libraries.matrix.api.timeline.item.SendTarget
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
-import io.element.android.libraries.matrix.impl.media.GalleryMediaUploadHandlerImpl
 import io.element.android.libraries.matrix.impl.media.MediaUploadHandlerImpl
 import io.element.android.libraries.matrix.impl.media.map
 import io.element.android.libraries.matrix.impl.poll.toInner
@@ -73,7 +71,6 @@ import kotlinx.coroutines.withContext
 import org.matrix.rustcomponents.sdk.EditedContent
 import org.matrix.rustcomponents.sdk.FormattedBody
 import org.matrix.rustcomponents.sdk.FullyReadEventIdListener
-import org.matrix.rustcomponents.sdk.GalleryUploadParameters
 import org.matrix.rustcomponents.sdk.MessageFormat
 import org.matrix.rustcomponents.sdk.PollData
 import org.matrix.rustcomponents.sdk.SendAttachmentJoinHandle
@@ -562,34 +559,6 @@ class RustTimeline(
                 audioInfo = audioInfo.map(),
                 waveform = waveform,
             )
-        }
-    }
-
-    override suspend fun sendGallery(
-        items: List<GalleryItemInfo>,
-        caption: String?,
-        formattedCaption: String?,
-        inReplyToEventId: EventId?,
-    ): Result<MediaUploadHandler> {
-        Timber.d("Sending gallery with ${items.size} items")
-        return sendGalleryAttachment {
-            inner.sendGallery(
-                params = GalleryUploadParameters(
-                    caption = caption,
-                    formattedCaption = formattedCaption?.let {
-                        FormattedBody(body = it, format = MessageFormat.Html)
-                    },
-                    mentions = null,
-                    inReplyTo = inReplyToEventId?.value,
-                ),
-                itemInfos = items.map { it.map() },
-            )
-        }
-    }
-
-    private fun sendGalleryAttachment(handle: () -> org.matrix.rustcomponents.sdk.SendGalleryJoinHandle): Result<MediaUploadHandler> {
-        return runCatchingExceptions {
-            GalleryMediaUploadHandlerImpl(handle())
         }
     }
 

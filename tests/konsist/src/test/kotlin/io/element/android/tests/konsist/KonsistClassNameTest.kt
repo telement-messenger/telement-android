@@ -146,7 +146,6 @@ class KonsistClassNameTest {
             .withNameEndingWith("Impl")
             .withoutName(
                 "MediaUploadHandlerImpl",
-                "GalleryMediaUploadHandlerImpl",
             )
             .assertEmpty(additionalMessage = "Class implementing interface should have name not end with 'Impl' but start with 'Default'")
     }

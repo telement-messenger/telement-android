@@ -62,25 +62,6 @@ class DefaultPickerProvider(
     }
 
     /**
-     * Remembers and returns a [PickerLauncher] for a gallery item, either a picture or a video.
-     * [onResult] will be called with either the selected file's [Uri] or `null` if nothing was selected.
-     */
-    @Composable
-    override fun registerGalleryPicker(
-        onResult: (uri: Uri?, mimeType: String?) -> Unit
-    ): PickerLauncher<PickVisualMediaRequest, Uri?> {
-        // Tests and UI preview can't handle Contexts, so we might as well disable the whole picker
-        return if (LocalInspectionMode.current) {
-            NoOpPickerLauncher { onResult(null, null) }
-        } else {
-            rememberPickerLauncher(type = PickerType.ImageAndVideo) { uri ->
-                val mimeType = uri?.let { context.contentResolver.getType(it) }
-                onResult(uri, mimeType)
-            }
-        }
-    }
-
-    /**
      * Remembers and returns a [PickerLauncher] for selecting multiple gallery items (images/videos).
      * [onResult] will be called with the list of selected file [Uri]s.
      */
@@ -93,26 +74,6 @@ class DefaultPickerProvider(
         } else {
             rememberPickerLauncher(type = PickerType.ImageAndVideoMulti) { uris ->
                 onResult(uris)
-            }
-        }
-    }
-
-    /**
-     * Remembers and returns a [PickerLauncher] for a file of a certain [mimeType] (any type of file, by default).
-     * [onResult] will be called with either the selected file's [Uri] or `null` if nothing was selected.
-     */
-    @Composable
-    override fun registerFilePicker(
-        mimeType: String,
-        onResult: (uri: Uri?, mimeType: String?) -> Unit,
-    ): PickerLauncher<String, Uri?> {
-        // Tests and UI preview can't handle Context or FileProviders, so we might as well disable the whole picker
-        return if (LocalInspectionMode.current) {
-            NoOpPickerLauncher { onResult(null, null) }
-        } else {
-            rememberPickerLauncher(type = PickerType.File(mimeType)) { uri ->
-                val pickedMimeType = uri?.let { context.contentResolver.getType(it) }
-                onResult(uri, pickedMimeType)
             }
         }
     }

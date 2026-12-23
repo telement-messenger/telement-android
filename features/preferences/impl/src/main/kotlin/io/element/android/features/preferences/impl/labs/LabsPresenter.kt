@@ -74,19 +74,16 @@ class LabsPresenter(
         return enabledFeatures.map { enabledFeature ->
             key(enabledFeature.feature.key) {
                 val title = when (enabledFeature.feature) {
-                    FeatureFlags.SendGalleryMessages -> stringProvider.getString(R.string.screen_labs_enable_gallery)
                     FeatureFlags.Knock -> stringProvider.getString(R.string.screen_labs_enable_knocking)
                     FeatureFlags.NativeCall -> stringProvider.getString(R.string.screen_labs_enable_native_calls)
                     else -> enabledFeature.feature.title
                 }
                 val description = when (enabledFeature.feature) {
-                    FeatureFlags.SendGalleryMessages -> stringProvider.getString(R.string.screen_labs_enable_gallery_description)
                     FeatureFlags.Knock -> stringProvider.getString(R.string.screen_labs_enable_knocking_description)
                     FeatureFlags.NativeCall -> stringProvider.getString(R.string.screen_labs_enable_native_calls_description_android)
                     else -> enabledFeature.feature.description
                 }
                 val icon = when (enabledFeature.feature) {
-                    FeatureFlags.SendGalleryMessages -> CompoundIcons.Image()
                     FeatureFlags.Knock -> CompoundIcons.AskToJoin()
                     FeatureFlags.NativeCall -> CompoundIcons.VideoCall()
                     else -> null

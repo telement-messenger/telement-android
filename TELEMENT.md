@@ -470,6 +470,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `libraries/matrix/test/…/network/` and `accountprovider/`.
 - TL-FND-001, TL-ROM-004: the Threads switch in Labs, with the cache clear and the progress dialog that followed it.
   Threads are always on (`FeatureFlags.Threads`).
+- TL-CMP-002, TL-FND-002: sending several files as one gallery message (MSC4274), which Telement Desktop can't show,
+  with its switch in Labs and the pickers of a single file it needed while the switch was off. Several picked files are
+  one message each; galleries from others still show. Deleted files:
+  `libraries/matrix/api/…/media/GalleryItemInfo.kt`, `libraries/matrix/impl/…/media/GalleryItemInfoMapper.kt` and
+  `GalleryMediaUploadHandlerImpl.kt`.
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
@@ -567,6 +572,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   public ones show.
 - An invite to an image pack room still notifies when the homeserver leaves the room's create event out of the invite,
   as nothing else tells its type (TL-LST-023).
+- One picked file that is too large or can't be prepared keeps the files picked with it from being sent, and the preview
+  can't leave a file out. Desktop offers to upload the others (TL-CMP-002).
+- When sending several files stops partway, the preview still shows the ones already sent, though Send leaves them out.
+  If Android ends the app while it sends in the background, the restored preview offers the files sent since the app was
+  left again (TL-CMP-002).
 - `m.circle` (TL-DAT-009), legacy MSC2516 voice messages (TL-DAT-010) and the stable `m.location` and `m.asset` of
   shared locations (TL-ROM-022) are read in the timeline, and the first two in notifications too. The Rust SDK gives
   reply quotes and the chat list's latest message without their JSON, so there a video note flagged only with
@@ -643,10 +653,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-22 | A video sticker that isn't WebM shows its still, else a file. Transparent stickers lose Element X's white background and their blurhash once they show.            | TL-STK-013                                                        |
 | 2026-12-22 | A received WebM sticker over 1 MiB, 1024px or 600 frames doesn't play; its still shows, else its first picture where that is safe.                                 | TL-STK-013                                                        |
 | 2026-12-22 | A device silenced by another session never rings; incoming and missed calls still show there, without sound or vibration (owner).                                  | TL-NTF-001                                                        |
+| 2026-12-22 | Several picked files are sent as one message each (owner), in the order picked, all replies when the composer replies, as on Desktop.                              | TL-CMP-002                                                        |
 | 2026-12-23 | Every push gets fetch work of its own, appended. Never take `KEEP` for it (element-x-android#8424): it would drop pushes that arrive during a fetch.               | TL-NTF-016                                                        |
 | 2026-12-23 | A push app that can't be set up stays the chosen one and is tried again at every start. It counts as set up once it has an endpoint.                               | TL-NTF-016                                                        |
 | 2026-12-23 | Release builds are unsigned. They carry no list of the app's libraries for Google, so Play Console doesn't warn about old ones.                                    | TL-FND-012                                                        |
 | 2026-12-23 | Release files come from `telement/reproducible/build.sh`, which must give the same ones on every machine. Plain Gradle builds differ, such as in the branch name.  | TL-FND-012                                                        |
+| 2026-12-23 | A caption goes with the first of several picked files. Android's own choice, as Desktop sends files without captions. Default, owner may revise.                   | TL-CMP-002                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

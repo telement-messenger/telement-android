@@ -11,6 +11,7 @@
 package io.element.android.features.messages.impl.attachments
 
 import android.net.Uri
+import androidx.compose.runtime.remember
 import androidx.core.net.toUri
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.attachments.preview.AttachmentsPreviewEvent
@@ -35,19 +36,20 @@ import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
-import io.element.android.libraries.matrix.api.media.GalleryItemInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_CAPTION
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.permalink.FakeMentionLinkBuilder
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
+import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
 import io.element.android.libraries.mediaupload.api.MediaPreProcessor
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
@@ -79,7 +81,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -473,7 +477,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - sending a gallery reports that it is uploading`() = runTest {
+    fun `present - sending several files reports that they are uploading`() = runTest {
         val presenter = createAttachmentsPreviewPresenter(
             attachments = listOf(
                 aMediaAttachment(aLocalMedia(uri = mockMediaUrl)),
@@ -481,7 +485,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             ),
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendGalleryLambda = { _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
+                    sendFileLambda = { _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
                 }
             ),
             onDoneListener = { },
@@ -493,6 +497,343 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             // Without it the screen stays interactive, and Back would delete the files being uploaded.
             val states = consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
             assertThat(states.any { it.sendActionState is SendActionState.Sending.Uploading }).isTrue()
+        }
+    }
+
+    // Telement: several files are sent as one message each (TL-CMP-002)
+    @Test
+    fun `present - several files become one message each, in the order picked, the first with the caption`() = runTest {
+        val prepared = mutableListOf<File>()
+        val sent = mutableListOf<Triple<File, String?, EventId?>>()
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { file, _, caption, _, inReplyToEventId ->
+                        sent += Triple(file, caption, inReplyToEventId)
+                        Result.success(FakeMediaUploadHandler())
+                    }
+                }
+            ),
+            mediaPreProcessor = aFilePreProcessor { prepared += it },
+            inReplyToEventId = AN_EVENT_ID,
+            onDoneListener = { },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.textEditorState.setMarkdown(A_CAPTION)
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+
+            assertThat(sent).containsExactly(
+                Triple(prepared[0], A_CAPTION, AN_EVENT_ID),
+                Triple(prepared[1], null, AN_EVENT_ID),
+                Triple(prepared[2], null, AN_EVENT_ID),
+            ).inOrder()
+        }
+    }
+
+    @Test
+    fun `present - trying again after a failure sends only the files that are left`() = runTest {
+        val captions = mutableListOf<String?>()
+        val results = ArrayDeque<Result<MediaUploadHandler>>(
+            listOf(
+                Result.success(FakeMediaUploadHandler()),
+                Result.failure(Exception()),
+                Result.success(FakeMediaUploadHandler()),
+                Result.success(FakeMediaUploadHandler()),
+            )
+        )
+        val mediaPreProcessor = FakeMediaPreProcessor()
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, caption, _, _ ->
+                        captions += caption
+                        results.removeFirst()
+                    }
+                }
+            ),
+            mediaPreProcessor = mediaPreProcessor,
+            onDoneListener = { },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.textEditorState.setMarkdown(A_CAPTION)
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val failureState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Failure }.last()
+            assertThat(failureState.sendActionState.mediaUploadInfoList()).hasSize(2)
+
+            failureState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(captions).containsExactly(A_CAPTION, null, null, null).inOrder()
+            assertThat(mediaPreProcessor.processCallCount).isEqualTo(5)
+        }
+    }
+
+    @Test
+    fun `present - cancelling while several files are sent keeps the ones that are left`() = runTest {
+        val finishUpload = CompletableDeferred<Result<Unit>>()
+        var sendCount = 0
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, _, _, _ ->
+                        sendCount++
+                        Result.success(anUploadHandler(finishUpload))
+                    }
+                }
+            ),
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val uploadingState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.Uploading }.last()
+            uploadingState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            finishUpload.complete(Result.success(Unit))
+            consumeItemsUntilPredicate {
+                it.sendActionState is SendActionState.Sending.ReadyToUpload && it.sendActionState.mediaUploadInfoList()?.size == 2
+            }
+            assertThat(sendCount).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `present - sending again right after cancelling sends every file once`() = runTest {
+        val finishUpload = CompletableDeferred<Result<Unit>>()
+        val prepared = mutableListOf<File>()
+        val sent = mutableListOf<File>()
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { file, _, _, _, _ ->
+                        sent += file
+                        Result.success(anUploadHandler(finishUpload))
+                    }
+                }
+            ),
+            mediaPreProcessor = aFilePreProcessor { prepared += it },
+            onDoneListener = { },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val uploadingState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.Uploading }.last()
+            uploadingState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            uploadingState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            // The first file is still going out
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Sending.Processing(displayProgress = true) }
+            finishUpload.complete(Result.success(Unit))
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(sent).containsExactlyElementsIn(prepared).inOrder()
+        }
+    }
+
+    @Test
+    fun `present - files are prepared once for a send that waits after the image editor was closed`() = runTest {
+        val finishUpload = CompletableDeferred<Result<Unit>>()
+        val mediaPreProcessor = FakeMediaPreProcessor()
+        var sendCount = 0
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, _, _, _ ->
+                        sendCount++
+                        Result.success(anUploadHandler(finishUpload))
+                    }
+                }
+            ),
+            mediaPreProcessor = mediaPreProcessor,
+            // It suspends, as reading the settings does
+            mediaOptimizationConfigProvider = MediaOptimizationConfigProvider {
+                yield()
+                MediaOptimizationConfig(compressImages = true, videoCompressionPreset = VideoCompressionPreset.STANDARD)
+            },
+            onDoneListener = { },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val uploadingState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.Uploading }.last()
+            uploadingState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            uploadingState.eventSink(AttachmentsPreviewEvent.OpenImageEditor)
+            val editorState = consumeItemsUntilPredicate { it.imageEditorState != null }.last()
+            editorState.eventSink(AttachmentsPreviewEvent.CloseImageEditor)
+            val closedState = consumeItemsUntilPredicate { it.imageEditorState == null }.last()
+            // Now the preparation waits for the first file, as the send will
+            runCurrent()
+            closedState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            finishUpload.complete(Result.success(Unit))
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            advanceUntilIdle()
+            assertThat(sendCount).isEqualTo(3)
+            assertThat(mediaPreProcessor.processCallCount).isEqualTo(5)
+        }
+    }
+
+    @Test
+    fun `present - a file that fails after the user cancelled stays among those to send`() = runTest {
+        val finishFirstUpload = CompletableDeferred<Result<Unit>>()
+        var sendCount = 0
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(2) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, _, _, _ ->
+                        sendCount++
+                        Result.success(if (sendCount == 1) anUploadHandler(finishFirstUpload) else FakeMediaUploadHandler())
+                    }
+                }
+            ),
+            onDoneListener = { },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val uploadingState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.Uploading }.last()
+            uploadingState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            val cancelledState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            finishFirstUpload.complete(Result.failure(Exception()))
+            advanceUntilIdle()
+            expectNoEvents()
+            assertThat(cancelledState.sendActionState.mediaUploadInfoList()).hasSize(2)
+
+            cancelledState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(sendCount).isEqualTo(3)
+        }
+    }
+
+    @Test
+    fun `present - leaving after cancelling closes the screen once`() = runTest {
+        val finishUpload = CompletableDeferred<Result<Unit>>()
+        val onDoneListener = lambdaRecorder<Unit> { }
+        val presenter = createAttachmentsPreviewPresenter(
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, _, _, _ -> Result.success(anUploadHandler(finishUpload)) }
+                }
+            ),
+            onDoneListener = { onDoneListener() },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val uploadingState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.Uploading }.last()
+            uploadingState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            uploadingState.eventSink(AttachmentsPreviewEvent.CancelAndDismiss)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            finishUpload.complete(Result.success(Unit))
+            advanceUntilIdle()
+            onDoneListener.assertions().isCalledOnce()
+        }
+    }
+
+    @Test
+    fun `present - a file that is already sent can't be edited`() = runTest {
+        val results = ArrayDeque<Result<MediaUploadHandler>>(listOf(Result.success(FakeMediaUploadHandler()), Result.failure(Exception())))
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(2) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, _, _, _ -> results.removeFirst() }
+                }
+            ),
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            assertThat(readyState.canEditImage).isTrue()
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val failureState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Failure }.last()
+            failureState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            val clearedState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            assertThat(clearedState.canEditImage).isFalse()
+
+            clearedState.eventSink(AttachmentsPreviewEvent.SetCurrentCarouselIndex(1))
+            consumeItemsUntilPredicate { it.canEditImage }
+        }
+    }
+
+    @Test
+    fun `present - sending again after a failed preparation sends the file once`() = runTest {
+        var sendCount = 0
+        val mediaPreProcessor = FakeMediaPreProcessor().apply { givenResult(Result.failure(Exception())) }
+        val presenter = createAttachmentsPreviewPresenter(
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, _, _, _ ->
+                        sendCount++
+                        Result.success(FakeMediaUploadHandler())
+                    }
+                }
+            ),
+            mediaPreProcessor = mediaPreProcessor,
+            onDoneListener = { },
+        )
+        presenter.test {
+            consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.Processing }.last()
+                .eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val failureState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Failure }.last()
+            mediaPreProcessor.givenResult(Result.success(mediaUploadInfo))
+            failureState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            advanceUntilIdle()
+            assertThat(sendCount).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `present - sending after dismissing a failed preparation prepares again`() = runTest {
+        val presenter = createAttachmentsPreviewPresenter(
+            mediaPreProcessor = FakeMediaPreProcessor().apply { givenResult(Result.failure(Exception())) },
+        )
+        presenter.test {
+            val failureState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Failure }.last()
+            failureState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            val clearedState = awaitItem()
+            assertThat(clearedState.sendActionState).isEqualTo(SendActionState.Idle)
+            clearedState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState is SendActionState.Failure }
+        }
+    }
+
+    @Test
+    fun `present - a caption written after a failure goes with the next file`() = runTest {
+        val captions = mutableListOf<String?>()
+        val results = ArrayDeque<Result<MediaUploadHandler>>(
+            listOf(
+                Result.success(FakeMediaUploadHandler()),
+                Result.failure(Exception()),
+                Result.success(FakeMediaUploadHandler()),
+                Result.success(FakeMediaUploadHandler()),
+            )
+        )
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, caption, _, _ ->
+                        captions += caption
+                        results.removeFirst()
+                    }
+                }
+            ),
+            onDoneListener = { },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            readyState.textEditorState.setMarkdown(A_CAPTION)
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            val failureState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Failure }.last()
+            failureState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
+            failureState.textEditorState.setMarkdown("Another caption")
+            failureState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(captions).containsExactly(A_CAPTION, null, "Another caption", null).inOrder()
         }
     }
 
@@ -799,6 +1140,33 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             }
 
             assertThat(awaitItem().displayFileTooLargeError).isTrue()
+        }
+    }
+
+    @Test
+    fun `present - one video among several that is too large displays the error`() = runTest {
+        var createdPresenters = 0
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(2) { aMediaAttachment(aLocalMedia(uri = Uri.EMPTY, mediaInfo = aVideoMediaInfo())) },
+            mediaOptimizationSelectorPresenterFactory = FakeMediaOptimizationSelectorPresenterFactory {
+                val index = remember { createdPresenters++ }
+                MediaOptimizationSelectorState(
+                    index = index,
+                    maxUploadSize = AsyncData.Success(Long.MAX_VALUE),
+                    videoSizeEstimations = AsyncData.Success(
+                        persistentListOf(VideoUploadEstimation(VideoCompressionPreset.LOW, sizeInBytes = 0L, canUpload = index == 1))
+                    ),
+                    isImageOptimizationEnabled = null,
+                    selectedVideoPreset = null,
+                    displayMediaSelectorViews = false,
+                    displayVideoPresetSelectorDialog = false,
+                    eventSink = {},
+                )
+            },
+        )
+        presenter.test {
+            val states = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }
+            assertThat(states.last().displayFileTooLargeError).isTrue()
         }
     }
 
@@ -1124,9 +1492,9 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - sending gallery after image edits restarts preprocessing`() = runTest {
-        val sendGalleryResult =
-            lambdaRecorder<List<GalleryItemInfo>, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _ ->
+    fun `present - sending several files after image edits restarts preprocessing`() = runTest {
+        val sendFileResult =
+            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
                 Result.success(FakeMediaUploadHandler())
             }
         val firstLocalMedia = aLocalMedia(uri = Uri.parse("file:///tmp/original-1.jpeg"))
@@ -1136,7 +1504,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         val presenter = createAttachmentsPreviewPresenter(
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendGalleryLambda = sendGalleryResult
+                    sendFileLambda = sendFileResult
                 },
             ),
             attachments = persistentListOf(
@@ -1166,9 +1534,14 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             appliedState.eventSink(AttachmentsPreviewEvent.SendAttachment)
             consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
 
-            sendGalleryResult.assertions().isCalledOnce()
+            sendFileResult.assertions().isCalledExactly(2)
             onDoneListener.assertions().isCalledOnce()
         }
+    }
+
+    private fun anUploadHandler(finishUpload: CompletableDeferred<Result<Unit>>) = object : MediaUploadHandler {
+        override suspend fun await() = finishUpload.await()
+        override fun cancel() = Unit
     }
 
     /** A pre-processor that writes a real file into the directory it is given. */
@@ -1200,6 +1573,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         ),
         room: JoinedRoom = FakeJoinedRoom(),
         timelineMode: Timeline.Mode = Timeline.Mode.Live,
+        inReplyToEventId: EventId? = null,
         mentionLinkBuilder: MentionLinkBuilder = FakeMentionLinkBuilder(),
         mediaPreProcessor: MediaPreProcessor = FakeMediaPreProcessor(),
         onDoneListener: OnDoneListener = OnDoneListener { lambdaError() },
@@ -1218,7 +1592,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
                 )
             }
         ),
-        mediaOptimizationConfigProvider: FakeMediaOptimizationConfigProvider = FakeMediaOptimizationConfigProvider(),
+        mediaOptimizationConfigProvider: MediaOptimizationConfigProvider = FakeMediaOptimizationConfigProvider(),
         attachmentImageEditor: AttachmentImageEditor = FakeAttachmentImageEditor { _ ->
             val localMediaResult = (attachments.first() as? Attachment.Media)?.localMedia?.copy(uri = Uri.parse("file:///tmp/default-edited.jpeg"))
             if (localMediaResult != null) {
@@ -1259,7 +1633,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             mediaOptimizationSelectorPresenterFactory = mediaOptimizationSelectorPresenterFactory,
             videoCompressionPresetSelector = videoCompressionPresetSelector,
             timelineMode = timelineMode,
-            inReplyToEventId = null,
+            inReplyToEventId = inReplyToEventId,
             mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
         )
     }

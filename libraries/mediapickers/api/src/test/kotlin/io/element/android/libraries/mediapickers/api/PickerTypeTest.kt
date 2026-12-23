@@ -16,23 +16,20 @@ import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
 
 class PickerTypeTest : RobolectricTest() {
+    // Telement: only the pickers of several files are left (TL-CMP-002)
     @Test
-    fun `ImageAndVideo - assert types`() {
-        val pickerType = PickerType.ImageAndVideo
-        assertThat(pickerType.getContract()).isInstanceOf(ActivityResultContracts.PickVisualMedia::class.java)
+    fun `ImageAndVideoMulti - assert types`() {
+        val pickerType = PickerType.ImageAndVideoMulti
+        assertThat(pickerType.getContract()).isInstanceOf(ActivityResultContracts.PickMultipleVisualMedia::class.java)
         assertThat(pickerType.getDefaultRequest().mediaType).isEqualTo(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+        assertThat(pickerType.getDefaultRequest().isOrderedSelection).isTrue()
     }
 
     @Test
-    fun `File - assert types`() {
-        val pickerType = PickerType.File()
-        assertThat(pickerType.getContract()).isInstanceOf(ActivityResultContracts.GetContent::class.java)
-        assertThat(pickerType.getDefaultRequest()).isEqualTo(MimeTypes.Any)
-
-        val mimeType = MimeTypes.Images
-        val customPickerType = PickerType.File(mimeType)
-        assertThat(customPickerType.getContract()).isInstanceOf(ActivityResultContracts.GetContent::class.java)
-        assertThat(customPickerType.getDefaultRequest()).isEqualTo(mimeType)
+    fun `FileMulti - assert types`() {
+        val pickerType = PickerType.FileMulti(MimeTypes.Images)
+        assertThat(pickerType.getContract()).isInstanceOf(ActivityResultContracts.OpenMultipleDocuments::class.java)
+        assertThat(pickerType.getDefaultRequest()).isEqualTo(arrayOf(MimeTypes.Images))
     }
 
     @Test

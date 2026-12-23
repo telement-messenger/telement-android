@@ -116,19 +116,4 @@ interface MediaSender {
         waveForm: List<Float>,
         inReplyToEventId: EventId? = null,
     ): Result<Unit>
-
-    /**
-     * Sends several already pre-processed media items as a single gallery message.
-     *
-     * @param mediaUploadInfos the pre-processed items, in the order they should appear.
-     * @param caption the text shown along with the gallery, or `null` for none.
-     * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
-     * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
-     */
-    suspend fun sendGallery(
-        mediaUploadInfos: List<MediaUploadInfo>,
-        caption: String?,
-        formattedCaption: String?,
-        inReplyToEventId: EventId?,
-    ): Result<Unit>
 }

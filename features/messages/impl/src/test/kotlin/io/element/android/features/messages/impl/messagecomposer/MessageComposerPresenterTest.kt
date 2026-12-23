@@ -31,7 +31,6 @@ import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
 import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.architecture.AsyncAction
-import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.emoji.api.picker.EmojiPickerPresenter
 import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
@@ -39,8 +38,6 @@ import io.element.android.libraries.emoji.api.recentemojis.EmptyGetRecentEmojis
 import io.element.android.libraries.emoji.test.FakeEmojiPickerState
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenter
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
-import io.element.android.libraries.featureflag.api.FeatureFlags
-import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -739,7 +736,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             room = room,
             navigator = navigator,
         )
-        pickerProvider.givenMimeType(MimeTypes.Images)
         mediaPreProcessor.givenResult(
             Result.success(
                 MediaUploadInfo.Image(
@@ -777,7 +773,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             room = room,
             navigator = navigator,
         )
-        pickerProvider.givenMimeType(MimeTypes.Videos)
         mediaPreProcessor.givenResult(
             Result.success(
                 MediaUploadInfo.Video(
@@ -810,7 +805,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(navigator = navigator)
-        pickerProvider.givenMimeType(MimeTypes.Images)
         presenter.test {
             var state = awaitFirstItem()
             val editMode = anEditMode()
@@ -833,7 +827,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(navigator = navigator)
-        pickerProvider.givenMimeType(MimeTypes.Images)
         presenter.test {
             var state = awaitFirstItem()
             state.eventSink(MessageComposerEvent.SetMode(aReplyMode()))
@@ -853,15 +846,9 @@ class MessageComposerPresenterTest : RobolectricTest() {
         val navigator = FakeMessagesNavigator(
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
-        val presenter = createPresenter(
-            navigator = navigator,
-            featureFlagService = FakeFeatureFlagService(
-                initialState = mapOf(FeatureFlags.SendGalleryMessages.key to true)
-            ),
-        )
-        pickerProvider.givenMimeType(MimeTypes.Images)
+        val presenter = createPresenter(navigator = navigator)
         // Two Uris take the multi-item branch (handlePickedMediaList) instead of delegating to the
-        // single-item path, so the edit is preserved for gallery messages too.
+        // single-item path, so the edit is preserved for several files too.
         pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
         presenter.test {
             var state = awaitFirstItem()
@@ -879,10 +866,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
     @Test
     fun `present - Pick media from gallery & cancel does nothing`() = runTest {
         val presenter = createPresenter()
-        with(pickerProvider) {
-            givenResult(null) // Simulate a user canceling the flow
-            givenMimeType(MimeTypes.Images)
-        }
+        pickerProvider.givenResult(null) // Simulate a user canceling the flow
         presenter.test {
             val initialState = awaitFirstItem()
             initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
@@ -907,6 +891,31 @@ class MessageComposerPresenterTest : RobolectricTest() {
             val initialState = awaitFirstItem()
             initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromFiles)
             onPreviewAttachmentLambda.assertions().isCalledOnce()
+        }
+    }
+
+    @Test
+    fun `present - Pick several files from storage opens one preview with all of them, in order`() = runTest {
+        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val navigator = FakeMessagesNavigator(
+            onPreviewAttachmentLambda = onPreviewAttachmentLambda
+        )
+        val presenter = createPresenter(navigator = navigator)
+        val firstUri = mockk<Uri>("first")
+        val secondUri = mockk<Uri>("second")
+        pickerProvider.givenMultipleResults(listOf(firstUri, secondUri))
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromFiles)
+            onPreviewAttachmentLambda.assertions().isCalledOnce().with(
+                value(
+                    persistentListOf(
+                        Attachment.Media(localMediaFactory.createFromUri(firstUri, null, null, null), sendAsFile = true),
+                        Attachment.Media(localMediaFactory.createFromUri(secondUri, null, null, null), sendAsFile = true),
+                    )
+                ),
+                value(null),
+            )
         }
     }
 
@@ -1689,7 +1698,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
         mediaOptimizationConfigProvider: FakeMediaOptimizationConfigProvider = FakeMediaOptimizationConfigProvider(),
         threadRoot: ThreadId? = null,
         slashCommandService: SlashCommandService = FakeSlashCommandService(),
-        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         emojiPickerPresenter: EmojiPickerPresenter = fakeEmojiPickerPresenter(),
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { Result.success(Unit) },
     ) = MessageComposerPresenter(
@@ -1735,7 +1743,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
         mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
         notificationConversationService = notificationConversationService,
         slashCommandService = slashCommandService,
-        featureFlagService = featureFlagService,
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
         dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),

@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import dev.zacsweers.metro.Assisted
@@ -116,6 +117,15 @@ class AttachmentsPreviewPresenter(
 
         val ongoingSendAttachmentJob = remember { mutableStateOf<Job?>(null) }
 
+        // Telement: each file is a message of its own (TL-CMP-002), so sending again after a failure leaves out the sent ones
+        var sentCount by rememberSaveable { mutableIntStateOf(0) }
+
+        // A cancelled send still finishes the file it is on, so the next preparation or send waits for it. Whoever waited looks at
+        // the state again and acts on it at once, so that nothing is prepared or sent twice.
+        var uploadJob by remember { mutableStateOf<Job?>(null) }
+        // While a send waits for that file, the screen shows that it is preparing
+        var isWaitingForUpload by remember { mutableStateOf(false) }
+
         var currentIndex by remember { mutableIntStateOf(0) }
 
         var attachmentsAndEdits by remember {
@@ -178,11 +188,7 @@ class AttachmentsPreviewPresenter(
                 // If any of the media optimization selectors are displayed, we don't want to pre-process the media yet
                 return@LaunchedEffect
             }
-            // Once a send has been requested, re-preparing would move the state off Uploading and
-            // pull the files out from under it on the way out.
-            if (ongoingSendAttachmentJob.value?.isActive == true || sendActionState.value.isSendStarted()) {
-                return@LaunchedEffect
-            }
+            uploadJob?.join()
             // If the media optimization selector is not displayed, we can pre-process the media
             // to prepare it for sending. This is done to avoid blocking the UI thread when the
             // user clicks on the send button.
@@ -192,12 +198,17 @@ class AttachmentsPreviewPresenter(
                     mediaOptimizationSelectorState = mediaOptimizationSelectorState,
                 )
             }
+            // Once a send has been requested, re-preparing would move the state off Uploading and
+            // pull the files out from under it on the way out.
+            if (ongoingSendAttachmentJob.value?.isActive == true || uploadJob?.isActive == true || sendActionState.value.isSendStarted()) {
+                return@LaunchedEffect
+            }
             preprocessMediaJob?.cancel()
             resetPreparedMedia(sendActionState)
             preprocessMediaJob = coroutineScope.launch(dispatchers.io) {
                 preProcessAttachments(
-                    attachments = editedAttachments,
-                    mediaOptimizationConfigs = configs,
+                    attachments = editedAttachments.drop(sentCount),
+                    mediaOptimizationConfigs = configs.drop(sentCount),
                     displayProgress = false,
                     into = uploadDirectory,
                     sendActionState = sendActionState,
@@ -240,7 +251,7 @@ class AttachmentsPreviewPresenter(
             LaunchedEffect(videoSizeEstimations) {
                 if (videoSizeEstimations != null) {
                     // Check if the video size estimations are too large for the max upload size
-                    displayFileTooLargeError = videoSizeEstimations.none { it.canUpload }
+                    displayFileTooLargeError = displayFileTooLargeError || videoSizeEstimations.none { it.canUpload }
                 }
             }
         }
@@ -248,20 +259,28 @@ class AttachmentsPreviewPresenter(
         fun handleEvent(event: AttachmentsPreviewEvent) {
             when (event) {
                 is AttachmentsPreviewEvent.SendAttachment -> {
+                    ongoingSendAttachmentJob.value?.cancel()
                     ongoingSendAttachmentJob.value = coroutineScope.launch {
+                        isWaitingForUpload = uploadJob?.isActive == true
+                        try {
+                            uploadJob?.join()
+                        } finally {
+                            isWaitingForUpload = false
+                        }
+                        val configs = mediaOptimizationSelectorStates.map {
+                            MediaOptimizationConfig(
+                                compressImages = it.isImageOptimizationEnabled
+                                    ?: mediaOptimizationConfigProvider.get().compressImages,
+                                videoCompressionPreset = it.selectedVideoPreset
+                                    ?: mediaOptimizationConfigProvider.get().videoCompressionPreset,
+                            )
+                        }
+                        if (sendActionState.value is SendActionState.Done) return@launch
                         if (preprocessMediaJob?.isActive != true && sendActionState.value !is SendActionState.Sending.ReadyToUpload) {
-                            val configs = mediaOptimizationSelectorStates.map {
-                                MediaOptimizationConfig(
-                                    compressImages = it.isImageOptimizationEnabled
-                                        ?: mediaOptimizationConfigProvider.get().compressImages,
-                                    videoCompressionPreset = it.selectedVideoPreset
-                                        ?: mediaOptimizationConfigProvider.get().videoCompressionPreset,
-                                )
-                            }
                             preprocessMediaJob = coroutineScope.launch(dispatchers.io) {
                                 preProcessAttachments(
-                                    attachments = editedAttachments,
-                                    mediaOptimizationConfigs = configs,
+                                    attachments = editedAttachments.drop(sentCount),
+                                    mediaOptimizationConfigs = configs.drop(sentCount),
                                     displayProgress = true,
                                     into = uploadDirectory,
                                     sendActionState = sendActionState,
@@ -285,12 +304,19 @@ class AttachmentsPreviewPresenter(
                         val originalUris = attachments.filterIsInstance<Attachment.Media>().map { it.localMedia.uri }
 
                         // Send the media using the session coroutine scope so it doesn't matter if this screen or the chat one are closed
-                        sessionCoroutineScope.launch(dispatchers.io) {
+                        uploadJob = sessionCoroutineScope.launch(dispatchers.io) {
                             sendMedia(
                                 mediaUploadInfos = allMediaUploadInfos,
                                 caption = caption,
                                 sendActionState = sendActionState,
                                 inReplyToEventId = inReplyToEventId,
+                                onMediaSent = {
+                                    sentCount++
+                                    // The caption is out, so the next file goes without it, unless the user has written another
+                                    if (caption != null && markdownTextEditorState.getMessageMarkdown(mentionLinkBuilder) == caption) {
+                                        markdownTextEditorState.text.update("", true)
+                                    }
+                                },
                             )
 
                             // The screen may already be gone, in which case onDispose skipped these.
@@ -321,17 +347,21 @@ class AttachmentsPreviewPresenter(
                         ongoingSendAttachmentJob.value = null
                     }
 
-                    val mediaUploadInfoList = sendActionState.value.mediaUploadInfoList()
-                    sendActionState.value = if (mediaUploadInfoList != null) {
-                        SendActionState.Sending.ReadyToUpload(mediaUploadInfoList)
-                    } else {
-                        SendActionState.Idle
+                    val mediaUploadInfoList = sendActionState.value.mediaUploadInfoList().orEmpty()
+                    sendActionState.value = when {
+                        mediaUploadInfoList.isNotEmpty() -> SendActionState.Sending.ReadyToUpload(mediaUploadInfoList)
+                        preprocessMediaJob?.isActive == true -> SendActionState.Sending.Processing(displayProgress = false)
+                        // Preparing failed, so the next send prepares again
+                        else -> SendActionState.Idle
                     }
                 }
                 AttachmentsPreviewEvent.OpenImageEditor -> {
                     val currentLocalMedia = (attachments.getOrNull(currentIndex) as? Attachment.Media)?.localMedia ?: return
                     val resolvedCanEditImage = canEditImage || currentLocalMedia.info.canEditImage()
                     if (resolvedCanEditImage) {
+                        // A send that still waits would go out without the edit
+                        ongoingSendAttachmentJob.value?.cancel()
+                        ongoingSendAttachmentJob.value = null
                         preprocessMediaJob?.cancel()
                         preprocessMediaJob = null
                         resetPreparedMedia(sendActionState)
@@ -435,10 +465,15 @@ class AttachmentsPreviewPresenter(
         return AttachmentsPreviewState(
             attachments = editedAttachments,
             imageEditorState = imageEditorState,
-            canEditImage = canEditImage,
+            // Not while the files are sent, and never one that is already sent
+            canEditImage = canEditImage && !sendActionState.value.isSendStarted() && currentIndex >= sentCount,
             isApplyingImageEdits = isApplyingImageEdits,
             displayImageEditError = displayImageEditError,
-            sendActionState = sendActionState.value,
+            sendActionState = if (isWaitingForUpload && !sendActionState.value.isSendStarted()) {
+                SendActionState.Sending.Processing(displayProgress = true)
+            } else {
+                sendActionState.value
+            },
             textEditorState = textEditorState,
             mediaOptimizationSelectorState = mediaOptimizationSelectorStates[currentIndex],
             displayFileTooLargeError = displayFileTooLargeError,
@@ -529,41 +564,52 @@ class AttachmentsPreviewPresenter(
         sendActionState.value = SendActionState.Idle
     }
 
+    /** Sends one message for each file, in order, the first one with the caption, until one fails or the user cancels. */
     private suspend fun sendMedia(
         mediaUploadInfos: List<MediaUploadInfo>,
         caption: String?,
         sendActionState: MutableState<SendActionState>,
         inReplyToEventId: EventId?,
-    ) = runCatchingExceptions {
-        if (mediaUploadInfos.size == 1) {
-            sendActionState.value = SendActionState.Sending.Uploading(mediaUploadInfos)
-            mediaSender.sendPreProcessedMedia(
-                mediaUploadInfo = mediaUploadInfos.first(),
-                caption = caption,
-                formattedCaption = null,
-                inReplyToEventId = inReplyToEventId,
-            ).getOrThrow()
-        } else {
-            sendActionState.value = SendActionState.Sending.Uploading(mediaUploadInfos)
-            mediaSender.sendGallery(
-                mediaUploadInfos = mediaUploadInfos,
-                caption = caption,
-                formattedCaption = null,
-                inReplyToEventId = inReplyToEventId,
-            ).getOrThrow()
-        }
-    }.fold(
-        onSuccess = {
-            sendActionState.value = SendActionState.Done
-            onDoneListener()
-        },
-        onFailure = { error ->
-            Timber.e(error, "Failed to send attachment")
-            if (error is CancellationException) {
-                throw error
-            } else {
-                sendActionState.value = SendActionState.Failure(error, mediaUploadInfos)
+        onMediaSent: () -> Unit,
+    ) {
+        var unsent = mediaUploadInfos
+
+        // Nothing else sets Uploading, so in any other state the user has cancelled
+        fun isCancelled() = sendActionState.value !is SendActionState.Sending.Uploading
+
+        runCatchingExceptions {
+            mediaUploadInfos.forEachIndexed { index, mediaUploadInfo ->
+                sendActionState.value = SendActionState.Sending.Uploading(unsent)
+                mediaSender.sendPreProcessedMedia(
+                    mediaUploadInfo = mediaUploadInfo,
+                    caption = caption.takeIf { index == 0 },
+                    formattedCaption = null,
+                    inReplyToEventId = inReplyToEventId,
+                ).getOrThrow()
+                unsent = unsent.drop(1)
+                onMediaSent()
+                if (isCancelled() && unsent.isNotEmpty()) {
+                    // Any other state means that a file was edited meanwhile, and what was prepared is out of date
+                    if (sendActionState.value is SendActionState.Sending.ReadyToUpload) {
+                        sendActionState.value = SendActionState.Sending.ReadyToUpload(unsent)
+                    }
+                    return
+                }
             }
-        }
-    )
+        }.fold(
+            onSuccess = {
+                val isDismissed = sendActionState.value is SendActionState.Done
+                sendActionState.value = SendActionState.Done
+                if (!isDismissed) onDoneListener()
+            },
+            onFailure = { error ->
+                Timber.e(error, "Failed to send attachment")
+                if (error is CancellationException) {
+                    throw error
+                } else if (!isCancelled()) {
+                    sendActionState.value = SendActionState.Failure(error, unsent)
+                }
+            }
+        )
+    }
 }

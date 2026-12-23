@@ -15,7 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Immutable
 import io.element.android.libraries.core.mimetype.MimeTypes
 
-// As per MSC4274, the recommended item cap is 60.
+// Telement: each one becomes a message of its own (TL-CMP-002), and the preview prepares them all before sending
 private const val MAX_GALLERY_ITEMS = 60
 
 @Immutable
@@ -30,17 +30,14 @@ sealed interface PickerType<Input, Output> {
         }
     }
 
-    data object ImageAndVideo : PickerType<PickVisualMediaRequest, Uri?> {
-        override fun getContract() = ActivityResultContracts.PickVisualMedia()
-        override fun getDefaultRequest(): PickVisualMediaRequest {
-            return PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-        }
-    }
-
     data object ImageAndVideoMulti : PickerType<PickVisualMediaRequest, List<Uri>> {
         override fun getContract() = ActivityResultContracts.PickMultipleVisualMedia(MAX_GALLERY_ITEMS)
         override fun getDefaultRequest(): PickVisualMediaRequest {
-            return PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+            // The order picked is the order of the messages
+            return PickVisualMediaRequest(
+                mediaType = ActivityResultContracts.PickVisualMedia.ImageAndVideo,
+                isOrderedSelection = true,
+            )
         }
     }
 
@@ -57,13 +54,6 @@ sealed interface PickerType<Input, Output> {
             override fun getDefaultRequest(): Uri {
                 return destUri
             }
-        }
-    }
-
-    data class File(val mimeType: String = MimeTypes.Any) : PickerType<String, Uri?> {
-        override fun getContract() = ActivityResultContracts.GetContent()
-        override fun getDefaultRequest(): String {
-            return mimeType
         }
     }
 

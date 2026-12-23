@@ -19,16 +19,6 @@ import androidx.compose.runtime.Composable
  */
 interface PickerProvider {
     /**
-     * Registers a picker for a single photo or video from the gallery.
-     *
-     * @param onResult called with the picked media and its MIME type, both `null` when the user cancelled.
-     */
-    @Composable
-    fun registerGalleryPicker(
-        onResult: (uri: Uri?, mimeType: String?) -> Unit
-    ): PickerLauncher<PickVisualMediaRequest, Uri?>
-
-    /**
      * Registers a picker restricted to a single image, used where a video would not be valid, such as for an avatar.
      *
      * @param onResult called with the picked image, `null` when the user cancelled.
@@ -47,18 +37,6 @@ interface PickerProvider {
     fun registerGalleryMultiPicker(
         onResult: (uris: List<Uri>) -> Unit
     ): PickerLauncher<PickVisualMediaRequest, List<Uri>>
-
-    /**
-     * Registers a picker for a single file of any kind.
-     *
-     * @param mimeType the MIME type to filter on, `*` / `*` to accept anything.
-     * @param onResult called with the picked file and its MIME type, both `null` when the user cancelled.
-     */
-    @Composable
-    fun registerFilePicker(
-        mimeType: String,
-        onResult: (uri: Uri?, mimeType: String?) -> Unit,
-    ): PickerLauncher<String, Uri?>
 
     /**
      * Registers a picker for several files at once.
