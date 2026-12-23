@@ -45,7 +45,6 @@ import io.element.android.libraries.push.api.notifications.sound.NotificationSou
 import io.element.android.libraries.push.api.notifications.sound.NotificationSoundCopier.SoundSlot
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
-import io.element.android.libraries.pushstore.api.UserPushStore
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.services.toolbox.api.strings.StringProvider
 import kotlinx.collections.immutable.toImmutableList
@@ -113,9 +112,11 @@ class NotificationSettingsPresenter(
             observeNotificationSettings(matrixSettings, changeNotificationSettingAction)
         }
 
+        var refreshPushProvider by remember { mutableIntStateOf(0) }
+
         // List of PushProvider -> Distributor
         // Getting the distributors can query the PackageManager and the Play Services, so do it off the main thread
-        val distributors by produceState(emptyList<Pair<PushProvider, Distributor>>()) {
+        val distributors by produceState(emptyList<Pair<PushProvider, Distributor>>(), refreshPushProvider) {
             value = withContext(dispatchers.io) {
                 pushService.getAvailablePushProviders()
                     .flatMap { pushProvider ->
@@ -131,11 +132,12 @@ class NotificationSettingsPresenter(
         }
 
         var currentDistributor by remember { mutableStateOf<AsyncData<Distributor>>(AsyncData.Uninitialized) }
-        var refreshPushProvider by remember { mutableIntStateOf(0) }
 
         LaunchedEffect(refreshPushProvider) {
-            val p = pushService.getCurrentPushProvider(matrixClient.sessionId)
-            val distributor = p?.getCurrentDistributor(matrixClient.sessionId)
+            // Telement: a push app stays chosen when setting it up fails, so it counts only once it has a push config (TL-NTF-016)
+            val distributor = pushService.getCurrentPushProvider(matrixClient.sessionId)
+                ?.takeIf { it.getPushConfig(matrixClient.sessionId) != null }
+                ?.getCurrentDistributor(matrixClient.sessionId)
             currentDistributor = if (distributor != null) {
                 AsyncData.Success(distributor)
             } else {
@@ -181,28 +183,33 @@ class NotificationSettingsPresenter(
         var showCallRingtoneDialog by remember { mutableStateOf(false) }
         var pendingCallRingtonePickerLaunch by remember { mutableIntStateOf(0) }
 
-        fun CoroutineScope.changePushProvider(
-            data: Pair<PushProvider, Distributor>?
-        ) = launch {
-            showChangePushProviderDialog = false
-            data ?: return@launch
-            val (pushProvider, distributor) = data
-            // No op if the distributor is the same.
-            if (distributor == currentDistributor.dataOrNull()) return@launch
+        fun registerPusher(register: suspend () -> Result<Unit>) {
             currentDistributor = AsyncData.Loading(currentDistributor.dataOrNull())
-            pushService.registerWith(
-                matrixClient = matrixClient,
-                pushProvider = pushProvider,
-                distributor = distributor
-            )
-                .fold(
-                    {
-                        refreshPushProvider++
-                    },
-                    {
-                        currentDistributor = AsyncData.Failure(it)
-                    }
-                )
+            // Goes on when the user leaves the settings
+            sessionCoroutineScope.launch {
+                register()
+                refreshPushProvider++
+            }
+        }
+
+        fun changePushProvider(data: Pair<PushProvider, Distributor>?) {
+            showChangePushProviderDialog = false
+            val (pushProvider, distributor) = data ?: return
+            registerPusher { pushService.registerWith(matrixClient, pushProvider, distributor) }
+        }
+
+        fun setNotificationsEnabled(enabled: Boolean) {
+            if (enabled) {
+                registerPusher {
+                    userPushStore.setNotificationEnabledForDevice(true)
+                    pushService.ensurePusherIsRegistered(matrixClient)
+                }
+            } else {
+                sessionCoroutineScope.launch {
+                    userPushStore.setNotificationEnabledForDevice(false)
+                    pushService.getCurrentPushProvider(matrixClient.sessionId)?.unregister(matrixClient)
+                }
+            }
         }
 
         val showAllActivityInRoomList by produceState(false) {
@@ -221,7 +228,7 @@ class NotificationSettingsPresenter(
                 is NotificationSettingsEvent.SetInviteForMeNotificationsEnabled -> {
                     localCoroutineScope.setInviteForMeNotificationsEnabled(event.enabled, changeNotificationSettingAction)
                 }
-                is NotificationSettingsEvent.SetNotificationsEnabled -> sessionCoroutineScope.setNotificationsEnabled(userPushStore, event.enabled)
+                is NotificationSettingsEvent.SetNotificationsEnabled -> setNotificationsEnabled(event.enabled)
                 NotificationSettingsEvent.ClearConfigurationMismatchError -> {
                     matrixSettings.value = NotificationSettingsState.MatrixSettings.Invalid(fixFailed = false)
                 }
@@ -229,11 +236,13 @@ class NotificationSettingsPresenter(
                 NotificationSettingsEvent.RefreshSystemNotificationsEnabled -> {
                     systemNotificationsEnabled.value = systemNotificationsEnabledProvider.notificationsEnabled()
                     refreshFullScreenIntentSettings++
+                    // A push app may have been installed or set up meanwhile
+                    if (currentDistributor.isReady()) refreshPushProvider++
                 }
                 NotificationSettingsEvent.ClearNotificationChangeError -> changeNotificationSettingAction.value = AsyncAction.Uninitialized
                 NotificationSettingsEvent.ChangePushProvider -> showChangePushProviderDialog = true
                 NotificationSettingsEvent.CancelChangePushProvider -> showChangePushProviderDialog = false
-                is NotificationSettingsEvent.SetPushProvider -> localCoroutineScope.changePushProvider(distributors.getOrNull(event.index))
+                is NotificationSettingsEvent.SetPushProvider -> changePushProvider(distributors.getOrNull(event.index))
                 is NotificationSettingsEvent.SetMessageSound -> applyMessageSound(
                     sound = event.sound,
                     sessionCoroutineScope = sessionCoroutineScope,
@@ -527,15 +536,6 @@ class NotificationSettingsPresenter(
     private fun CoroutineScope.setInviteForMeNotificationsEnabled(enabled: Boolean, action: MutableState<AsyncAction<Unit>>) = launch {
         action.runUpdatingStateNoSuccess {
             notificationSettingsService.setInviteForMeEnabled(enabled)
-        }
-    }
-
-    private fun CoroutineScope.setNotificationsEnabled(userPushStore: UserPushStore, enabled: Boolean) = launch {
-        userPushStore.setNotificationEnabledForDevice(enabled)
-        if (enabled) {
-            pushService.ensurePusherIsRegistered(matrixClient)
-        } else {
-            pushService.getCurrentPushProvider(matrixClient.sessionId)?.unregister(matrixClient)
         }
     }
 }

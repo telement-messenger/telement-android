@@ -72,6 +72,7 @@ class UnifiedPushProviderTest {
                 result = executeLambda,
             ),
             unifiedPushStore = FakeUnifiedPushStore(
+                getEndpointResult = { "anEndpoint" },
                 setDistributorValueResult = setDistributorValueResultLambda,
             ),
         )
@@ -92,7 +93,7 @@ class UnifiedPushProviderTest {
     fun `register ko`() = runTest {
         val getSecretForUserResultLambda = lambdaRecorder<SessionId, String> { A_SECRET }
         val executeLambda = lambdaRecorder<Distributor, String, SessionId, Result<Unit>> { _, _, _ -> Result.failure(AN_EXCEPTION) }
-        val setDistributorValueResultLambda = lambdaRecorder<UserId, String, Unit>(ensureNeverCalled = true) { _, _ -> }
+        val setDistributorValueResultLambda = lambdaRecorder<UserId, String, Unit> { _, _ -> }
         val unifiedPushProvider = createUnifiedPushProvider(
             pushClientSecret = FakePushClientSecret(
                 getSecretForUserResult = getSecretForUserResultLambda,
@@ -101,6 +102,7 @@ class UnifiedPushProviderTest {
                 result = executeLambda,
             ),
             unifiedPushStore = FakeUnifiedPushStore(
+                getEndpointResult = { "anEndpoint" },
                 setDistributorValueResult = setDistributorValueResultLambda,
             ),
         )
@@ -112,6 +114,35 @@ class UnifiedPushProviderTest {
         executeLambda.assertions()
             .isCalledOnce()
             .with(value(Distributor("value", "Name")), value(A_SECRET), value(A_SESSION_ID))
+        // Telement: a push app that fails stays chosen (TL-NTF-016)
+        setDistributorValueResultLambda.assertions()
+            .isCalledOnce()
+            .with(value(A_SESSION_ID), value("value"))
+    }
+
+    @Test
+    fun `register without an endpoint removes the last registration first`() = runTest {
+        val calls = mutableListOf<String>()
+        val unifiedPushProvider = createUnifiedPushProvider(
+            pushClientSecret = FakePushClientSecret(
+                getSecretForUserResult = { A_SECRET },
+            ),
+            registerUnifiedPushUseCase = FakeRegisterUnifiedPushUseCase(
+                result = { distributor, _, _ ->
+                    calls += "register with ${distributor.value}"
+                    Result.success(Unit)
+                },
+            ),
+            unRegisterUnifiedPushUseCase = FakeUnregisterUnifiedPushUseCase(
+                cleanupLambda = { clientSecret, unregisterUnifiedPush -> calls += "clean up $clientSecret $unregisterUnifiedPush" },
+            ),
+            unifiedPushStore = FakeUnifiedPushStore(
+                getEndpointResult = { null },
+                setDistributorValueResult = { _, value -> calls += "store $value" },
+            ),
+        )
+        unifiedPushProvider.registerWith(FakeMatrixClient(), Distributor("value", "Name"))
+        assertThat(calls).containsExactly("store value", "clean up $A_SECRET true", "register with value").inOrder()
     }
 
     @Test

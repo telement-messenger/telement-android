@@ -244,6 +244,12 @@ delays a failed fetch by 30 seconds and more each time, up to five hours, and wh
 push replaces work that waits to retry (`DefaultWorkManagerScheduler`), and a run that fails while one has come leaves
 its own pushes to that one's work (`FetchPendingNotificationsWorker`).
 
+A push app that can't be set up stays the chosen one (`UnifiedPushProvider.registerWith`), so each start tries it again
+and an endpoint that comes late counts. Element X stored it only on success, and the next start could pick another one.
+It counts as set up once it has an endpoint: without one, the settings show an error, the troubleshooting check fails,
+and the next attempt asks the push app with a new token, as UnifiedPush wants after a refusal. A registration that works
+keeps its token. Choosing the current push app again registers it again.
+
 A push with only the unread count has no `event_id` or `room_id` (`ReceivedPush.Counts`; upstream counted it as
 invalid). The push gateway API leaves out a count of zero, and ruma the counts with it, so a missing one means zero. It
 starts `ClearReadNotificationsWorker`, which subscribes to the chats with a notification, as homeservers send read

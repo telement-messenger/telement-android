@@ -10,6 +10,7 @@
     <string name="telement_notification_channel_silent_calls">Silent calls</string>
     <string name="telement_notification_location_shared">Shared their location</string>
     <string name="telement_notification_spoiler">[Spoiler]</string>
+    <string name="telement_push_service_not_registered">%1$s is chosen, but notifications aren\'t set up with it. Open it, then choose it again in the notification settings.</string>
     <string name="telement_room_list_verification_request_preview">Verification request</string>
     <string name="telement_stickers_sticker">Sticker</string>
     <string name="telement_video_note_preview">Video message</string>

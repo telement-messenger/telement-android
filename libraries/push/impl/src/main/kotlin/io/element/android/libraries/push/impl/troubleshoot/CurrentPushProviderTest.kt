@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.push.impl.troubleshoot
 
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import dev.zacsweers.metro.ContributesIntoSet
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.di.SessionScope
@@ -77,6 +78,12 @@ class CurrentPushProviderTest(
                             distributorValue,
                             distributorValue,
                         ),
+                        status = NotificationTroubleshootTestState.Status.Failure(false)
+                    )
+                } else if (pushProvider.getPushConfig(sessionId) == null) {
+                    // Telement: a push app stays chosen when setting it up fails (TL-NTF-016)
+                    delegate.updateState(
+                        description = stringProvider.getString(TelementStrings.telement_push_service_not_registered, distributor.name),
                         status = NotificationTroubleshootTestState.Status.Failure(false)
                     )
                 } else {

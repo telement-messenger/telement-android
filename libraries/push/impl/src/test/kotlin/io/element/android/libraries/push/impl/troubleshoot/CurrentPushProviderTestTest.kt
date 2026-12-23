@@ -13,6 +13,7 @@ import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.test.FakePushProvider
+import io.element.android.libraries.pushproviders.test.aSessionPushConfig
 import io.element.android.libraries.troubleshoot.api.test.NotificationTroubleshootTestState
 import io.element.android.libraries.troubleshoot.test.runAndTestState
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
@@ -52,7 +53,8 @@ class CurrentPushProviderTestTest {
                         name = "foo",
                         currentDistributorValue = { "aDistributor" },
                         supportMultipleDistributors = true,
-                        distributors = listOf(Distributor("aDistributor", "aDistributor"))
+                        distributors = listOf(Distributor("aDistributor", "aDistributor")),
+                        config = aSessionPushConfig(),
                     )
                 },
             ),
@@ -65,6 +67,31 @@ class CurrentPushProviderTestTest {
             val lastItem = awaitItem()
             assertThat(lastItem.status).isEqualTo(NotificationTroubleshootTestState.Status.Success)
             assertThat(lastItem.description).contains("foo")
+        }
+    }
+
+    // Telement: a push app stays chosen when setting it up fails (TL-NTF-016)
+    @Test
+    fun `test CurrentPushProviderTest with a push provider supporting multiple distributors, distributor found but not registered`() = runTest {
+        val sut = CurrentPushProviderTest(
+            pushService = FakePushService(
+                currentPushProvider = {
+                    FakePushProvider(
+                        name = "foo",
+                        currentDistributorValue = { "aDistributor" },
+                        supportMultipleDistributors = true,
+                        distributors = listOf(Distributor("aDistributor", "aDistributor")),
+                        config = null,
+                    )
+                },
+            ),
+            stringProvider = FakeStringProvider(),
+            sessionId = A_SESSION_ID,
+        )
+        sut.runAndTestState {
+            assertThat(awaitItem().status).isEqualTo(NotificationTroubleshootTestState.Status.Idle(true))
+            assertThat(awaitItem().status).isEqualTo(NotificationTroubleshootTestState.Status.InProgress)
+            assertThat(awaitItem().status).isEqualTo(NotificationTroubleshootTestState.Status.Failure())
         }
     }
 

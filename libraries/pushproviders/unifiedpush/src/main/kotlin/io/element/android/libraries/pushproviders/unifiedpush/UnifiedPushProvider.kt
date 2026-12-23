@@ -36,10 +36,13 @@ class UnifiedPushProvider(
 
     override suspend fun registerWith(matrixClient: MatrixClient, distributor: Distributor): Result<Unit> {
         val clientSecret = pushClientSecret.getSecretForUser(matrixClient.sessionId)
+        // Telement: keep the choice when it fails too, so the next start tries it again and a late endpoint counts (TL-NTF-016)
+        unifiedPushStore.setDistributorValue(matrixClient.sessionId, distributor.value)
+        if (unifiedPushStore.getEndpoint(clientSecret) == null) {
+            // UnifiedPush asks for a new token after a failed registration
+            unRegisterUnifiedPushUseCase.cleanup(clientSecret)
+        }
         return registerUnifiedPushUseCase.execute(distributor, clientSecret, matrixClient.sessionId)
-            .onSuccess {
-                unifiedPushStore.setDistributorValue(matrixClient.sessionId, distributor.value)
-            }
     }
 
     override suspend fun getCurrentDistributorValue(sessionId: SessionId): String? {

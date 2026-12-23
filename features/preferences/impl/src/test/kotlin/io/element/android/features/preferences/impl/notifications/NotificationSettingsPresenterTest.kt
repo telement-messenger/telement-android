@@ -30,13 +30,16 @@ import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.push.test.notifications.FakeNotificationSoundUpdater
 import io.element.android.libraries.push.test.notifications.FakeSoundDisplayNameResolver
 import io.element.android.libraries.push.test.notifications.sound.FakeNotificationSoundCopier
+import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
+import io.element.android.libraries.pushproviders.test.aSessionPushConfig
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
+import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
@@ -44,6 +47,7 @@ import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -164,6 +168,30 @@ class NotificationSettingsPresenterTest {
             }.last()
             assertThat(updatedState2.appSettings.appNotificationsEnabled).isTrue()
             ensurePusherIsRegisteredResult.assertions().isCalledOnce()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // Telement: the row shows the push app that works, and a failed one stays chosen (TL-NTF-016)
+    @Test
+    fun `present - turning notifications on shows the push app again`() = runTest {
+        var config: Config? = null
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(
+                currentPushProvider = { FakePushProvider(config = config) },
+                ensurePusherIsRegisteredResult = {
+                    config = aSessionPushConfig()
+                    Result.success(Unit)
+                },
+            )
+        )
+        presenter.test {
+            val initialState = awaitLastSequentialItem()
+            assertThat(initialState.currentPushDistributor.isFailure()).isTrue()
+            initialState.eventSink(NotificationSettingsEvent.SetNotificationsEnabled(true))
+            val lastState = consumeItemsUntilPredicate { it.currentPushDistributor.isSuccess() }.last()
+            assertThat(lastState.currentPushDistributor.dataOrNull()).isEqualTo(Distributor(value = "aDistributorValue", name = "aDistributorName"))
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -271,7 +299,7 @@ class NotificationSettingsPresenterTest {
             withDialog.eventSink.invoke(NotificationSettingsEvent.ChangePushProvider)
             assertThat(awaitItem().showChangePushProviderDialog).isTrue()
             withDialog.eventSink(NotificationSettingsEvent.SetPushProvider(1))
-            val withNewProvider = awaitItem()
+            val withNewProvider = consumeItemsUntilPredicate { it.currentPushDistributor.isLoading() }.last()
             assertThat(withNewProvider.showChangePushProviderDialog).isFalse()
             assertThat(withNewProvider.currentPushDistributor).isInstanceOf(AsyncData.Loading::class.java)
             skipItems(1)
@@ -282,9 +310,10 @@ class NotificationSettingsPresenterTest {
     }
 
     @Test
-    fun `present - change push provider to the same value is no op`() = runTest {
+    fun `present - choosing the current push provider registers it again`() = runTest {
+        val registerWithLambda = lambdaRecorder<MatrixClient, PushProvider, Distributor, Result<Unit>> { _, _, _ -> Result.success(Unit) }
         val presenter = createNotificationSettingsPresenter(
-            pushService = createFakePushService(),
+            pushService = createFakePushService(registerWithLambda = registerWithLambda),
         )
         presenter.test {
             val initialState = awaitLastSequentialItem()
@@ -297,9 +326,14 @@ class NotificationSettingsPresenterTest {
             assertThat(awaitItem().showChangePushProviderDialog).isTrue()
             // Choose the same value (index 0)
             initialState.eventSink(NotificationSettingsEvent.SetPushProvider(0))
-            val withNewProvider = awaitItem()
+            val withNewProvider = consumeItemsUntilPredicate { it.currentPushDistributor.isLoading() }.last()
             assertThat(withNewProvider.showChangePushProviderDialog).isFalse()
-            expectNoEvents()
+            assertThat(withNewProvider.currentPushDistributor).isInstanceOf(AsyncData.Loading::class.java)
+            val lastItem = consumeItemsUntilPredicate { it.currentPushDistributor.isSuccess() }.last()
+            assertThat(lastItem.currentPushDistributor.dataOrNull()?.value).isEqualTo("aDistributorValue0")
+            registerWithLambda.assertions().isCalledOnce()
+                .with(any(), any(), value(Distributor(value = "aDistributorValue0", name = "aDistributorName0")))
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -323,6 +357,7 @@ class NotificationSettingsPresenterTest {
             // Refresh
             initialState.eventSink.invoke(NotificationSettingsEvent.RefreshSystemNotificationsEnabled)
             assertThat(awaitItem().fullScreenIntentPermissionsState.permissionGranted).isTrue()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -330,6 +365,7 @@ class NotificationSettingsPresenterTest {
     fun `present - change push provider error`() = runTest {
         val presenter = createNotificationSettingsPresenter(
             pushService = createFakePushService(
+                config = null,
                 registerWithLambda = { _, _, _ ->
                     Result.failure(Exception("An error"))
                 },
@@ -337,19 +373,88 @@ class NotificationSettingsPresenterTest {
         )
         presenter.test {
             val initialState = awaitLastSequentialItem()
+            // The stored push provider has no config, so it isn't shown as the current one
+            assertThat(initialState.currentPushDistributor.isFailure()).isTrue()
             initialState.eventSink.invoke(NotificationSettingsEvent.ChangePushProvider)
             val withDialog = awaitItem()
             assertThat(withDialog.showChangePushProviderDialog).isTrue()
             withDialog.eventSink(NotificationSettingsEvent.SetPushProvider(1))
-            val withNewProvider = awaitItem()
+            val withNewProvider = consumeItemsUntilPredicate { it.currentPushDistributor.isLoading() }.last()
             assertThat(withNewProvider.showChangePushProviderDialog).isFalse()
             assertThat(withNewProvider.currentPushDistributor).isInstanceOf(AsyncData.Loading::class.java)
-            val lastItem = awaitItem()
+            val lastItem = consumeItemsUntilPredicate { !it.currentPushDistributor.isLoading() }.last()
             assertThat(lastItem.currentPushDistributor).isInstanceOf(AsyncData.Failure::class.java)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - change push provider error - a push provider that still works stays the current one`() = runTest {
+        val presenter = createNotificationSettingsPresenter(
+            pushService = createFakePushService(registerWithLambda = { _, _, _ -> Result.failure(AN_EXCEPTION) }),
+        )
+        presenter.test {
+            awaitLastSequentialItem().eventSink(NotificationSettingsEvent.SetPushProvider(1))
+            assertThat(awaitItem().currentPushDistributor.isLoading()).isTrue()
+            val lastItem = consumeItemsUntilPredicate { !it.currentPushDistributor.isLoading() }.last()
+            assertThat(lastItem.currentPushDistributor.dataOrNull()?.value).isEqualTo("aDistributorValue0")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `present - change push provider goes on when the user leaves the settings`() = runTest {
+        val registerWithLambda = lambdaRecorder<MatrixClient, PushProvider, Distributor, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val presenter = createNotificationSettingsPresenter(
+            pushService = createFakePushService(registerWithLambda = registerWithLambda),
+        )
+        presenter.test {
+            awaitLastSequentialItem().eventSink(NotificationSettingsEvent.SetPushProvider(1))
+            cancelAndIgnoreRemainingEvents()
+        }
+        // advanceUntilIdle() doesn't wait for the session's scope
+        advanceTimeBy(10.milliseconds)
+        registerWithLambda.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `present - RefreshSystemNotificationsEnabled reads the push providers again, unless one is being set up`() = runTest {
+        val distributors = mutableListOf(aDistributor("1"))
+        var currentDistributor = aDistributor("1")
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(
+                availablePushProviders = listOf(
+                    FakePushProvider(
+                        distributors = distributors,
+                        currentDistributor = { currentDistributor },
+                        config = aSessionPushConfig(),
+                    )
+                ),
+                registerWithLambda = { _, _, distributor ->
+                    currentDistributor = distributor
+                    Result.success(Unit)
+                },
+            ),
+        )
+        presenter.test {
+            val initialState = awaitLastSequentialItem()
+            assertThat(initialState.availablePushDistributors).containsExactly(aDistributor("1"))
+            distributors.add(aDistributor("2"))
+            initialState.eventSink(NotificationSettingsEvent.RefreshSystemNotificationsEnabled)
+            val refreshedState = consumeItemsUntilPredicate { it.availablePushDistributors.size == 2 }.last()
+            refreshedState.eventSink(NotificationSettingsEvent.SetPushProvider(1))
+            refreshedState.eventSink(NotificationSettingsEvent.RefreshSystemNotificationsEnabled)
+            consumeItemsUntilPredicate { it.currentPushDistributor.isLoading() }
+            // The row keeps loading until the choice is done
+            val lastState = consumeItemsUntilPredicate { !it.currentPushDistributor.isLoading() }.last()
+            assertThat(lastState.currentPushDistributor.dataOrNull()).isEqualTo(aDistributor("2"))
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
     private fun createFakePushService(
+        config: Config? = aSessionPushConfig(),
         registerWithLambda: (MatrixClient, PushProvider, Distributor) -> Result<Unit> = { _, _, _ ->
             Result.success(Unit)
         }
@@ -358,11 +463,13 @@ class NotificationSettingsPresenterTest {
             index = 0,
             name = "aFakePushProvider0",
             distributors = listOf(Distributor("aDistributorValue0", "aDistributorName0")),
+            config = config,
         )
         val pushProvider2 = FakePushProvider(
             index = 1,
             name = "aFakePushProvider1",
             distributors = listOf(Distributor("aDistributorValue1", "aDistributorName1")),
+            config = config,
         )
         return FakePushService(
             availablePushProviders = listOf(pushProvider1, pushProvider2),
