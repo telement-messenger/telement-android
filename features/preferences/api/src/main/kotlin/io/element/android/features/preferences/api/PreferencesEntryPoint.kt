@@ -28,9 +28,6 @@ interface PreferencesEntryPoint : FeatureEntryPoint {
         data object NotificationSettings : InitialTarget
 
         @Parcelize
-        data object NotificationTroubleshoot : InitialTarget
-
-        @Parcelize
         data object DeveloperSettings : InitialTarget
     }
 

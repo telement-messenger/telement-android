@@ -9,6 +9,7 @@
 package io.element.android.features.preferences.impl.notifications
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -16,8 +17,10 @@ import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.fullscreenintent.api.aFullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
+import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -35,16 +38,21 @@ import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
 import io.element.android.libraries.pushproviders.test.aSessionPushConfig
+import io.element.android.libraries.pushstore.api.UserPushStoreFactory
+import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
+import io.element.android.tests.testutils.consumeItemsUntilTimeout
 import io.element.android.tests.testutils.lambda.any
+import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -52,6 +60,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class NotificationSettingsPresenterTest {
     @Test
@@ -191,6 +200,80 @@ class NotificationSettingsPresenterTest {
             initialState.eventSink(NotificationSettingsEvent.SetNotificationsEnabled(true))
             val lastState = consumeItemsUntilPredicate { it.currentPushDistributor.isSuccess() }.last()
             assertThat(lastState.currentPushDistributor.dataOrNull()).isEqualTo(Distributor(value = "aDistributorValue", name = "aDistributorName"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - turning notifications on says why it fails`() = runTest {
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(
+                currentPushProvider = { null },
+                ensurePusherIsRegisteredResult = { Result.failure(AN_EXCEPTION) },
+            )
+        )
+        presenter.test {
+            awaitLastSequentialItem().eventSink(NotificationSettingsEvent.SetNotificationsEnabled(true))
+            val lastState = consumeItemsUntilPredicate { it.changeNotificationSettingAction.isFailure() }.last()
+            assertThat(lastState.changeNotificationSettingAction.errorOrNull()).isEqualTo(AN_EXCEPTION)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `present - turning notifications off while they are being turned on says nothing`() = runTest {
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(
+                currentPushProvider = { FakePushProvider(unregisterWithResult = { Result.success(Unit) }) },
+                ensurePusherIsRegisteredResult = {
+                    delay(30.seconds)
+                    Result.failure(AN_EXCEPTION)
+                },
+            )
+        )
+        presenter.test {
+            val initialState = awaitLastSequentialItem()
+            initialState.eventSink(NotificationSettingsEvent.SetNotificationsEnabled(true))
+            consumeItemsUntilPredicate { it.currentPushDistributor.isLoading() }
+            initialState.eventSink(NotificationSettingsEvent.SetNotificationsEnabled(false))
+            // The row doesn't stay loading
+            val stateWhenOff = consumeItemsUntilPredicate { !it.currentPushDistributor.isLoading() }.last()
+            assertThat(stateWhenOff.changeNotificationSettingAction.isUninitialized()).isTrue()
+            advanceTimeBy(31.seconds)
+            val laterStates = consumeItemsUntilTimeout()
+            assertThat(laterStates.all { it.changeNotificationSettingAction.isUninitialized() && !it.currentPushDistributor.isLoading() }).isTrue()
+        }
+    }
+
+    @Test
+    fun `present - turning notifications off and on again shows only the last attempt`() = runTest {
+        var config: Config? = null
+        var attempts = 0
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(
+                currentPushProvider = { FakePushProvider(config = config, unregisterWithResult = { Result.success(Unit) }) },
+                ensurePusherIsRegisteredResult = {
+                    if (attempts++ == 0) {
+                        delay(30.seconds)
+                        Result.failure(AN_EXCEPTION)
+                    } else {
+                        delay(60.seconds)
+                        config = aSessionPushConfig()
+                        Result.success(Unit)
+                    }
+                },
+            )
+        )
+        presenter.test {
+            val initialState = awaitLastSequentialItem()
+            initialState.eventSink(NotificationSettingsEvent.SetNotificationsEnabled(true))
+            consumeItemsUntilPredicate { it.currentPushDistributor.isLoading() }
+            initialState.eventSink(NotificationSettingsEvent.SetNotificationsEnabled(false))
+            initialState.eventSink(NotificationSettingsEvent.SetNotificationsEnabled(true))
+            val states = consumeItemsUntilPredicate { it.currentPushDistributor.isSuccess() }
+            assertThat(states.dropLast(1).all { it.currentPushDistributor.isLoading() }).isTrue()
+            assertThat(states.all { it.changeNotificationSettingAction.isUninitialized() }).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -384,6 +467,9 @@ class NotificationSettingsPresenterTest {
             assertThat(withNewProvider.currentPushDistributor).isInstanceOf(AsyncData.Loading::class.java)
             val lastItem = consumeItemsUntilPredicate { !it.currentPushDistributor.isLoading() }.last()
             assertThat(lastItem.currentPushDistributor).isInstanceOf(AsyncData.Failure::class.java)
+            assertThat(lastItem.changeNotificationSettingAction.errorOrNull()).hasMessageThat().isEqualTo("An error")
+            lastItem.eventSink(NotificationSettingsEvent.ClearNotificationChangeError)
+            consumeItemsUntilPredicate { it.changeNotificationSettingAction.isUninitialized() }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -398,6 +484,7 @@ class NotificationSettingsPresenterTest {
             assertThat(awaitItem().currentPushDistributor.isLoading()).isTrue()
             val lastItem = consumeItemsUntilPredicate { !it.currentPushDistributor.isLoading() }.last()
             assertThat(lastItem.currentPushDistributor.dataOrNull()?.value).isEqualTo("aDistributorValue0")
+            assertThat(lastItem.changeNotificationSettingAction).isEqualTo(AsyncAction.Failure(AN_EXCEPTION))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -416,6 +503,42 @@ class NotificationSettingsPresenterTest {
         // advanceUntilIdle() doesn't wait for the session's scope
         advanceTimeBy(10.milliseconds)
         registerWithLambda.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `present - change push provider error after the user left the settings - a notification says so`() =
+        testChangePushProviderErrorAfterLeaving(config = null, isNotified = true)
+
+    @Test
+    fun `present - change push provider error after the user left the settings - nothing when the last one still works`() =
+        testChangePushProviderErrorAfterLeaving(config = aSessionPushConfig(), isNotified = false)
+
+    @Test
+    fun `present - change push provider error after the user left the settings - nothing when notifications are off`() =
+        testChangePushProviderErrorAfterLeaving(config = null, isNotificationEnabled = false, isNotified = false)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun testChangePushProviderErrorAfterLeaving(
+        config: Config?,
+        isNotificationEnabled: Boolean = true,
+        isNotified: Boolean,
+    ) = runTest {
+        val notifiedUsers = mutableListOf<UserId>()
+        val userPushStore = FakeUserPushStore().apply { setNotificationEnabledForDevice(isNotificationEnabled) }
+        val presenter = createNotificationSettingsPresenter(
+            pushService = createFakePushService(
+                config = config,
+                registerWithLambda = { _, _, _ -> Result.failure(AN_EXCEPTION) },
+                onServiceUnregisteredResult = { notifiedUsers.add(it) },
+            ),
+            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
+        )
+        presenter.test {
+            awaitLastSequentialItem().eventSink(NotificationSettingsEvent.SetPushProvider(1))
+            cancelAndIgnoreRemainingEvents()
+        }
+        advanceTimeBy(10.milliseconds)
+        assertThat(notifiedUsers).isEqualTo(if (isNotified) listOf(A_SESSION_ID) else emptyList<UserId>())
     }
 
     @Test
@@ -457,7 +580,8 @@ class NotificationSettingsPresenterTest {
         config: Config? = aSessionPushConfig(),
         registerWithLambda: (MatrixClient, PushProvider, Distributor) -> Result<Unit> = { _, _, _ ->
             Result.success(Unit)
-        }
+        },
+        onServiceUnregisteredResult: (UserId) -> Unit = { lambdaError() },
     ): PushService {
         val pushProvider1 = FakePushProvider(
             index = 0,
@@ -474,6 +598,7 @@ class NotificationSettingsPresenterTest {
         return FakePushService(
             availablePushProviders = listOf(pushProvider1, pushProvider2),
             registerWithLambda = registerWithLambda,
+            onServiceUnregisteredResult = onServiceUnregisteredResult,
         )
     }
 
@@ -1258,6 +1383,7 @@ class NotificationSettingsPresenterTest {
     private fun TestScope.createNotificationSettingsPresenter(
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
         pushService: PushService = FakePushService(),
+        userPushStoreFactory: UserPushStoreFactory = FakeUserPushStoreFactory(),
         fullScreenIntentPermissionsStateLambda: () -> FullScreenIntentPermissionsState = { aFullScreenIntentPermissionsState() },
         appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
         notificationSoundUpdater: NotificationSoundUpdater = FakeNotificationSoundUpdater(),
@@ -1272,7 +1398,7 @@ class NotificationSettingsPresenterTest {
         val matrixClient = FakeMatrixClient(notificationSettingsService = notificationSettingsService)
         return NotificationSettingsPresenter(
             notificationSettingsService = notificationSettingsService,
-            userPushStoreFactory = FakeUserPushStoreFactory(),
+            userPushStoreFactory = userPushStoreFactory,
             matrixClient = matrixClient,
             pushService = pushService,
             systemNotificationsEnabledProvider = FakeSystemNotificationsEnabledProvider(),

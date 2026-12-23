@@ -250,6 +250,13 @@ It counts as set up once it has an endpoint: without one, the settings show an e
 and the next attempt asks the push app with a new token, as UnifiedPush wants after a refusal. A registration that works
 keeps its token. Choosing the current push app again registers it again.
 
+A failure names the push app and what to do about it (`DistributorFailure`), in the notification settings and at the
+start; upstream said only that the setting couldn't be updated. The settings always show the push app, so it can be
+chosen again when it is the only one, and without any they say to install one; the start's dialog opens them, where
+upstream opened the troubleshooting screen. Setting it up goes on after the user leaves the settings, and a failure then
+comes as upstream's notification that push registration was lost. Only the latest attempt reports its result: turning
+notifications off or choosing another push app meanwhile keeps the older one silent.
+
 A push with only the unread count has no `event_id` or `room_id` (`ReceivedPush.Counts`; upstream counted it as
 invalid). The push gateway API leaves out a count of zero, and ruma the counts with it, so a missing one means zero. It
 starts `ClearReadNotificationsWorker`, which subscribes to the chats with a notification, as homeservers send read

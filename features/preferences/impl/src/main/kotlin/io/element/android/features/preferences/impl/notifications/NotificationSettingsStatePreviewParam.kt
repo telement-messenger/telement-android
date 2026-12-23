@@ -16,6 +16,7 @@ import io.element.android.libraries.fullscreenintent.api.aFullScreenIntentPermis
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.pushproviders.api.Distributor
+import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import kotlinx.collections.immutable.toImmutableList
 
 open class NotificationSettingsStatePreviewParam : PreviewParameterProvider<NotificationSettingsState> {
@@ -154,6 +155,16 @@ open class NotificationSettingsStatePreviewParam : PreviewParameterProvider<Noti
                 // Single distributor in failure state still shows the advanced settings
                 aNotificationSettingsState(
                     currentPushDistributor = AsyncData.Failure(Exception("Failed to get distributor")),
+                ),
+                // Telement: a push app that can't be set up, and none installed (TL-NTF-016)
+                aNotificationSettingsState(
+                    changeNotificationSettingAction = AsyncAction.Failure(DistributorFailure("ntfy", DistributorFailure.Reason.ActionRequired)),
+                    currentPushDistributor = AsyncData.Failure(Exception("Failed to get distributor")),
+                ),
+                aNotificationSettingsState(
+                    currentPushDistributor = AsyncData.Failure(Exception("Failed to get distributor")),
+                    availablePushDistributors = emptyList(),
+                    showChangePushProviderDialog = true,
                 ),
             ),
         ).flatten()

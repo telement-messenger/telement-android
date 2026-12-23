@@ -300,6 +300,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - TL-NTF-002, TL-NTF-001: the separate notification of each thread, with its own title. A chat has one notification; the
   messages of its threads are in it, and leave it when their thread is read.
 - TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
+- TL-NTF-016: the way from the start's push error to the troubleshooting screen
+  (`PreferencesEntryPoint.InitialTarget.NotificationTroubleshoot`). It opens the notification settings, where a push
+  app can be chosen.
 - TL-NTF-016, TL-DAT-018, TL-FND-011: Element's Firebase project (`vector-alpha`, sender 912726360885) with its keys,
   and the instructions for updating them. Google Play builds have Firebase push only with Telement's own project
   (`plugins/src/main/kotlin/config/telement/FirebaseProject.kt`, [BUILDING.md](./BUILDING.md)); without one, a session
@@ -525,6 +528,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   the network changes, or restores it after killing the app (TL-NTF-016). It waits out the rest of that fetch's retry
   delay, at most 30 seconds at first and about two hours after many failures, unless another push comes. When the fetch
   fails because the session can't be restored, the pushes behind it wait for the next one.
+- Telement doesn't wake a push app that was never opened or was force-stopped (TL-NTF-016). Android leaves such apps out
+  of broadcasts, and only the user is meant to bring them back, so Telement asks to open it. Switching to a push app
+  that can't be set up leaves the previous one unregistered, as Telement and the UnifiedPush library keep one at a time.
+  Who leaves the settings while a push app is being set up, and comes back before that ends, sees an error there until
+  the settings are opened again.
 - With "Enable notifications for this device" off, an incoming call doesn't show at all, while it should show without
   ringing as long as the app is open (TL-NTF-001, TL-NTF-016): the switch removes the pusher, and nothing on Android
   raises a call without a push.

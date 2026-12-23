@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -183,11 +184,26 @@ class NotificationSettingsPresenter(
         var showCallRingtoneDialog by remember { mutableStateOf(false) }
         var pendingCallRingtonePickerLaunch by remember { mutableIntStateOf(0) }
 
+        var lastRegistration by remember { mutableIntStateOf(0) }
+
         fun registerPusher(register: suspend () -> Result<Unit>) {
+            val registration = ++lastRegistration
             currentDistributor = AsyncData.Loading(currentDistributor.dataOrNull())
             // Goes on when the user leaves the settings
             sessionCoroutineScope.launch {
-                register()
+                val result = register()
+                // Notifications were turned off, or on again, meanwhile
+                if (registration != lastRegistration) return@launch
+                result.onFailure { error ->
+                    if (localCoroutineScope.isActive) {
+                        changeNotificationSettingAction.value = AsyncAction.Failure(error)
+                    } else if (userPushStore.getNotificationEnabledForDevice().first() &&
+                        pushService.getCurrentPushProvider(matrixClient.sessionId)?.getPushConfig(matrixClient.sessionId) == null
+                    ) {
+                        // Nobody sees the dialog anymore
+                        pushService.onServiceUnregistered(matrixClient.sessionId)
+                    }
+                }
                 refreshPushProvider++
             }
         }
@@ -205,9 +221,11 @@ class NotificationSettingsPresenter(
                     pushService.ensurePusherIsRegistered(matrixClient)
                 }
             } else {
+                val registration = ++lastRegistration
                 sessionCoroutineScope.launch {
                     userPushStore.setNotificationEnabledForDevice(false)
                     pushService.getCurrentPushProvider(matrixClient.sessionId)?.unregister(matrixClient)
+                    if (registration == lastRegistration) refreshPushProvider++
                 }
             }
         }

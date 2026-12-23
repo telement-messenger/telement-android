@@ -290,8 +290,9 @@ class LoggedInFlowNode(
             NavTarget.Placeholder -> emptyNode(buildContext, state = EmptyState(delayBeforeShowingContent = 500.milliseconds))
             NavTarget.LoggedInPermanent -> {
                 val callback = object : LoggedInNode.Callback {
-                    override fun navigateToNotificationTroubleshoot() {
-                        backstack.push(NavTarget.Settings(PreferencesEntryPoint.InitialTarget.NotificationTroubleshoot))
+                    // Telement: where the push app is chosen, as the dialog says (TL-NTF-016)
+                    override fun navigateToNotificationSettings() {
+                        backstack.push(NavTarget.Settings(PreferencesEntryPoint.InitialTarget.NotificationSettings))
                     }
                 }
                 createNode<LoggedInNode>(buildContext, listOf(callback))

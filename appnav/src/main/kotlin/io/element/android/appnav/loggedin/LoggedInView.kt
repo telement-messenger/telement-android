@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.components.dialogs.ErrorDialogWithDoNotShowAgain
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -23,12 +24,13 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.matrix.api.exception.isNetworkError
 import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPermissionDialogView
 import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
 fun LoggedInView(
     state: LoggedInState,
-    navigateToNotificationTroubleshoot: () -> Unit,
+    navigateToNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -48,17 +50,17 @@ fun LoggedInView(
         is AsyncData.Failure -> {
             state.pusherRegistrationState.errorOrNull()
                 ?.takeIf { !state.ignoreRegistrationError }
-                ?.getReason()
-                ?.let { reason ->
+                ?.getDialogText()
+                ?.let { text ->
                     ErrorDialogWithDoNotShowAgain(
-                        content = stringResource(id = CommonStrings.common_error_registering_pusher_android, reason),
+                        content = text,
                         cancelText = stringResource(id = CommonStrings.common_settings),
                         onDismiss = {
                             state.eventSink(LoggedInEvent.CloseErrorDialog(it))
                         },
                         onCancel = {
                             state.eventSink(LoggedInEvent.CloseErrorDialog(false))
-                            navigateToNotificationTroubleshoot()
+                            navigateToNotificationSettings()
                         }
                     )
                 }
@@ -72,6 +74,16 @@ fun LoggedInView(
     )
 }
 
+// Telement: what to do about the push app, instead of a technical reason (TL-NTF-016)
+@Composable
+private fun Throwable.getDialogText(): String? {
+    return when (this) {
+        is DistributorFailure -> stringResource(reason.text, distributorName)
+        is PusherRegistrationFailure.NoDistributorsAvailable -> stringResource(TelementStrings.telement_push_service_none)
+        else -> getReason()?.let { stringResource(CommonStrings.common_error_registering_pusher_android, it) }
+    }
+}
+
 private fun Throwable.getReason(): String? {
     return when (this) {
         is PusherRegistrationFailure.RegistrationFailure -> {
@@ -83,7 +95,6 @@ private fun Throwable.getReason(): String? {
             }
         }
         is PusherRegistrationFailure.AccountNotVerified -> null
-        is PusherRegistrationFailure.NoDistributorsAvailable -> "No distributors available"
         is PusherRegistrationFailure.NoProvidersAvailable -> "No providers available"
         else -> "Other error: $message"
     }
@@ -94,6 +105,6 @@ private fun Throwable.getReason(): String? {
 internal fun LoggedInViewPreview(@PreviewParameter(LoggedInStatePreviewParam::class) state: LoggedInState) = ElementPreview {
     LoggedInView(
         state = state,
-        navigateToNotificationTroubleshoot = {},
+        navigateToNotificationSettings = {},
     )
 }

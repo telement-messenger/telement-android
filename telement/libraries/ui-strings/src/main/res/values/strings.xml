@@ -10,6 +10,12 @@
     <string name="telement_notification_channel_silent_calls">Silent calls</string>
     <string name="telement_notification_location_shared">Shared their location</string>
     <string name="telement_notification_spoiler">[Spoiler]</string>
+    <string name="telement_push_service_action_required">%1$s isn\'t ready. Open it, finish its setup or sign in, then choose it again in the notification settings.</string>
+    <string name="telement_push_service_failed">%1$s couldn\'t set up notifications for Telement. Check it, then choose it again in the notification settings.</string>
+    <string name="telement_push_service_no_network">%1$s has no network connection. When it\'s back online, choose it again in the notification settings.</string>
+    <string name="telement_push_service_none">Telement needs a UnifiedPush app, such as ntfy or NextPush, to receive notifications in the background. Install one and set it up, then choose it in the notification settings.</string>
+    <string name="telement_push_service_not_changed">The push app wasn\'t changed, as your homeserver couldn\'t be reached or refused the request. Check your connection, then try again.</string>
+    <string name="telement_push_service_not_in_time">Notifications through %1$s couldn\'t be set up in time. Open %1$s, check that it\'s set up and connected, then choose it again in the notification settings.</string>
     <string name="telement_push_service_not_registered">%1$s is chosen, but notifications aren\'t set up with it. Open it, then choose it again in the notification settings.</string>
     <string name="telement_room_list_verification_request_preview">Verification request</string>
     <string name="telement_stickers_sticker">Sticker</string>

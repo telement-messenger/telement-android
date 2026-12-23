@@ -12,6 +12,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPermissionDialog
 import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 
 open class LoggedInStatePreviewParam : PreviewParameterProvider<LoggedInState> {
     override val values: Sequence<LoggedInState>
@@ -22,6 +23,8 @@ open class LoggedInStatePreviewParam : PreviewParameterProvider<LoggedInState> {
             aLoggedInState(pusherRegistrationState = AsyncData.Failure(PusherRegistrationFailure.NoDistributorsAvailable())),
             aLoggedInState(localNetworkPermissionDialog = LocalNetworkPermissionDialog.Rationale),
             aLoggedInState(localNetworkPermissionDialog = LocalNetworkPermissionDialog.Settings),
+            // Telement: a push app that can't be set up (TL-NTF-016)
+            aLoggedInState(pusherRegistrationState = AsyncData.Failure(DistributorFailure("ntfy", DistributorFailure.Reason.NotInTime))),
         )
 }
 

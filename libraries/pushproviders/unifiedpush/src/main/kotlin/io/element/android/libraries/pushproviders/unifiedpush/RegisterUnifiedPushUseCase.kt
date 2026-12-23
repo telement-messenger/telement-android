@@ -11,13 +11,16 @@ package io.element.android.libraries.pushproviders.unifiedpush
 import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.libraries.core.extensions.mapFailure
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.Distributor
+import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
-import kotlinx.coroutines.flow.filter
+import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.unifiedpush.android.connector.UnifiedPush
 import kotlin.time.Duration.Companion.seconds
 
@@ -31,21 +34,19 @@ class DefaultRegisterUnifiedPushUseCase(
     private val endpointRegistrationHandler: EndpointRegistrationHandler,
 ) : RegisterUnifiedPushUseCase {
     override suspend fun execute(distributor: Distributor, clientSecret: String, sessionId: SessionId): Result<Unit> {
-        UnifiedPush.saveDistributor(context, distributor.value)
-        // This will trigger the callback
-        // VectorUnifiedPushMessagingReceiver.onNewEndpoint
-        UnifiedPush.register(context = context, instance = clientSecret, messageForDistributor = sessionId.value)
-        // Wait for VectorUnifiedPushMessagingReceiver.onNewEndpoint to proceed
-        // The TimeoutCancellationException thrown by withTimeout is expected to be caught here and returned as a failure.
-        @Suppress("RunCatchingNotAllowed", "SuspendFunSwallowedCancellation")
-        return runCatching {
-            withTimeout(30.seconds) {
-                val result = endpointRegistrationHandler.state
-                    .filter { it.clientSecret == clientSecret }
-                    .first()
-                    .result
-                result.getOrThrow()
-            }
+        // Telement: a failure names the push app and the reason, so the user knows what to do (TL-NTF-016)
+        return runCatchingExceptions {
+            UnifiedPush.saveDistributor(context, distributor.value)
+            // This will trigger the callback
+            // VectorUnifiedPushMessagingReceiver.onNewEndpoint
+            UnifiedPush.register(context = context, instance = clientSecret, messageForDistributor = sessionId.value)
+            // Wait for VectorUnifiedPushMessagingReceiver.onNewEndpoint to proceed
+            val registration = withTimeoutOrNull(30.seconds) {
+                endpointRegistrationHandler.state.first { it.clientSecret == clientSecret }
+            } ?: throw DistributorFailure(distributor.name, DistributorFailure.Reason.NotInTime)
+            registration.result.getOrThrow()
+        }.mapFailure {
+            if (it is RegistrationRefused) it.toDistributorFailure(distributor.name) else it
         }
     }
 }

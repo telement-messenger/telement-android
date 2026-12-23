@@ -32,7 +32,7 @@ class FakePushService(
     private val resetPushHistoryResult: () -> Unit = { lambdaError() },
     private val resetBatteryOptimizationStateResult: () -> Unit = { lambdaError() },
     private val onServiceUnregisteredResult: (UserId) -> Unit = { lambdaError() },
-    private val ensurePusherIsRegisteredResult: () -> Result<Unit> = { lambdaError() },
+    private val ensurePusherIsRegisteredResult: suspend () -> Result<Unit> = { lambdaError() }, // Telement: it may take long (TL-NTF-016)
 ) : PushService {
     override suspend fun getCurrentPushProvider(sessionId: SessionId): PushProvider? {
         return registeredPushProvider ?: currentPushProvider(sessionId)

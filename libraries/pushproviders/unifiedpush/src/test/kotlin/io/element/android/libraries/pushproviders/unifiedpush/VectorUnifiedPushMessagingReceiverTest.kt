@@ -25,6 +25,7 @@ import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
+import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
@@ -66,10 +67,19 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
     }
 
     @Test
-    fun `onRegistrationFailed does nothing`() = runTest {
+    fun `onRegistrationFailed passes the reason on`() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().context
-        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver()
-        vectorUnifiedPushMessagingReceiver.onRegistrationFailed(context, FailedReason.NETWORK, A_SECRET)
+        val endpointRegistrationHandler = EndpointRegistrationHandler()
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            endpointRegistrationHandler = endpointRegistrationHandler,
+        )
+        endpointRegistrationHandler.state.test {
+            vectorUnifiedPushMessagingReceiver.onRegistrationFailed(context, FailedReason.NETWORK, A_SECRET)
+            advanceUntilIdle()
+            val registration = awaitItem()
+            assertThat(registration.clientSecret).isEqualTo(A_SECRET)
+            assertThat((registration.result.exceptionOrNull() as RegistrationRefused).reason).isEqualTo(FailedReason.NETWORK)
+        }
     }
 
     @Test

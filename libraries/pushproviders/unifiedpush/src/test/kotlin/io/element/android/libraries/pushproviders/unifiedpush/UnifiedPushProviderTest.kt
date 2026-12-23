@@ -103,6 +103,7 @@ class UnifiedPushProviderTest {
             ),
             unifiedPushStore = FakeUnifiedPushStore(
                 getEndpointResult = { "anEndpoint" },
+                getDistributorValueResult = { "value" },
                 setDistributorValueResult = setDistributorValueResultLambda,
             ),
         )
@@ -118,6 +119,29 @@ class UnifiedPushProviderTest {
         setDistributorValueResultLambda.assertions()
             .isCalledOnce()
             .with(value(A_SESSION_ID), value("value"))
+    }
+
+    @Test
+    fun `register ko - another push app chosen meanwhile reports its own result`() = runTest {
+        var storedDistributor = ""
+        val unifiedPushProvider = createUnifiedPushProvider(
+            pushClientSecret = FakePushClientSecret(
+                getSecretForUserResult = { A_SECRET },
+            ),
+            registerUnifiedPushUseCase = FakeRegisterUnifiedPushUseCase(
+                result = { _, _, _ ->
+                    storedDistributor = "other"
+                    Result.failure(AN_EXCEPTION)
+                },
+            ),
+            unifiedPushStore = FakeUnifiedPushStore(
+                getEndpointResult = { "anEndpoint" },
+                getDistributorValueResult = { storedDistributor },
+                setDistributorValueResult = { _, value -> storedDistributor = value },
+            ),
+        )
+        val result = unifiedPushProvider.registerWith(FakeMatrixClient(), Distributor("value", "Name"))
+        assertThat(result.isSuccess).isTrue()
     }
 
     @Test

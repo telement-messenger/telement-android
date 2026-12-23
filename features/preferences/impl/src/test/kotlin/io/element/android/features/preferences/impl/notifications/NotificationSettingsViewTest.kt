@@ -18,9 +18,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.testing.junit.testparameterinjector.TestParameter
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import io.element.android.features.preferences.impl.R
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.architecture.AsyncData
+import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
+import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
 import io.element.android.tests.testutils.EnsureNeverCalledWithParam
@@ -275,6 +279,64 @@ class NotificationSettingsViewTest : RobolectricTestParameter() {
             listOf(
                 NotificationSettingsEvent.RefreshSystemNotificationsEnabled,
                 NotificationSettingsEvent.SetPushProvider(1),
+            )
+        )
+    }
+
+    // Telement: what to do about a push app that can't be set up (TL-NTF-016)
+    @Config(qualifiers = "h1280dp")
+    @Test
+    fun `the push provider is shown when there is only one`(
+        @TestParameter isLoading: Boolean,
+    ) = runAndroidComposeUiTest {
+        setNotificationSettingsView(
+            state = aNotificationSettingsState(
+                currentPushDistributor = if (isLoading) AsyncData.Loading() else AsyncData.Success(aDistributor("ntfy")),
+                availablePushDistributors = listOf(aDistributor("ntfy")),
+            ),
+        )
+        onNodeWithText(activity!!.getString(R.string.screen_advanced_settings_push_provider_android)).assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "h1280dp")
+    @Test
+    fun `a push app that can't be set up is named with the reason`() = runAndroidComposeUiTest {
+        setNotificationSettingsView(
+            state = aNotificationSettingsState(
+                changeNotificationSettingAction = AsyncAction.Failure(DistributorFailure("ntfy", DistributorFailure.Reason.ActionRequired)),
+            ),
+        )
+        onNodeWithText(activity!!.getString(TelementStrings.telement_push_service_action_required, "ntfy")).assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "h1280dp")
+    @Test
+    fun `a homeserver that can't remove the last push app is named as the reason`() = runAndroidComposeUiTest {
+        setNotificationSettingsView(
+            state = aNotificationSettingsState(
+                changeNotificationSettingAction = AsyncAction.Failure(ClientException.Generic("error sending request for url", null)),
+            ),
+        )
+        onNodeWithText(activity!!.getString(TelementStrings.telement_push_service_not_changed)).assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "h1280dp")
+    @Test
+    fun `without a push app, choosing one says to install one`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<NotificationSettingsEvent>()
+        setNotificationSettingsView(
+            state = aNotificationSettingsState(
+                availablePushDistributors = emptyList(),
+                showChangePushProviderDialog = true,
+                eventSink = eventsRecorder,
+            ),
+        )
+        onNodeWithText(activity!!.getString(TelementStrings.telement_push_service_none)).assertIsDisplayed()
+        clickOn(CommonStrings.action_ok)
+        eventsRecorder.assertList(
+            listOf(
+                NotificationSettingsEvent.RefreshSystemNotificationsEnabled,
+                NotificationSettingsEvent.CancelChangePushProvider,
             )
         )
     }

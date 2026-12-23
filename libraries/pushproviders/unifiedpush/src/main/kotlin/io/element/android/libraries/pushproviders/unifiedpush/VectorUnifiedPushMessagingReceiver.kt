@@ -19,6 +19,7 @@ import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
+import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.unifiedpush.android.connector.FailedReason
@@ -133,7 +134,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
             endpointRegistrationHandler.registrationDone(
                 RegistrationResult(
                     clientSecret = instance,
-                    result = Result.failure(Exception("Registration failed. Reason: $reason")),
+                    result = Result.failure(RegistrationRefused(reason)),
                 )
             )
         }

@@ -8,12 +8,18 @@
 
 package io.element.android.libraries.matrix.impl.pushers
 
+import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.matrix.api.pusher.SetHttpPusherData
 import io.element.android.libraries.matrix.api.pusher.UnsetHttpPusherData
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.matrix.rustcomponents.sdk.Client
+import org.matrix.rustcomponents.sdk.NoHandle
+import org.matrix.rustcomponents.sdk.PusherIdentifiers
+import org.matrix.rustcomponents.sdk.ClientException as RustClientException
 
 class RustPushersServiceTest {
     @Test
@@ -36,6 +42,21 @@ class RustPushersServiceTest {
         sut.unsetHttpPusher(
             unsetHttpPusherData = aUnsetHttpPusherData(),
         ).getOrThrow()
+    }
+
+    // Telement: the settings say why the push app can't be changed (TL-NTF-016)
+    @Test
+    fun `unsetPusher should map the client's exception`() = runTest {
+        val sut = RustPushersService(
+            client = object : Client(NoHandle) {
+                override suspend fun deletePusher(identifiers: PusherIdentifiers): Unit = throw RustClientException.Generic("message", "details")
+            },
+            dispatchers = testCoroutineDispatchers()
+        )
+        val result = sut.unsetHttpPusher(
+            unsetHttpPusherData = aUnsetHttpPusherData(),
+        )
+        assertThat(result.exceptionOrNull()).isInstanceOf(ClientException::class.java)
     }
 }
 

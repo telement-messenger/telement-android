@@ -30,7 +30,7 @@ class LoggedInNode(
     plugins = plugins
 ) {
     interface Callback : Plugin {
-        fun navigateToNotificationTroubleshoot()
+        fun navigateToNotificationSettings() // Telement: TL-NTF-016
     }
 
     private val callback: Callback = callback()
@@ -40,7 +40,7 @@ class LoggedInNode(
         val loggedInState = loggedInPresenter.present()
         LoggedInView(
             state = loggedInState,
-            navigateToNotificationTroubleshoot = callback::navigateToNotificationTroubleshoot,
+            navigateToNotificationSettings = callback::navigateToNotificationSettings,
             modifier = modifier
         )
     }

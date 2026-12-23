@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
@@ -58,8 +59,12 @@ import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.OnLifecycleEvent
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
+import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.preferences.api.store.NotificationSound
+import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.pushproviders.api.RegistrationFailure
+import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -114,10 +119,25 @@ fun NotificationSettingsView(
         }
         AsyncActionView(
             async = state.changeNotificationSettingAction,
-            errorMessage = { stringResource(R.string.screen_notification_settings_edit_failed_updating_default_mode) },
+            errorMessage = { error -> getErrorMessage(error) },
             onErrorDismiss = { state.eventSink(NotificationSettingsEvent.ClearNotificationChangeError) },
             onSuccess = {},
         )
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun getErrorMessage(error: Throwable): String {
+    return when (error) {
+        is DistributorFailure -> stringResource(error.reason.text, error.distributorName)
+        is PusherRegistrationFailure.NoDistributorsAvailable -> stringResource(TelementStrings.telement_push_service_none)
+        is PusherRegistrationFailure.RegistrationFailure ->
+            stringResource(CommonStrings.common_error_registering_pusher_android, error.clientException.message.orEmpty())
+        is RegistrationFailure ->
+            stringResource(CommonStrings.common_error_registering_pusher_android, error.clientException.message.orEmpty())
+        is ClientException -> stringResource(TelementStrings.telement_push_service_not_changed)
+        else -> stringResource(R.string.screen_notification_settings_edit_failed_updating_default_mode)
     }
 }
 
@@ -171,9 +191,8 @@ private fun NotificationSettingsContentView(
         //     onCheckedChange = onCallsNotificationsChanged
         // )
         TroubleshootCategory(onTroubleshootNotificationsClick = onTroubleshootNotificationsClick)
-        if (state.showAdvancedSettings) {
-            AdvancedSettingsCategory(state = state)
-        }
+        // Telement: also with one push app, as the user may have to choose it again (TL-NTF-016)
+        AdvancedSettingsCategory(state = state)
     }
 }
 
@@ -333,7 +352,12 @@ private fun AdvancedSettingsCategory(
             }
         )
     }
-    if (state.showChangePushProviderDialog) {
+    if (state.showChangePushProviderDialog && state.availablePushDistributors.isEmpty()) {
+        ErrorDialog(
+            content = stringResource(TelementStrings.telement_push_service_none),
+            onSubmit = { state.eventSink(NotificationSettingsEvent.CancelChangePushProvider) },
+        )
+    } else if (state.showChangePushProviderDialog) {
         SingleSelectionDialog(
             title = stringResource(id = R.string.screen_advanced_settings_choose_distributor_dialog_title_android),
             options = state.availablePushDistributors.map { distributor ->

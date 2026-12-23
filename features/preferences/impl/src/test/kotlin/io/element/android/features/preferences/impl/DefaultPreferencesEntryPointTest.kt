@@ -81,7 +81,5 @@ class DefaultPreferencesEntryPointTest {
             .isEqualTo(PreferencesFlowNode.NavTarget.Root)
         assertThat(PreferencesEntryPoint.InitialTarget.NotificationSettings.toNavTarget())
             .isEqualTo(PreferencesFlowNode.NavTarget.NotificationSettings)
-        assertThat(PreferencesEntryPoint.InitialTarget.NotificationTroubleshoot.toNavTarget())
-            .isEqualTo(PreferencesFlowNode.NavTarget.TroubleshootNotifications)
     }
 }

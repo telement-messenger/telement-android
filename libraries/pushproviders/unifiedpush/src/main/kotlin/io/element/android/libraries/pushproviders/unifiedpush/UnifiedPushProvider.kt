@@ -16,6 +16,7 @@ import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
+import timber.log.Timber
 
 @ContributesIntoSet(AppScope::class)
 class UnifiedPushProvider(
@@ -42,7 +43,13 @@ class UnifiedPushProvider(
             // UnifiedPush asks for a new token after a failed registration
             unRegisterUnifiedPushUseCase.cleanup(clientSecret)
         }
-        return registerUnifiedPushUseCase.execute(distributor, clientSecret, matrixClient.sessionId)
+        val result = registerUnifiedPushUseCase.execute(distributor, clientSecret, matrixClient.sessionId)
+        if (result.isFailure && unifiedPushStore.getDistributorValue(matrixClient.sessionId) != distributor.value) {
+            // Another push app was chosen meanwhile, and its own attempt reports the result
+            Timber.w("${distributor.value} was replaced while it was being set up")
+            return Result.success(Unit)
+        }
+        return result
     }
 
     override suspend fun getCurrentDistributorValue(sessionId: SessionId): String? {

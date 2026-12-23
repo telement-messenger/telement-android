@@ -19,6 +19,12 @@ plugins {
 
 android {
     namespace = "io.element.android.appnav"
+    // Telement: view tests read strings (TL-NTF-016)
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 setupDependencyInjection()
@@ -45,6 +51,7 @@ dependencies {
     implementation(projects.libraries.uiCommon)
     implementation(projects.libraries.uiStrings)
     implementation(projects.features.login.api)
+    implementation(projects.telement.libraries.uiStrings)
 
     implementation(libs.coil)
 
@@ -58,7 +65,7 @@ dependencies {
     implementation(projects.services.apperror.api)
     implementation(projects.services.appnavstate.api)
 
-    testCommonDependencies(libs)
+    testCommonDependencies(libs, true)
     testImplementation(projects.features.login.test)
     testImplementation(projects.features.share.test)
     testImplementation(projects.libraries.accountselect.test)

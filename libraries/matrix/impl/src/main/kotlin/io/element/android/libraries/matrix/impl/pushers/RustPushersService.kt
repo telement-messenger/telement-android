@@ -62,6 +62,7 @@ class RustPushersService(
                     ),
                 )
             }
+                .mapFailure { it.mapClientException() } // Telement: as for setting one, so the settings can say why (TL-NTF-016)
         }
     }
 }
