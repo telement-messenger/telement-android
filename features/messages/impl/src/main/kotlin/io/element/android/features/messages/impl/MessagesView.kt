@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -114,6 +115,7 @@ import io.element.android.features.messages.impl.voicemessages.composer.VoiceMes
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessageSendingFailedDialog
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.androidutils.ui.hideKeyboard
+import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.atomic.molecules.ComposerAlertMolecule
 import io.element.android.libraries.designsystem.components.ExpandableBottomSheetLayout
 import io.element.android.libraries.designsystem.components.ExpandableBottomSheetLayoutState
@@ -323,6 +325,7 @@ fun MessagesView(
                                 menuActions = {
                                     MessagesMenuActions(
                                         displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
+                                        hasUnreadThreads = state.threads.hasUnreadThreads,
                                         roomCallState = state.roomCallState,
                                         onJoinCallClick = onJoinCallClick,
                                         onThreadsListClick = onThreadsListClick
@@ -544,16 +547,28 @@ fun MessagesView(
 @Composable
 internal fun RowScope.MessagesMenuActions(
     displayThreads: Boolean,
+    hasUnreadThreads: Boolean,
     roomCallState: RoomCallState,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onThreadsListClick: () -> Unit,
 ) {
     if (displayThreads) {
-        Icon(
-            modifier = Modifier.clickable(enabled = true, onClick = onThreadsListClick),
-            imageVector = CompoundIcons.ThreadsSolid(),
-            contentDescription = stringResource(CommonStrings.common_threads),
-        )
+        Box(modifier = Modifier.clickable(enabled = true, onClick = onThreadsListClick)) {
+            Icon(
+                imageVector = CompoundIcons.ThreadsSolid(),
+                contentDescription = stringResource(CommonStrings.common_threads),
+            )
+            if (hasUnreadThreads) {
+                // Telement: the dot for activity, as the SDK doesn't say whether the thread notifies or mentions the user (TL-ROM-005)
+                UnreadIndicatorAtom(
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    count = 0,
+                    color = ElementTheme.colors.iconPrimary,
+                    contentDescription = stringResource(CommonStrings.a11y_notifications_new_messages),
+                    border = BorderStroke(2.dp, ElementTheme.colors.bgCanvasDefault),
+                )
+            }
+        }
         Spacer(Modifier.width(8.dp))
     }
     CallMenuItem(

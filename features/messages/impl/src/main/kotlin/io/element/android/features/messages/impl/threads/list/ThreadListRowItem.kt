@@ -14,4 +14,5 @@ data class ThreadListRowItem(
     val rootEventText: String?,
     val latestEventText: String?,
     val formattedTimestamp: String,
+    val isUnread: Boolean, // Telement: a dot marks it (TL-ROM-004)
 )

@@ -497,9 +497,13 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - The Rust SDK's Sentry client is compiled into `libmatrix_sdk_ffi.so` (sdk-android). It stays off because the app
   passes no `SentryConfig` (`RustTracingService.kt`); removing it needs Telement's own SDK build (TL-FND-016). An
   upstream merge that passes the SDK a Sentry DSN again must drop it.
-- Nothing marks unread threads (TL-ROM-004). A chat with only unread thread messages shows no counter, as on Desktop,
-  but the chat's Threads button and the thread list never show a dot either, as the Rust SDK keeps its unread counts per
-  thread to itself, and there is no "Threads activity".
+- A chat's Threads button and thread list mark unread threads only with the dot for activity, never with the accent one
+  for notifications and mentions, as the Rust SDK keeps its counts per thread to itself (TL-ROM-004, TL-ROM-005). The
+  dot goes by read receipts and only among the threads the chat has loaded: it leaves out older threads, threads started
+  while the chat is open, and those whose last message is from before this session signed in. It looks only at a
+  thread's last event: when that one was deleted, can't be decrypted or doesn't count as unread, an unread message
+  before it gives no dot. A chat with only unread thread messages shows no counter, as on Desktop, and there is no
+  "Threads activity".
 - What is read or deleted on another device leaves its notification only after a push says that the unread count changed
   (TL-NTF-001, TL-NTF-016); the app then syncs for up to 10 seconds. No push rule matches a deletion, so a deleted
   message's text stays until the next such push or until the chat is read. With the app open, the Rust SDK syncs read

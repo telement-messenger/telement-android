@@ -36,6 +36,7 @@ import io.element.android.features.messages.impl.link.LinkState
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
+import io.element.android.features.messages.impl.telement.threads.UnreadThreads
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.features.messages.impl.timeline.SelectionState
@@ -144,6 +145,7 @@ class MessagesPresenter(
     private val addRecentEmoji: AddRecentEmoji,
     private val markAsFullyRead: MarkAsFullyRead,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
+    private val unreadThreads: UnreadThreads, // Telement: the dot on the Threads button (TL-ROM-004)
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<MessagesState> {
     @AssistedFactory
@@ -188,6 +190,7 @@ class MessagesPresenter(
                 .onStart { room.threadsListService.paginate() }
                 .collectLatest { value = it.toImmutableList() }
         }
+        val unreadThreadIds by unreadThreads.collectAsState(isEnabled = timelineState.timelineMode !is Timeline.Mode.Thread)
 
         val canOpenThreadList by featureFlagService.isFeatureEnabledFlow(FeatureFlags.Threads).collectAsState(initial = false)
         val isCurrentlySharingLiveLocationInRoom by remember { liveLocationShareManager.isCurrentlySharing(room.roomId) }.collectAsState()
@@ -363,8 +366,7 @@ class MessagesPresenter(
             successorRoom = roomInfo.successorRoom,
             threads = Threads(
                 hasThreads = canOpenThreadList && threadsList.isNotEmpty(),
-                // TODO calculate this properly based on the thread list and the read state of each thread
-                hasUnreadThreads = false,
+                hasUnreadThreads = unreadThreadIds.isNotEmpty(),
             ),
             showLiveLocationShareBanner = isCurrentlySharingLiveLocationInRoom &&
                 timelineState.timelineMode !is Timeline.Mode.Thread &&

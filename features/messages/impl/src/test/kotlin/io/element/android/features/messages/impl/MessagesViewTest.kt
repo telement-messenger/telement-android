@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -738,6 +739,13 @@ class MessagesViewTest : RobolectricTest() {
         )
         onNodeWithContentDescription("Threads").performClick()
         onThreadsListClicked.assertions().isCalledOnce()
+    }
+
+    // Telement: a dot marks the Threads button while a thread is unread (TL-ROM-004)
+    @Test
+    fun `unread threads are announced on the threads list button`() = runAndroidComposeUiTest {
+        setMessagesView(state = aMessagesState(threads = MessagesState.Threads(hasThreads = true, hasUnreadThreads = true)))
+        onNodeWithContentDescription("Threads").assertContentDescriptionContains(activity!!.getString(CommonStrings.a11y_notifications_new_messages))
     }
 
     @Test

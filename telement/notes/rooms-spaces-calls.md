@@ -51,6 +51,11 @@ Priority: P1
   `feature.thread_timeline`, iOS `threadsEnabled`). A Telement port must turn threads on for everyone, or users lose
   replies that other clients send in threads.
 - matrix-rust-sdk offers `TimelineFocus::Thread`, `ThreadListService` and MSC4306 thread subscriptions.
+- Android marks unread threads from the loaded thread list and the user's receipts (`UnreadThreads`): the latest message
+  is someone else's and no receipt is on it or was sent after it. A receipt for the thread and one for the whole room
+  both count, as in Desktop's `hasUserReadEvent`. The SDK reports no receipts as they come, so the ones on the device
+  are read again every 3 seconds while the chat is in front and a thread is unread, and a thread gets its dot only at
+  the second look. That hides the dot of a thread that was read a moment ago.
 - On touch screens the empty-state text becomes "Long-press a message and choose “Reply in thread”." (iOS may say
   "Touch and hold"). The same applies to TL-ROM-007.
 - The thread list's right-click menu becomes a long-press menu (Compose `DropdownMenu` or a bottom sheet; SwiftUI

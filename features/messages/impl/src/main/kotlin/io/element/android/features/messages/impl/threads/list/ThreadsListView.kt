@@ -210,10 +210,6 @@ private fun ThreadListItemRow(
         Spacer(modifier = Modifier.width(16.dp))
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            // TODO actually compute these values based on the thread state (not available yet)
-            val hasMentions = false
-            val hasUnreadNotifications = false
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -231,7 +227,7 @@ private fun ThreadListItemRow(
                 Text(
                     text = threadItem.formattedTimestamp,
                     style = ElementTheme.typography.fontBodySmRegular,
-                    color = if (hasUnreadNotifications || hasMentions) ElementTheme.colors.textActionAccent else ElementTheme.colors.textSecondary,
+                    color = ElementTheme.colors.textSecondary,
                 )
             }
 
@@ -251,25 +247,14 @@ private fun ThreadListItemRow(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    if (hasMentions) {
-                        Icon(
-                            modifier = Modifier.size(14.dp),
-                            imageVector = CompoundIcons.Mention(),
-                            contentDescription = null,
-                            tint = ElementTheme.colors.textActionAccent,
-                        )
-                    }
-
-                    if (hasUnreadNotifications) {
-                        UnreadIndicatorAtom(
-                            dotIndicatorSize = 14.dp,
-                            count = 0,
-                        )
-                    }
+                if (threadItem.isUnread) {
+                    // Telement: gray, as the SDK doesn't say whether the user is mentioned (TL-ROM-004)
+                    UnreadIndicatorAtom(
+                        dotIndicatorSize = 14.dp,
+                        count = 0,
+                        color = ElementTheme.colors.iconQuaternary,
+                        contentDescription = stringResource(CommonStrings.a11y_notifications_new_messages),
+                    )
                 }
             }
 
@@ -346,10 +331,16 @@ internal fun ThreadsListViewPreview() {
 @Composable
 internal fun ThreadListItemRowPreview() {
     ElementPreview {
-        ThreadListItemRow(
-            threadItem = aThreadListRowItem(),
-            onClick = {},
-        )
+        Column {
+            ThreadListItemRow(
+                threadItem = aThreadListRowItem(),
+                onClick = {},
+            )
+            ThreadListItemRow(
+                threadItem = aThreadListRowItem(isUnread = true),
+                onClick = {},
+            )
+        }
     }
 }
 
@@ -361,6 +352,7 @@ fun aThreadListRowItem(
     rootEventText: String? = "Hello world!",
     latestEventText: String? = "Hello again!",
     formattedTimestamp: String = "12:34",
+    isUnread: Boolean = false,
 ) = ThreadListRowItem(
     item = aThreadListItem(
         threadId = threadId,
@@ -371,6 +363,7 @@ fun aThreadListRowItem(
     rootEventText = rootEventText,
     latestEventText = latestEventText,
     formattedTimestamp = formattedTimestamp,
+    isUnread = isUnread,
 )
 
 fun aThreadListItem(

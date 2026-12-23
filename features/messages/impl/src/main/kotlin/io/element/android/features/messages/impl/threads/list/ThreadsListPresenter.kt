@@ -15,6 +15,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.zacsweers.metro.Inject
+import io.element.android.features.messages.impl.telement.threads.UnreadThreads
 import io.element.android.features.messages.impl.timeline.factories.event.TimelineItemContentFactory
 import io.element.android.features.messages.impl.utils.messagesummary.MessageSummaryFormatter
 import io.element.android.libraries.architecture.Presenter
@@ -36,6 +37,7 @@ class ThreadsListPresenter(
     private val timelineItemContentFactory: TimelineItemContentFactory,
     private val messageSummaryFormatter: MessageSummaryFormatter,
     private val dateFormatter: DateFormatter,
+    private val unreadThreads: UnreadThreads, // Telement: the dot on the rows of unread threads (TL-ROM-004)
 ) : Presenter<ThreadsListState> {
     @Composable
     override fun present(): ThreadsListState {
@@ -83,9 +85,14 @@ class ThreadsListPresenter(
                             rootEventText = rootEventText,
                             latestEventText = latestEventText,
                             formattedTimestamp = formattedTimestamp,
+                            isUnread = false,
                         )
                     }.toImmutableList()
                 }
+        }
+        val unreadThreadIds by unreadThreads.collectAsState()
+        val markedThreads = remember(threads, unreadThreadIds) {
+            threads.map { it.copy(isUnread = it.item.threadId in unreadThreadIds) }.toImmutableList()
         }
 
         val paginationStatus by produceState<ThreadListPaginationStatus>(
@@ -118,7 +125,7 @@ class ThreadsListPresenter(
         }
 
         return ThreadsListState(
-            threads = threads,
+            threads = markedThreads,
             roomId = room.roomId,
             roomName = roomInfo.name ?: room.roomId.value,
             roomAvatarUrl = roomInfo.avatarUrl,

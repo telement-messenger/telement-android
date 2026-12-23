@@ -194,6 +194,7 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
         sharedHistoryIcon: SharedHistoryIcon = SharedHistoryIcon.NONE,
         dmUserStatus: DisplayedStatus? = null,
         displayThreads: Boolean = false,
+        hasUnreadThreads: Boolean = false,
     ) = MessagesViewTopBar(
         roomName = roomName,
         roomAvatar = roomAvatar,
@@ -208,6 +209,7 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
             MessagesMenuActions(
                 roomCallState = roomCallState,
                 displayThreads = displayThreads,
+                hasUnreadThreads = hasUnreadThreads,
                 onJoinCallClick = {},
                 onThreadsListClick = {},
             )
@@ -261,6 +263,11 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
             roomName = "A DM with a very very very long name",
             dmUserIdentityState = IdentityState.Verified,
             dmUserStatus = DisplayedStatus.InCall(0L)
+        )
+        HorizontalDivider()
+        AMessagesViewTopBar(
+            displayThreads = true,
+            hasUnreadThreads = true,
         )
     }
 }

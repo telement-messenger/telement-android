@@ -25,7 +25,9 @@ import io.element.android.features.messages.impl.messagecomposer.MessageComposer
 import io.element.android.features.messages.impl.messagecomposer.aMessageComposerState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
 import io.element.android.features.messages.impl.pinned.banner.aLoadedPinnedMessagesBannerState
+import io.element.android.features.messages.impl.telement.threads.UnreadThreads
 import io.element.android.features.messages.impl.threads.list.aThreadListItem
+import io.element.android.features.messages.impl.threads.list.aThreadListItemEvent
 import io.element.android.features.messages.impl.timeline.FakeMarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.SelectionAction
@@ -76,6 +78,7 @@ import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.room.StateEventType
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
+import io.element.android.libraries.matrix.api.telement.room.OwnReadReceipt
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
@@ -107,6 +110,9 @@ import io.element.android.libraries.matrix.test.room.threads.FakeThreadsListServ
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.matrix.test.timeline.aTimelineItemDebugInfo
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
+import io.element.android.libraries.sessionstorage.api.SessionStore
+import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
+import io.element.android.libraries.sessionstorage.test.aSessionData
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
@@ -133,6 +139,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import java.util.Date
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -1565,6 +1572,27 @@ class MessagesPresenterTest {
         }
     }
 
+    // Telement: a dot marks the Threads button while a thread is unread (TL-ROM-004)
+    @Test
+    fun `present - tells when a thread is unread and when it was read`() = runTest {
+        var receipts = emptyList<OwnReadReceipt>()
+        val thread = aThreadListItem(latestEvent = aThreadListItemEvent(timestamp = 1))
+        val presenter = createMessagesPresenter(
+            joinedRoom = FakeJoinedRoom(
+                baseRoom = FakeBaseRoom(roomPermissions = roomPermissions(), getOwnReadReceiptsResult = { Result.success(receipts) }),
+                threadsListService = FakeThreadsListService(items = MutableStateFlow(listOf(thread))),
+            ),
+            sessionStore = InMemorySessionStore(listOf(aSessionData(sessionId = A_SESSION_ID.value).copy(loginTimestamp = Date(0)))),
+        )
+        presenter.testWithLifecycleOwner(FakeLifecycleOwner(Lifecycle.State.RESUMED)) {
+            assertThat(awaitItem().threads.hasUnreadThreads).isFalse()
+            consumeItemsUntilPredicate { it.threads.hasUnreadThreads }
+            receipts = listOf(OwnReadReceipt(AN_EVENT_ID, timestamp = 2))
+            consumeItemsUntilPredicate { !it.threads.hasUnreadThreads }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // Only the event types used by the test are expected, any other type is an error
     @Suppress("ElseCaseInsteadOfExhaustiveWhen")
     private fun roomPermissions(
@@ -1678,6 +1706,7 @@ class MessagesPresenterTest {
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { _ -> lambdaError() },
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
+        sessionStore: SessionStore = InMemorySessionStore(),
     ): MessagesPresenter {
         return MessagesPresenter(
             navigator = navigator,
@@ -1713,6 +1742,7 @@ class MessagesPresenterTest {
             addRecentEmoji = addRecentEmoji,
             markAsFullyRead = markAsFullyRead,
             liveLocationShareManager = liveLocationShareManager,
+            unreadThreads = UnreadThreads(joinedRoom, sessionStore),
             sessionCoroutineScope = backgroundScope,
         )
     }
