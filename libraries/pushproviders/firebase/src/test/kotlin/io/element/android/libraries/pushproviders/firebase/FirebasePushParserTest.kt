@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.pushproviders.api.PushData
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.tests.testutils.assertThrowsInDebug
 import org.junit.Test
 
@@ -29,15 +30,24 @@ class FirebasePushParserTest {
         // Empty Json
         assertThat(pushParser.parse(emptyMap())).isNull()
         // Bad Json
-        assertThat(pushParser.parse(FIREBASE_PUSH_DATA.mutate("unread", "str"))).isEqualTo(validData.copy(unread = null))
+        assertThat(pushParser.parse(FIREBASE_PUSH_DATA.mutate("unread", "str"))).isEqualTo(ReceivedPush.Event(validData.copy(unread = null)))
         // Extra data
-        assertThat(pushParser.parse(FIREBASE_PUSH_DATA.mutate("extra", "5"))).isEqualTo(validData)
+        assertThat(pushParser.parse(FIREBASE_PUSH_DATA.mutate("extra", "5"))).isEqualTo(ReceivedPush.Event(validData))
     }
 
     @Test
     fun `test Firebase format`() {
         val pushParser = FirebasePushParser()
-        assertThat(pushParser.parse(FIREBASE_PUSH_DATA)).isEqualTo(validData)
+        assertThat(pushParser.parse(FIREBASE_PUSH_DATA)).isEqualTo(ReceivedPush.Event(validData))
+    }
+
+    // Telement: a push may have only the unread count, and leaves out a count of zero (TL-NTF-016)
+    @Test
+    fun `test Firebase format with only counts`() {
+        val pushParser = FirebasePushParser()
+        assertThat(pushParser.parse(mapOf("unread" to "2", "cs" to "a-secret"))).isEqualTo(ReceivedPush.Counts("a-secret", unread = 2))
+        assertThat(pushParser.parse(mapOf("cs" to "a-secret"))).isEqualTo(ReceivedPush.Counts("a-secret", unread = 0))
+        assertThat(pushParser.parse(mapOf("unread" to "2"))).isNull()
     }
 
     @Test

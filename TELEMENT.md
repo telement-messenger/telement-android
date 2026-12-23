@@ -499,9 +499,19 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   upstream merge that passes the SDK a Sentry DSN again must drop it.
 - Nothing marks unread threads (TL-ROM-004). A chat with only unread thread messages shows no counter, as on Desktop,
   but the chat's Threads button and the thread list never show a dot either, as the Rust SDK keeps its unread counts per
-  thread to itself, and there is no "Threads activity". A thread's messages stay in the chat's notification until the
-  thread is opened here or the chat is marked as read here, even when the thread was read on another device
-  (TL-NTF-001).
+  thread to itself, and there is no "Threads activity".
+- What is read or deleted on another device leaves its notification only after a push says that the unread count changed
+  (TL-NTF-001, TL-NTF-016); the app then syncs for up to 10 seconds. No push rule matches a deletion, so a deleted
+  message's text stays until the next such push or until the chat is read. With the app open, the Rust SDK syncs read
+  receipts only for the chats on the screen.
+- Only a read receipt closes a message's notification (TL-NTF-001). A chat answered on another device without one keeps
+  its notification until it is opened. A receipt on a message that isn't in the notification is compared by time: in a
+  thread, whose unread counts the Rust SDK keeps to itself, a message delivered late with an earlier time can close with
+  it.
+- The general notification, "You have new messages", which an app PIN puts in place of all others, is one per account
+  and not one per chat (TL-NTF-001). A message leaves it once it can be shown or has a read receipt on it, not when it
+  was deleted, when the receipt is on a later message or when its chat's other notification closes. It closes when the
+  chat list opens, and a chat's messages leave it when that chat opens, those in its threads too.
 - Android lists a notification only a moment after it is posted. When another one closes or loses a message in that
   moment, a message that was just added can go with it (TL-NTF-001).
 - The app's badge is what the launcher makes of the notifications on the screen, as Android has no API for a number:

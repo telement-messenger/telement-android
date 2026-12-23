@@ -11,6 +11,7 @@ package io.element.android.libraries.pushproviders.firebase
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.pushproviders.api.PushData
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 
 /**
  * In this case, the format is:
@@ -31,6 +32,11 @@ data class PushDataFirebase(
     val unread: Int?,
     val clientSecret: String?
 )
+
+// Telement: a push without an event says that the unread count changed, as after reading on another device (TL-NTF-016)
+fun PushDataFirebase.toCounts(): ReceivedPush.Counts? {
+    return clientSecret?.let { ReceivedPush.Counts.of(eventId = eventId, roomId = roomId, unread = unread, clientSecret = it) }
+}
 
 fun PushDataFirebase.toPushData(): PushData? {
     val safeEventId = eventId?.let(::EventId) ?: return null

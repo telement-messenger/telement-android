@@ -28,6 +28,7 @@ import io.element.android.libraries.matrix.api.room.powerlevels.RoomPermissions
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsValues
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
+import io.element.android.libraries.matrix.api.telement.room.OwnReadReceipt
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.impl.room.draft.into
 import io.element.android.libraries.matrix.impl.room.member.RoomMemberListFetcher
@@ -36,6 +37,7 @@ import io.element.android.libraries.matrix.impl.room.powerlevels.RoomPowerLevels
 import io.element.android.libraries.matrix.impl.room.powerlevels.RustRoomPermissions
 import io.element.android.libraries.matrix.impl.room.tombstone.map
 import io.element.android.libraries.matrix.impl.roomdirectory.map
+import io.element.android.libraries.matrix.impl.telement.room.loadOwnReadReceipts
 import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
 import io.element.android.libraries.matrix.impl.timeline.toRustReceiptType
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
@@ -325,6 +327,16 @@ class RustBaseRoom(
             innerRoom.loadOrFetchEvent(eventId.value).use {
                 it.threadRootEventId()?.let(::ThreadId)
             }
+        }
+    }
+
+    override suspend fun getOwnReadReceipts(threadId: ThreadId?): Result<List<OwnReadReceipt>> = withContext(roomDispatcher) {
+        runCatchingExceptions { innerRoom.loadOwnReadReceipts(sessionId, threadId) }
+    }
+
+    override suspend fun getEventTimestamp(eventId: EventId): Result<Long> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.loadOrFetchEvent(eventId.value).use { it.timestamp().toLong() }
         }
     }
 }

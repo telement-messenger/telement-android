@@ -22,6 +22,7 @@ import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServic
 import io.element.android.libraries.push.test.test.FakePushHandler
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
 import io.element.android.tests.testutils.lambda.lambdaError
@@ -150,6 +151,29 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         advanceUntilIdle()
 
         // After waiting for a bit, the lock should have been unlocked since the handler returned false
+        unlockLambda.assertions().isCalledOnce()
+    }
+
+    // Telement: a push may have only the unread count (TL-NTF-016)
+    @Test
+    fun `onMessage with only counts invokes the push handler counts method and lets the device sleep`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val handleCountsResult = lambdaRecorder<ReceivedPush.Counts, String, Unit> { _, _ -> }
+        val unlockLambda = lambdaRecorder<Boolean> { true }
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            pushHandler = FakePushHandler(
+                handleCountsResult = handleCountsResult,
+            ),
+            pushHandlingWakeLock = FakeFetchPushForegroundServiceManager(
+                lock = { true },
+                unlock = unlockLambda,
+            ),
+        )
+        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage("""{"notification":{"id":"","counts":{"unread":0}}}"""), A_SECRET)
+        advanceUntilIdle()
+        handleCountsResult.assertions()
+            .isCalledOnce()
+            .with(value(ReceivedPush.Counts(clientSecret = A_SECRET, unread = 0)), value(UnifiedPushConfig.NAME + " - " + A_SECRET))
         unlockLambda.assertions().isCalledOnce()
     }
 

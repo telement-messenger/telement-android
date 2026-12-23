@@ -9,17 +9,18 @@
 package io.element.android.libraries.pushproviders.firebase
 
 import dev.zacsweers.metro.Inject
-import io.element.android.libraries.pushproviders.api.PushData
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 
 @Inject
 class FirebasePushParser {
-    fun parse(message: Map<String, String?>): PushData? {
+    // Telement: a push may have only the unread count (TL-NTF-016)
+    fun parse(message: Map<String, String?>): ReceivedPush? {
         val pushDataFirebase = PushDataFirebase(
             eventId = message["event_id"],
             roomId = message["room_id"],
             unread = message["unread"]?.toIntOrNull(),
             clientSecret = message["cs"],
         )
-        return pushDataFirebase.toPushData()
+        return pushDataFirebase.toCounts() ?: pushDataFirebase.toPushData()?.let(ReceivedPush::Event)
     }
 }

@@ -11,6 +11,7 @@
 package io.element.android.libraries.push.impl.push
 
 import app.cash.turbine.test
+import io.element.android.features.networkmonitor.test.FakeNetworkMonitor
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.core.EventId
@@ -20,16 +21,23 @@ import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.FakePushHistoryService
 import io.element.android.libraries.push.impl.history.PushHistoryService
 import io.element.android.libraries.push.impl.notifications.FakeNotificationResultProcessor
+import io.element.android.libraries.push.impl.telement.ClearReadNotificationsScheduler
+import io.element.android.libraries.push.impl.telement.InMemoryNotificationDrawer
+import io.element.android.libraries.push.impl.telement.ReadNotifications
+import io.element.android.libraries.push.impl.telement.aShownMessage
+import io.element.android.libraries.push.impl.telement.createShownMessages
 import io.element.android.libraries.push.impl.test.DefaultTestPush
 import io.element.android.libraries.push.impl.troubleshoot.DiagnosticPushHandler
 import io.element.android.libraries.push.impl.workmanager.FakeSyncPendingNotificationsRequestBuilder
 import io.element.android.libraries.push.impl.workmanager.SyncPendingNotificationsRequestBuilder
 import io.element.android.libraries.pushproviders.api.PushData
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
@@ -40,6 +48,7 @@ import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
+import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -51,7 +60,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val A_PUSHER_INFO = "info"
 
-class DefaultPushHandlerTest {
+class DefaultPushHandlerTest : RobolectricTest() {
     @Test
     fun `check handleInvalid behavior`() = runTest {
         val incrementPushCounterResult = lambdaRecorder<Unit> {}
@@ -213,6 +222,38 @@ class DefaultPushHandlerTest {
             .isCalledOnce()
     }
 
+    // Telement: a push may have only the unread count (TL-NTF-016)
+    @Test
+    fun `when only counts are received, the notifications read elsewhere are cleared in the background`() = runTest {
+        val submitWorkLambda = lambdaRecorder<WorkManagerRequestBuilder, Unit> {}
+        val incrementPushCounterResult = lambdaRecorder<Unit> {}
+        createDefaultPushHandler(
+            pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { A_USER_ID }),
+            incrementPushCounterResult = incrementPushCounterResult,
+            workManagerScheduler = FakeWorkManagerScheduler(submitLambda = submitWorkLambda),
+            drawer = InMemoryNotificationDrawer(A_USER_ID).apply { showMessages(aShownMessage("Read")) },
+        ).handleCounts(ReceivedPush.Counts(clientSecret = A_SECRET, unread = 0), A_PUSHER_INFO)
+        submitWorkLambda.assertions().isCalledOnce()
+        incrementPushCounterResult.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `when only counts are received without a notification on the screen, nothing happens`() = runTest {
+        createDefaultPushHandler(
+            pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { A_USER_ID }),
+            incrementPushCounterResult = {},
+        ).handleCounts(ReceivedPush.Counts(clientSecret = A_SECRET, unread = 0), A_PUSHER_INFO)
+    }
+
+    @Test
+    fun `when only counts are received, but client secret is not known, nothing happens`() = runTest {
+        createDefaultPushHandler(
+            pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { null }),
+            incrementPushCounterResult = {},
+            drawer = InMemoryNotificationDrawer(A_USER_ID).apply { showMessages(aShownMessage("Read")) },
+        ).handleCounts(ReceivedPush.Counts(clientSecret = A_SECRET, unread = 0), A_PUSHER_INFO)
+    }
+
     private fun TestScope.createDefaultPushHandler(
         incrementPushCounterResult: () -> Unit = { lambdaError() },
         userPushStore: FakeUserPushStore = FakeUserPushStore(),
@@ -228,6 +269,7 @@ class DefaultPushHandlerTest {
             stop = {},
         ),
         dispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
+        drawer: InMemoryNotificationDrawer = InMemoryNotificationDrawer(A_USER_ID),
     ): DefaultPushHandler {
         return DefaultPushHandler(
             incrementPushDataStore = object : IncrementPushDataStore {
@@ -247,6 +289,16 @@ class DefaultPushHandlerTest {
             syncPendingNotificationsRequestFactory = SyncPendingNotificationsRequestBuilder.Factory {
                 FakeSyncPendingNotificationsRequestBuilder()
             },
+            clearReadNotificationsScheduler = ClearReadNotificationsScheduler(
+                readNotifications = ReadNotifications(
+                    matrixClientProvider = FakeMatrixClientProvider(),
+                    activeNotificationsProvider = drawer.activeNotificationsProvider,
+                    shownMessages = createShownMessages(drawer.activeNotificationsProvider, drawer),
+                ),
+                networkMonitor = FakeNetworkMonitor(),
+                workManagerScheduler = workManagerScheduler,
+                systemClock = systemClock,
+            ),
             dispatchers = dispatchers,
         )
     }

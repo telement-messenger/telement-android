@@ -16,6 +16,7 @@ import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.push.api.push.FetchPushForegroundServiceManager
 import io.element.android.libraries.pushproviders.api.PushHandler
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
 import kotlinx.coroutines.CoroutineScope
@@ -63,23 +64,33 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
 
         Timber.tag(loggerTag.value).d("New message, decrypted: ${message.decrypted}")
         coroutineScope.launch {
-            val pushData = pushParser.parse(message.content, instance)
-            if (pushData == null) {
-                Timber.tag(loggerTag.value).w("Invalid data received from UnifiedPush")
-                pushHandler.handleInvalid(
-                    providerInfo = "${UnifiedPushConfig.NAME} - $instance",
-                    data = String(message.content),
-                )
-                fetchPushForegroundServiceManager.stop()
-            } else {
-                val handled = pushHandler.handle(
-                    pushData = pushData,
-                    providerInfo = "${UnifiedPushConfig.NAME} - $instance",
-                )
-
-                // If we failed to handle the push, we should stop the foreground service early to avoid keeping the device awake for too long.
-                if (!handled) {
+            when (val push = pushParser.parse(message.content, instance)) {
+                null -> {
+                    Timber.tag(loggerTag.value).w("Invalid data received from UnifiedPush")
+                    pushHandler.handleInvalid(
+                        providerInfo = "${UnifiedPushConfig.NAME} - $instance",
+                        data = String(message.content),
+                    )
                     fetchPushForegroundServiceManager.stop()
+                }
+                // Telement: closing what was read on another device can wait for the device to wake up (TL-NTF-016)
+                is ReceivedPush.Counts -> {
+                    pushHandler.handleCounts(
+                        counts = push,
+                        providerInfo = "${UnifiedPushConfig.NAME} - $instance",
+                    )
+                    fetchPushForegroundServiceManager.stop()
+                }
+                is ReceivedPush.Event -> {
+                    val handled = pushHandler.handle(
+                        pushData = push.pushData,
+                        providerInfo = "${UnifiedPushConfig.NAME} - $instance",
+                    )
+
+                    // If we failed to handle the push, we should stop the foreground service early to avoid keeping the device awake for too long.
+                    if (!handled) {
+                        fetchPushForegroundServiceManager.stop()
+                    }
                 }
             }
         }

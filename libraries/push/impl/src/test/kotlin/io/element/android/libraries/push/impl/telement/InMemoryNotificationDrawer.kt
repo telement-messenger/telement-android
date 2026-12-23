@@ -55,6 +55,8 @@ class InMemoryNotificationDrawer(
         if (tag == null && id == NotificationIdProvider.getSummaryNotificationId(sessionId)) shown.clear()
     }
 
+    fun clearAll() = shown.clear()
+
     fun showMessages(vararg messages: MessagingStyle.Message, roomId: RoomId = A_ROOM_ID) {
         showNotification(roomId.value, NotificationIdProvider.getRoomMessagesNotificationId(sessionId), aMessagesNotification(messages.toList()))
     }

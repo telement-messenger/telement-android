@@ -8,6 +8,8 @@
 
 package io.element.android.libraries.pushproviders.api
 
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+
 /**
  * Entry point for the pushes coming from any provider, which resolves them into notifications.
  */
@@ -23,6 +25,14 @@ interface PushHandler {
         pushData: PushData,
         providerInfo: String,
     ): Boolean
+
+    /**
+     * Handle a push that says only how many chats are unread: the notifications of what the user read on another device close.
+     *
+     * @param counts what the push says.
+     * @param providerInfo an identifier of the provider that sent the push, for logging and debugging purposes.
+     */
+    suspend fun handleCounts(counts: ReceivedPush.Counts, providerInfo: String) // Telement: TL-NTF-016
 
     /**
      * Handle an invalid push received from the provider, which is recorded in the push history so it can be diagnosed.

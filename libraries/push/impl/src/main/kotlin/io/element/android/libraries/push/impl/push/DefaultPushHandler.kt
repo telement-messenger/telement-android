@@ -20,11 +20,13 @@ import io.element.android.libraries.push.impl.history.onDiagnosticPush
 import io.element.android.libraries.push.impl.history.onInvalidPushReceived
 import io.element.android.libraries.push.impl.history.onUnableToRetrieveSession
 import io.element.android.libraries.push.impl.notifications.NotificationResultProcessor
+import io.element.android.libraries.push.impl.telement.ClearReadNotificationsScheduler
 import io.element.android.libraries.push.impl.test.DefaultTestPush
 import io.element.android.libraries.push.impl.troubleshoot.DiagnosticPushHandler
 import io.element.android.libraries.push.impl.workmanager.SyncPendingNotificationsRequestBuilder
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.libraries.workmanager.api.WorkManagerRequestType
@@ -52,6 +54,7 @@ class DefaultPushHandler(
     private val systemClock: SystemClock,
     private val workManagerScheduler: WorkManagerScheduler,
     private val syncPendingNotificationsRequestFactory: SyncPendingNotificationsRequestBuilder.Factory,
+    private val clearReadNotificationsScheduler: ClearReadNotificationsScheduler, // Telement: TL-NTF-016
     resultProcessor: NotificationResultProcessor,
     private val dispatchers: CoroutineDispatchers,
 ) : PushHandler {
@@ -83,6 +86,17 @@ class DefaultPushHandler(
             false
         } else {
             handleInternal(pushData, providerInfo)
+        }
+    }
+
+    override suspend fun handleCounts(counts: ReceivedPush.Counts, providerInfo: String) = withContext(dispatchers.computation) {
+        Timber.tag(loggerTag.value).d("## handling counts: ${counts.unread} unread")
+        incrementPushDataStore.incrementPushCounter()
+        val sessionId = pushClientSecret.getUserIdFromSecret(counts.clientSecret)
+        if (sessionId == null) {
+            Timber.tag(loggerTag.value).w("Unable to get userId from client secret")
+        } else {
+            clearReadNotificationsScheduler.onCounts(sessionId)
         }
     }
 

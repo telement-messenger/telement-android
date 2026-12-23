@@ -10,14 +10,20 @@ package io.element.android.libraries.push.test.test
 
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakePushHandler(
     private val handleResult: (PushData, String) -> Boolean = { _, _ -> lambdaError() },
     private val handleInvalidResult: (String, String) -> Unit = { _, _ -> lambdaError() },
+    private val handleCountsResult: (ReceivedPush.Counts, String) -> Unit = { _, _ -> lambdaError() }, // Telement: TL-NTF-016
 ) : PushHandler {
     override suspend fun handle(pushData: PushData, providerInfo: String): Boolean {
         return handleResult(pushData, providerInfo)
+    }
+
+    override suspend fun handleCounts(counts: ReceivedPush.Counts, providerInfo: String) {
+        handleCountsResult(counts, providerInfo)
     }
 
     override suspend fun handleInvalid(providerInfo: String, data: String) {

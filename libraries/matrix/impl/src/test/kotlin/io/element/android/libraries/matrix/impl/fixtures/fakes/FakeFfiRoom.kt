@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.onEach
 import org.matrix.rustcomponents.sdk.LatestEventValue
 import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.NoHandle
+import org.matrix.rustcomponents.sdk.ReceiptThread
 import org.matrix.rustcomponents.sdk.ReceiptType
 import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomInfo
@@ -30,6 +31,8 @@ import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.ThreadListService
 import org.matrix.rustcomponents.sdk.Timeline
 import org.matrix.rustcomponents.sdk.TimelineConfiguration
+import org.matrix.rustcomponents.sdk.TimelineEvent
+import org.matrix.rustcomponents.sdk.UserReceipt
 import uniffi.matrix_sdk.RoomMemberRole
 import uniffi.ruma_events.StateEventType
 
@@ -47,6 +50,9 @@ class FakeFfiRoom(
     private val markAsReadLambda: (ReceiptType) -> Unit = { lambdaError() },
     private val timelineWithConfigurationLambda: (TimelineConfiguration) -> Timeline = { lambdaError() },
     private val stateEventsLambda: (StateEventType) -> List<RoomStateEvent> = { emptyList() }, // The room's type (TL-LST-023)
+    // What was read elsewhere (TL-NTF-001)
+    private val loadUserReceiptLambda: (ReceiptType, ReceiptThread, String) -> UserReceipt? = { _, _, _ -> lambdaError() },
+    private val loadOrFetchEventLambda: (String) -> TimelineEvent = { lambdaError() },
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -81,6 +87,12 @@ class FakeFfiRoom(
     override suspend fun stateEvents(eventType: StateEventType): List<RoomStateEvent> {
         return stateEventsLambda(eventType)
     }
+
+    override suspend fun loadUserReceipt(receiptType: ReceiptType, thread: ReceiptThread, userId: String): UserReceipt? {
+        return loadUserReceiptLambda(receiptType, thread, userId)
+    }
+
+    override suspend fun loadOrFetchEvent(eventId: String): TimelineEvent = loadOrFetchEventLambda(eventId)
 
     override suspend fun latestEvent(): LatestEventValue {
         return latestEventLambda()

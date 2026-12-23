@@ -11,13 +11,15 @@ package io.element.android.libraries.pushproviders.unifiedpush
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.androidutils.json.JsonProvider
 import io.element.android.libraries.core.data.tryOrNull
-import io.element.android.libraries.pushproviders.api.PushData
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 
 @Inject
 class UnifiedPushParser(
     private val json: JsonProvider,
 ) {
-    fun parse(message: ByteArray, clientSecret: String): PushData? {
-        return tryOrNull { json().decodeFromString<PushDataUnifiedPush>(String(message)) }?.toPushData(clientSecret)
+    // Telement: a push may have only the unread count (TL-NTF-016)
+    fun parse(message: ByteArray, clientSecret: String): ReceivedPush? {
+        val data = tryOrNull { json().decodeFromString<PushDataUnifiedPush>(String(message)) } ?: return null
+        return data.toCounts(clientSecret) ?: data.toPushData(clientSecret)?.let(ReceivedPush::Event)
     }
 }

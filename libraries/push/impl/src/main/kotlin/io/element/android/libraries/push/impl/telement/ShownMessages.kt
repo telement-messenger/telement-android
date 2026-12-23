@@ -25,6 +25,7 @@ import io.element.android.libraries.push.impl.notifications.ActiveNotificationsP
 import io.element.android.libraries.push.impl.notifications.NotificationDisplayer
 import io.element.android.libraries.push.impl.notifications.RoomEventGroupInfo
 import io.element.android.libraries.push.impl.notifications.factories.DefaultNotificationCreator
+import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
 import io.element.android.services.toolbox.api.strings.StringProvider
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,15 +61,17 @@ class ShownMessages(
     }
 
     /** Takes events out of the account's general notification, which closes with its last one. */
-    suspend fun removeGeneral(sessionId: SessionId, eventIds: Set<EventId>) {
+    suspend fun removeGeneral(sessionId: SessionId, eventIds: Set<EventId>) = removeGeneral(sessionId) { it.eventId in eventIds }
+
+    suspend fun removeGeneral(sessionId: SessionId, shouldRemove: (GeneralEvent) -> Boolean) {
         withLock(sessionId) {
-            activeNotificationsProvider.getFallbackNotification(sessionId)?.let { shown -> removeGeneral(sessionId, shown, eventIds) }
+            activeNotificationsProvider.getFallbackNotification(sessionId)?.let { shown -> removeGeneral(sessionId, shown, shouldRemove) }
         }
     }
 
-    private fun removeGeneral(sessionId: SessionId, shown: StatusBarNotification, eventIds: Set<EventId>) {
+    private fun removeGeneral(sessionId: SessionId, shown: StatusBarNotification, shouldRemove: (GeneralEvent) -> Boolean) {
         val events = shown.notification.generalEvents()
-        val left = events.filter { it.eventId !in eventIds }
+        val left = events.filterNot(shouldRemove)
         if (left.size == events.size) return
         val count = shown.notification.generalEventCount() - (events.size - left.size)
         if (count == 0) {
@@ -79,6 +82,37 @@ class ShownMessages(
                 .setGeneralEvents(left, count, stringProvider)
                 .setOnlyAlertOnce(true)
             notificationDisplayer.showNotification(shown.tag, shown.id, builder.build())
+        }
+    }
+
+    /** The messages from others in the account's notifications, by chat and in their order. */
+    fun received(sessionId: SessionId): Map<RoomId, List<ShownMessage>> {
+        val notificationId = NotificationIdProvider.getRoomMessagesNotificationId(sessionId)
+        return activeNotificationsProvider.getNotificationsForSession(sessionId)
+            .filter { it.id == notificationId }
+            .mapNotNull { shown ->
+                val roomId = shown.tag?.let(NotificationCreator::getMessageNotificationRoomId) ?: return@mapNotNull null
+                val messages = MessagingStyle.extractMessagingStyleFromNotification(shown.notification)?.messages.orEmpty()
+                    .filter { it.person != null }
+                    .mapNotNull { message -> message.eventId?.let { ShownMessage(it, message.threadId, message.timestamp) } }
+                    .distinctBy { it.eventId }
+                (roomId to messages).takeIf { messages.isNotEmpty() }
+            }
+            .toMap()
+    }
+
+    /** The events of the account's general notification, by chat. */
+    fun general(sessionId: SessionId): Map<RoomId, Set<EventId>> {
+        return activeNotificationsProvider.getFallbackNotification(sessionId)?.notification?.generalEvents().orEmpty()
+            .groupBy({ it.roomId }, { it.eventId })
+            .mapValues { (_, eventIds) -> eventIds.toSet() }
+    }
+
+    /** Closes the notification of an invite, unless it is of a newer one by now, with the account's summary when that is all that remains. */
+    suspend fun closeInvite(sessionId: SessionId, roomId: RoomId, postedAt: Long) = withLock(sessionId) {
+        activeNotificationsProvider.getMembershipNotificationForRoom(sessionId, roomId).filter { it.postTime == postedAt }.forEach { shown ->
+            notificationDisplayer.cancelNotification(shown.tag, shown.id)
+            cancelLoneSummary(sessionId, closed = shown)
         }
     }
 
@@ -140,6 +174,18 @@ internal fun MessagingStyle.addMessageKeepingTimelines(message: MessagingStyle.M
     }
     addMessage(message)
 }
+
+/**
+ * A message from someone else in a chat's notification.
+ * @property eventId the message.
+ * @property threadId the thread it is in, or null for one outside threads.
+ * @property timestamp when it was sent.
+ */
+data class ShownMessage(
+    val eventId: EventId,
+    val threadId: ThreadId?,
+    val timestamp: Long,
+)
 
 /** The event a message in a notification shows. */
 internal val MessagingStyle.Message.eventId: EventId?

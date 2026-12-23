@@ -12,7 +12,9 @@ import io.element.android.features.lockscreen.api.LockScreenLockState
 import io.element.android.features.lockscreen.test.FakeLockScreenService
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_3
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.push.impl.notifications.createDefaultNotificationDrawerManager
@@ -75,6 +77,36 @@ class SeenChatTest : RobolectricTest() {
         lockScreenService.setLockState(LockScreenLockState.Unlocked)
         runCurrent()
         assertThat(drawer.messagesNotification()).isNull()
+    }
+
+    @Test
+    fun `the open chat's messages leave the general notification, once the chat is visible`() = runTest {
+        drawer.showGeneral(GeneralEvent(A_ROOM_ID, AN_EVENT_ID), GeneralEvent(A_ROOM_ID_2, AN_EVENT_ID_2), GeneralEvent(A_ROOM_ID, AN_EVENT_ID_3))
+        drawer.showSummary()
+        lockScreenService.setLockState(LockScreenLockState.Locked)
+        appNavigationStateService.emitNavigationState(AppNavigationState(inChat, isInForeground = true))
+        createDrawerManager()
+        runCurrent()
+        assertThat(drawer.generalNotification()?.generalEvents()).hasSize(3)
+
+        lockScreenService.setLockState(LockScreenLockState.Unlocked)
+        runCurrent()
+        assertThat(drawer.generalNotification()?.generalEvents()).containsExactly(GeneralEvent(A_ROOM_ID_2, AN_EVENT_ID_2))
+        assertThat(drawer.generalNotification()?.generalEventCount()).isEqualTo(1)
+
+        appNavigationStateService.emitNavigationState(AppNavigationState(aNavigationState(A_SESSION_ID, A_ROOM_ID_2), isInForeground = true))
+        runCurrent()
+        assertThat(drawer.generalNotification()).isNull()
+        assertThat(drawer.isSummaryShown()).isFalse()
+    }
+
+    @Test
+    fun `an open thread leaves the chat's messages in the general notification`() = runTest {
+        drawer.showGeneral(GeneralEvent(A_ROOM_ID, AN_EVENT_ID))
+        appNavigationStateService.emitNavigationState(AppNavigationState(aNavigationState(A_SESSION_ID, A_ROOM_ID, A_THREAD_ID), isInForeground = true))
+        createDrawerManager()
+        runCurrent()
+        assertThat(drawer.generalNotification()?.generalEvents()).hasSize(1)
     }
 
     private fun TestScope.createDrawerManager() = createDefaultNotificationDrawerManager(

@@ -19,6 +19,7 @@ import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServic
 import io.element.android.libraries.push.test.test.FakePushHandler
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.robolectric.RobolectricTest
@@ -74,6 +75,37 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
                 value(PushData(AN_EVENT_ID, A_ROOM_ID, null, A_SECRET)),
                 value(FirebaseConfig.NAME)
             )
+    }
+
+    // Telement: a push may have only the unread count (TL-NTF-016)
+    @Test
+    fun `test receiving only counts`() = runTest {
+        val lambda = lambdaRecorder<ReceivedPush.Counts, String, Unit> { _, _ -> }
+        val unlockLambda = lambdaRecorder<Boolean> { true }
+        val vectorFirebaseMessagingService = createVectorFirebaseMessagingService(
+            pushHandler = FakePushHandler(handleCountsResult = lambda),
+            pushHandlingWakeLock = FakeFetchPushForegroundServiceManager(
+                lock = { true },
+                unlock = unlockLambda
+            )
+        )
+        vectorFirebaseMessagingService.onMessageReceived(
+            message = RemoteMessage(
+                Bundle().apply {
+                    putString("unread", "0")
+                    putString("cs", A_SECRET)
+                    putString("google.priority", "high")
+                },
+            )
+        )
+        advanceUntilIdle()
+        lambda.assertions()
+            .isCalledOnce()
+            .with(
+                value(ReceivedPush.Counts(clientSecret = A_SECRET, unread = 0)),
+                value(FirebaseConfig.NAME)
+            )
+        unlockLambda.assertions().isCalledOnce()
     }
 
     @Test

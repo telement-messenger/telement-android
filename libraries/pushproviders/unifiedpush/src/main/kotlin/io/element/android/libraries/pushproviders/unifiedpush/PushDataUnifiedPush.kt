@@ -11,6 +11,7 @@ package io.element.android.libraries.pushproviders.unifiedpush
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.pushproviders.api.PushData
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -47,6 +48,11 @@ data class PushDataUnifiedPushNotification(
 data class PushDataUnifiedPushCounts(
     @SerialName("unread") val unread: Int? = null
 )
+
+// Telement: Synapse sends a push without an event when the unread count changes, as after reading on another device (TL-NTF-016)
+fun PushDataUnifiedPush.toCounts(clientSecret: String): ReceivedPush.Counts? {
+    return notification?.let { ReceivedPush.Counts.of(eventId = it.eventId, roomId = it.roomId, unread = it.counts?.unread, clientSecret = clientSecret) }
+}
 
 fun PushDataUnifiedPush.toPushData(clientSecret: String): PushData? {
     val safeEventId = notification?.eventId?.let(::EventId) ?: return null

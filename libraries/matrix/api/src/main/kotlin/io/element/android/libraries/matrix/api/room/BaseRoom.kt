@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.room.powerlevels.RoomPermissions
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsValues
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
+import io.element.android.libraries.matrix.api.telement.room.OwnReadReceipt
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import kotlinx.coroutines.CoroutineScope
@@ -267,6 +268,21 @@ interface BaseRoom : Closeable {
      * @return the thread root id, or `null` if the event is not part of a thread.
      */
     suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?>
+
+    /**
+     * Returns the user's own read receipts that say how far a thread is read, or the messages outside threads: the ones on that timeline and the
+     * ones for the whole room, public and private. They are what this device has synced, without a request.
+     *
+     * @param threadId the thread, or `null` for the messages outside threads.
+     */
+    suspend fun getOwnReadReceipts(threadId: ThreadId?): Result<List<OwnReadReceipt>> // Telement: what was read elsewhere (TL-NTF-001)
+
+    /**
+     * Returns when the given event was sent, fetching it from the server if it is not cached locally.
+     *
+     * @param eventId the event whose time is requested.
+     */
+    suspend fun getEventTimestamp(eventId: EventId): Result<Long>
 
     /**
      * Destroy the room and release all resources associated to it.

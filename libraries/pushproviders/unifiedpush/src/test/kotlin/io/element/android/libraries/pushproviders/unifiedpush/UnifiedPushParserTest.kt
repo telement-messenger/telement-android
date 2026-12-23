@@ -13,6 +13,7 @@ import io.element.android.libraries.androidutils.json.DefaultJsonProvider
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.pushproviders.api.PushData
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.tests.testutils.assertThrowsInDebug
 import org.junit.Test
 
@@ -39,7 +40,32 @@ class UnifiedPushParserTest {
     @Test
     fun `test UnifiedPush format`() {
         val pushParser = createUnifiedPushParser()
-        assertThat(pushParser.parse(UNIFIED_PUSH_DATA.toByteArray(), aClientSecret)).isEqualTo(validData)
+        assertThat(pushParser.parse(UNIFIED_PUSH_DATA.toByteArray(), aClientSecret)).isEqualTo(ReceivedPush.Event(validData))
+    }
+
+    // Telement: a push may have only the unread count (TL-NTF-016)
+    @Test
+    fun `test UnifiedPush format with only counts`() {
+        val pushParser = createUnifiedPushParser()
+        // What Synapse sends when the unread count changes
+        val synapseData = """{"notification":{"id":"","type":null,"sender":"","counts":{"unread":0}}}"""
+        assertThat(pushParser.parse(synapseData.toByteArray(), aClientSecret)).isEqualTo(ReceivedPush.Counts(aClientSecret, unread = 0))
+        val otherData = """{"notification":{"counts":{"unread":2},"prio":"low"}}"""
+        assertThat(pushParser.parse(otherData.toByteArray(), aClientSecret)).isEqualTo(ReceivedPush.Counts(aClientSecret, unread = 2))
+        // The push gateway API leaves out a count of zero, and some homeservers the counts with it
+        listOf("""{"notification":{"counts":{}}}""", """{"notification":{"devices":[]}}""").forEach {
+            assertThat(pushParser.parse(it.toByteArray(), aClientSecret)).isEqualTo(ReceivedPush.Counts(aClientSecret, unread = 0))
+        }
+    }
+
+    @Test
+    fun `test UnifiedPush format without a notification, or with only one ID, is invalid`() {
+        val pushParser = createUnifiedPushParser()
+        listOf(
+            """{}""",
+            """{"notification":{"event_id":"$AN_EVENT_ID","counts":{"unread":1}}}""",
+            """{"notification":{"room_id":"$A_ROOM_ID","counts":{"unread":1}}}""",
+        ).forEach { assertThat(pushParser.parse(it.toByteArray(), aClientSecret)).isNull() }
     }
 
     @Test

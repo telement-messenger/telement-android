@@ -13,6 +13,14 @@ Priority: P1
   `span` only, and the SDK gives no HTML for unknown message types. The SDK strips the reply fallback from text,
   notices and emotes that reply outside a thread, any `> ` lines at the start included, so `NotificationText` takes the
   plain body from the JSON and strips only a real fallback.
+- Android closes what was read elsewhere only by the user's read receipts (`ReadNotifications`), and only once the sync
+  has answered (`RoomListService.State.Running`). A room's unread counts of zero prove nothing: they leave out threads
+  and are zero before a message is synced, and nothing in the bindings says which messages are. Neither does the
+  server's `counts.unread`, as a delayed push may come after a newer message. A receipt covers a message when it is on
+  it or on a later one, by the notification's order and the time, or by the time alone when that one isn't shown. By
+  time, unread notifications or mentions in the room keep its messages, as a bridge can deliver old ones late. An
+  invite's notification closes when the room is joined; any other membership may be from before the invite, unless this
+  device has synced since it was shown.
 - Android: a chat's threads share its notification, so each message in it carries its thread's ID
   (`DefaultNotificationCreator.MESSAGE_THREAD_ID`). `ShownMessages` takes out the ones that were read or deleted, and
   `ChatNotificationTarget` sets again what a tap, a reply and Mark as read act on. Notifications are read from the
@@ -22,7 +30,9 @@ Priority: P1
   chat.
 - Android: the general notification ("You have new messages") stays Element X's, one per account, but remembers its
   events (`GeneralEvent`), the newest 500 of them, and only counts older ones. One leaves it once its own notification
-  can be shown or a push says that it was deleted.
+  can be shown or a receipt is on it. The chat list closes it, and an open chat takes its own messages out. Deleted ones
+  aren't looked for: it shows no text, and with an app PIN it holds every message, so each look would fetch them all
+  again.
 - iOS: `UNMutableNotificationContent` with `threadIdentifier` set to the room ID so each chat's notifications group,
   and a communication notification (donate an `INSendMessageIntent` in the extension) to show the sender's avatar as
   Desktop's icon does. Android: `NotificationCompat.MessagingStyle` with a `Person` per sender (avatar as its icon),
@@ -213,6 +223,14 @@ Priority: P0 for the OAuth redirect scheme (a wrong one breaks login, TL-FND-004
 ### TL-NTF-016 Background push on mobile
 
 Priority: P0 (the pusher fields and the payload format are one contract between both ports and Telement's gateway,
+
+A push with only the unread count has no `event_id` or `room_id` (`ReceivedPush.Counts`; upstream counted it as
+invalid). The push gateway API leaves out a count of zero, and ruma the counts with it, so a missing one means zero. It
+starts `ClearReadNotificationsWorker`, which subscribes to the chats with a notification, as homeservers send read
+receipts only for subscribed rooms, and asks the notification client for the newest 50 of the chats' messages that stay,
+to find deleted ones. With the chat open on Desktop this push comes before the phone has fetched the message, so
+`ClearReadNotificationsScheduler` looks again once a message is shown. An invite or an event that couldn't be read has
+no time of its own, so any earlier push of this kind makes it look again.
 
 See Behavior. Element X already has the push providers and the extension (research §1.2, §1.4); a
 fork changes the app IDs (`BuildTimeConfig.kt` on Android with `PUSH_CONFIG_INCLUDE_FIREBASE`,

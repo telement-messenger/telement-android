@@ -50,6 +50,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -331,6 +332,19 @@ class SyncOnNotifiableEventTest {
         systemClock.epochMillisResult = INITIAL_TIMESTAMP + 60_000
         syncWithRoomListUpdate(sut, summaries, listOf(notificationRequest))
         assert(getPendingPushRequestsFlow).isCalledExactly(2)
+    }
+
+    // A push that says something was read elsewhere syncs right away, but one at a time (TL-NTF-016)
+    @Test
+    fun `without a minimum interval a sync runs right after another, but not during it`() = runTest {
+        val sut = OpportunisticSyncTracker(FakeAppForegroundStateService(initialForegroundValue = false), FakeSystemClock())
+        assertThat(sut.syncIfAllowed(A_SESSION_ID) { true }).isTrue()
+        assertThat(sut.syncIfAllowed(A_SESSION_ID) { true }).isFalse()
+        val didRun = sut.syncIfAllowed(A_SESSION_ID, minInterval = Duration.ZERO) {
+            assertThat(sut.syncIfAllowed(A_SESSION_ID, minInterval = Duration.ZERO) { true }).isFalse()
+            false
+        }
+        assertThat(didRun).isTrue()
     }
 
     @Test

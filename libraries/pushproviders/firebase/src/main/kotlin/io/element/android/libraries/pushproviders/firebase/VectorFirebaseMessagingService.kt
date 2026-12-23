@@ -17,6 +17,7 @@ import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.push.api.push.FetchPushForegroundServiceManager
 import io.element.android.libraries.pushproviders.api.PushHandler
+import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -55,27 +56,39 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         coroutineScope.launch {
-            val pushData = pushParser.parse(message.data)
-            if (pushData == null) {
-                Timber.tag(loggerTag.value).w("Invalid data received from Firebase")
-                pushHandler.handleInvalid(
-                    providerInfo = FirebaseConfig.NAME,
-                    data = message.data.keys.joinToString("\n") {
-                        "$it: ${message.data[it]}"
-                    },
-                )
-                if (isHighPriority) {
-                    fetchPushForegroundServiceManager.stop()
+            when (val push = pushParser.parse(message.data)) {
+                null -> {
+                    Timber.tag(loggerTag.value).w("Invalid data received from Firebase")
+                    pushHandler.handleInvalid(
+                        providerInfo = FirebaseConfig.NAME,
+                        data = message.data.keys.joinToString("\n") {
+                            "$it: ${message.data[it]}"
+                        },
+                    )
+                    if (isHighPriority) {
+                        fetchPushForegroundServiceManager.stop()
+                    }
                 }
-            } else {
-                val handled = pushHandler.handle(
-                    pushData = pushData,
-                    providerInfo = FirebaseConfig.NAME,
-                )
+                // Telement: closing what was read on another device can wait for the device to wake up (TL-NTF-016)
+                is ReceivedPush.Counts -> {
+                    pushHandler.handleCounts(
+                        counts = push,
+                        providerInfo = FirebaseConfig.NAME,
+                    )
+                    if (isHighPriority) {
+                        fetchPushForegroundServiceManager.stop()
+                    }
+                }
+                is ReceivedPush.Event -> {
+                    val handled = pushHandler.handle(
+                        pushData = push.pushData,
+                        providerInfo = FirebaseConfig.NAME,
+                    )
 
-                // If we failed to handle the push, we should release the wakelock early to avoid keeping the device awake for too long.
-                if (!handled && isHighPriority) {
-                    fetchPushForegroundServiceManager.stop()
+                    // If we failed to handle the push, we should release the wakelock early to avoid keeping the device awake for too long.
+                    if (!handled && isHighPriority) {
+                        fetchPushForegroundServiceManager.stop()
+                    }
                 }
             }
         }

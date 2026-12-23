@@ -23,13 +23,13 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrixmedia.api.ImageLoaderHolder
 import io.element.android.libraries.push.api.notifications.NotificationCleaner
 import io.element.android.libraries.push.api.notifications.NotificationIdProvider
-import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
 import io.element.android.libraries.push.impl.notifications.model.FallbackNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableRingingCallEvent
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
+import io.element.android.libraries.push.impl.telement.ReadNotifications
 import io.element.android.libraries.push.impl.telement.ShownMessages
 import io.element.android.libraries.push.impl.telement.eventsHiddenByPin
 import io.element.android.libraries.push.impl.telement.threadId
@@ -65,6 +65,7 @@ class DefaultNotificationDrawerManager(
     private val activeNotificationsProvider: ActiveNotificationsProvider,
     private val lockScreenService: LockScreenService,
     private val shownMessages: ShownMessages,
+    private val readNotifications: ReadNotifications,
     sessionObserver: SessionObserver,
 ) : NotificationCleaner {
     // TODO EAx add a setting per user for this
@@ -116,6 +117,8 @@ class DefaultNotificationDrawerManager(
     private fun removeSeenMessages(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?) {
         coroutineScope.launch {
             shownMessages.remove(sessionId, roomId) { it.threadId == threadId }
+            // The general notification doesn't know what is in a thread, so an open thread leaves the chat's messages in it
+            if (threadId == null) shownMessages.removeGeneral(sessionId) { it.roomId == roomId }
         }
     }
 
@@ -205,26 +208,7 @@ class DefaultNotificationDrawerManager(
     }
 
     override fun clearReadRoomsNotifications(sessionId: SessionId) {
-        val roomIds = activeNotificationsProvider.getNotificationsForSession(sessionId)
-            .filter { it.id == NotificationIdProvider.getRoomMessagesNotificationId(sessionId) }
-            .mapNotNull { it.tag?.let(NotificationCreator::getMessageNotificationRoomId) }
-
-        if (roomIds.isEmpty()) return
-
-        coroutineScope.launch {
-            val client = matrixClientProvider.getOrRestore(sessionId).getOrElse { return@launch }
-
-            roomIds.forEach { roomId ->
-                val roomInfo = client.getRoomInfo(roomId).getOrNull() ?: return@forEach
-
-                if (roomInfo.numUnreadNotifications > 0L || roomInfo.numUnreadMessages > 0 || roomInfo.numUnreadMentions > 0) {
-                    return@forEach
-                }
-
-                // A room's counts leave out the messages of its threads
-                shownMessages.remove(sessionId, roomId) { it.threadId == null }
-            }
-        }
+        coroutineScope.launch { readNotifications.clearOnceSynced(sessionId) }
     }
 
     override fun onNotificationDismissed(sessionId: SessionId) = clearSummaryNotificationIfNeeded(sessionId)
@@ -302,8 +286,8 @@ private fun NavigationState.shouldIgnoreEvent(event: NotifiableEvent): Boolean {
                 false
             }
             is FallbackNotifiableEvent -> {
-                // Ignore if the room list is currently displayed
-                this is NavigationState.Session
+                // Ignore if the room list or the event's chat is currently displayed. In a thread it isn't known whether the event is in it
+                this is NavigationState.Session || this is NavigationState.Room && event.roomId == roomId
             }
             is InviteNotifiableEvent,
             is SimpleNotifiableEvent -> {
