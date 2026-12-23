@@ -16,7 +16,6 @@ import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.matrix.api.core.RoomId
-import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.push.api.notifications.NotificationBitmapLoader
 import io.element.android.libraries.push.impl.R
 import io.element.android.libraries.push.impl.notifications.factories.NotificationAccountParams
@@ -30,7 +29,6 @@ interface RoomGroupMessageCreator {
         notificationAccountParams: NotificationAccountParams,
         events: List<NotifiableMessageEvent>,
         roomId: RoomId,
-        threadId: ThreadId?,
         imageLoader: ImageLoader,
         existingNotification: Notification?,
     ): Notification
@@ -47,7 +45,6 @@ class DefaultRoomGroupMessageCreator(
         notificationAccountParams: NotificationAccountParams,
         events: List<NotifiableMessageEvent>,
         roomId: RoomId,
-        threadId: ThreadId?,
         imageLoader: ImageLoader,
         existingNotification: Notification?,
     ): Notification {
@@ -81,7 +78,6 @@ class DefaultRoomGroupMessageCreator(
                 showSessionId = roomSharedWithOtherAccountChecker.isJoinedByOtherAccount(sessionId, roomId),
                 canSendMessage = events.last().canSendMessage,
             ),
-            threadId = threadId,
             largeIcon = largeBitmap,
             lastMessageTimestamp = lastMessageTimestamp,
             tickerText = tickerText,

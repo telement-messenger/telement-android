@@ -29,7 +29,11 @@ import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import io.element.android.libraries.push.api.notifications.NotificationBitmapLoader
 import io.element.android.services.toolbox.api.sdk.BuildVersionSdkIntProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
+
+private val AVATAR_TIMEOUT = 5.seconds
 
 @ContributesBinding(AppScope::class)
 class DefaultNotificationBitmapLoader(
@@ -104,6 +108,7 @@ class DefaultNotificationBitmapLoader(
             .data(data)
             .transformations(CircleCropTransformation())
             .build()
-        return imageLoader.execute(imageRequest).image?.toBitmap()
+        // Telement: the SDK sets no limit for media, and the account's next notification waits for this one (TL-NTF-001)
+        return withTimeoutOrNull(AVATAR_TIMEOUT) { imageLoader.execute(imageRequest) }?.image?.toBitmap()
     }
 }

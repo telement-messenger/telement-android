@@ -28,7 +28,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class MarkRoomAsReadTest {
-    // Telement: threads are always on, and marking a chat as read covers them (TL-NTF-001)
     @Test
     fun `invoke - clears notifications, clears unread flag and sends public read receipt`() = runTest {
         val markAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.success(Unit) }
@@ -37,7 +36,7 @@ class MarkRoomAsReadTest {
             givenGetRoomResult(A_ROOM_ID, room)
         }
         val clearMessagesForRoomLambda = lambdaRecorder { _: SessionId, _: RoomId -> }
-        val notificationCleaner = FakeNotificationCleaner(clearMessagesForRoomAndThreadsLambda = clearMessagesForRoomLambda)
+        val notificationCleaner = FakeNotificationCleaner(clearMessagesForRoomLambda = clearMessagesForRoomLambda)
         val sessionPreferencesStore = InMemorySessionPreferencesStore()
         val markRoomAsRead = DefaultMarkRoomAsRead(
             client = matrixClient,
@@ -66,7 +65,7 @@ class MarkRoomAsReadTest {
         val sessionPreferencesStore = InMemorySessionPreferencesStore(isSendPublicReadReceiptsEnabled = false)
         val markRoomAsRead = DefaultMarkRoomAsRead(
             client = matrixClient,
-            notificationCleaner = FakeNotificationCleaner(clearMessagesForRoomAndThreadsLambda = { _, _ -> }),
+            notificationCleaner = FakeNotificationCleaner(clearMessagesForRoomLambda = { _, _ -> }),
             sessionPreferencesStore = sessionPreferencesStore,
             coroutineDispatchers = testCoroutineDispatchers(),
         )

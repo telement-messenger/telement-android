@@ -30,7 +30,7 @@ class DefaultMarkRoomAsRead(
     private val coroutineDispatchers: CoroutineDispatchers,
 ) : MarkRoomAsRead {
     override suspend fun invoke(roomId: RoomId): Result<Unit> = withContext(coroutineDispatchers.io) {
-        notificationCleaner.clearMessagesForRoomAndThreads(client.sessionId, roomId) // Telement: threads are always on (TL-NTF-001)
+        notificationCleaner.clearMessagesForRoom(client.sessionId, roomId)
         val room = client.getRoom(roomId) ?: return@withContext Result.failure(IllegalStateException("Room not found"))
         room.use {
             it.setUnreadFlag(isUnread = false)

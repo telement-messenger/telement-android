@@ -11,7 +11,6 @@ package io.element.android.libraries.push.impl.notifications.factories
 import android.app.Notification
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.Bundle
 import androidx.annotation.ColorInt
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.MessagingStyle
@@ -26,7 +25,6 @@ import io.element.android.libraries.designsystem.utils.CommonDrawables
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.core.MatrixPatterns
 import io.element.android.libraries.matrix.api.core.RoomId
-import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.getAvatarData
@@ -37,14 +35,18 @@ import io.element.android.libraries.push.impl.notifications.RoomEventGroupInfo
 import io.element.android.libraries.push.impl.notifications.channels.NotificationChannels
 import io.element.android.libraries.push.impl.notifications.debug.annotateForDebug
 import io.element.android.libraries.push.impl.notifications.factories.action.AcceptInvitationActionFactory
-import io.element.android.libraries.push.impl.notifications.factories.action.MarkAsReadActionFactory
-import io.element.android.libraries.push.impl.notifications.factories.action.QuickReplyActionFactory
 import io.element.android.libraries.push.impl.notifications.factories.action.RejectInvitationActionFactory
 import io.element.android.libraries.push.impl.notifications.model.FallbackNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.shortcut.createShortcutId
+import io.element.android.libraries.push.impl.telement.ChatNotificationTarget
+import io.element.android.libraries.push.impl.telement.GeneralEvent
+import io.element.android.libraries.push.impl.telement.addMessageKeepingTimelines
+import io.element.android.libraries.push.impl.telement.generalEventCount
+import io.element.android.libraries.push.impl.telement.generalEvents
+import io.element.android.libraries.push.impl.telement.setGeneralEvents
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
 
@@ -55,7 +57,6 @@ interface NotificationCreator {
     suspend fun createMessagesListNotification(
         notificationAccountParams: NotificationAccountParams,
         roomInfo: RoomEventGroupInfo,
-        threadId: ThreadId?,
         largeIcon: Bitmap?,
         lastMessageTimestamp: Long,
         tickerText: String,
@@ -100,27 +101,17 @@ interface NotificationCreator {
 
     companion object {
         /**
-         * Creates a tag for a message notification given its [roomId] and optional [threadId].
+         * Creates a tag for the notification of a room's messages, given its [roomId].
          */
-        fun messageTag(roomId: RoomId, threadId: ThreadId?): String = buildString {
-            append(roomId)
-            threadId?.let {
-                append(SEPARATOR)
-                append(it)
-            }
-        }
+        fun messageTag(roomId: RoomId): String = roomId.value
 
         /**
          * Extracts the [RoomId] from a message notification [tag] created by [messageTag].
-         * Returns null if the tag does not start with a valid room id.
+         * Returns null if the tag is not a valid room id.
          */
         fun getMessageNotificationRoomId(tag: String): RoomId? {
-            return tag.substringBefore(SEPARATOR)
-                .takeIf(MatrixPatterns::isRoomId)
-                ?.let(::RoomId)
+            return tag.takeIf(MatrixPatterns::isRoomId)?.let(::RoomId)
         }
-
-        private const val SEPARATOR = "|"
     }
 }
 
@@ -131,8 +122,7 @@ class DefaultNotificationCreator(
     private val stringProvider: StringProvider,
     private val buildMeta: BuildMeta,
     private val pendingIntentFactory: PendingIntentFactory,
-    private val markAsReadActionFactory: MarkAsReadActionFactory,
-    private val quickReplyActionFactory: QuickReplyActionFactory,
+    private val chatNotificationTarget: ChatNotificationTarget,
     private val bitmapLoader: NotificationBitmapLoader,
     private val acceptInvitationActionFactory: AcceptInvitationActionFactory,
     private val rejectInvitationActionFactory: RejectInvitationActionFactory,
@@ -143,7 +133,6 @@ class DefaultNotificationCreator(
     override suspend fun createMessagesListNotification(
         notificationAccountParams: NotificationAccountParams,
         roomInfo: RoomEventGroupInfo,
-        threadId: ThreadId?,
         largeIcon: Bitmap?,
         lastMessageTimestamp: Long,
         tickerText: String,
@@ -151,16 +140,6 @@ class DefaultNotificationCreator(
         imageLoader: ImageLoader,
         events: List<NotifiableMessageEvent>,
     ): Notification {
-        // Build the pending intent for when the notification is clicked
-        val eventId = events.firstOrNull()?.eventId
-        val openIntent = when {
-            threadId != null -> pendingIntentFactory.createOpenThreadPendingIntent(roomInfo.sessionId, roomInfo.roomId, eventId, threadId)
-            else -> pendingIntentFactory.createOpenRoomPendingIntent(
-                sessionId = roomInfo.sessionId,
-                roomId = roomInfo.roomId,
-                eventId = eventId,
-            )
-        }
         val containsMissedCall = events.any { it.type == EventType.RTC_NOTIFICATION }
         val channelId = if (containsMissedCall) {
             notificationChannels.getChannelForIncomingCall(false)
@@ -181,8 +160,6 @@ class DefaultNotificationCreator(
         }
         val builder = if (existingNotification != null) {
             NotificationCompat.Builder(context, existingNotification)
-                // Clear existing actions
-                .clearActions()
         } else {
             NotificationCompat.Builder(context, channelId)
                 .setGroupSummary(false)
@@ -196,13 +173,16 @@ class DefaultNotificationCreator(
         } ?: createMessagingStyleFromCurrentUser(
             user = notificationAccountParams.user,
             imageLoader = imageLoader,
-            isThread = threadId != null,
             roomIsGroup = !roomInfo.isDm,
         )
         // Always set it, since the style may have been extracted from an existing notification
-        messagingStyle.conversationTitle = createConversationTitle(roomInfo, threadId)
+        messagingStyle.conversationTitle = createConversationTitle(roomInfo)
         val newEvents = messagingStyle.filterOutAlreadyDisplayedEvents(events)
         messagingStyle.addMessagesFromEvents(newEvents, imageLoader)
+        // Whether an update makes a sound follows what it adds, not what was there, except for the user's own reply (TL-NTF-014)
+        if (newEvents.any { !it.outGoingMessage && !it.isSmartReplyError() }) {
+            builder.setChannelId(channelId)
+        }
         return builder
             .setCategory(category)
             // Launchers add these numbers up in the app's badge, which counts chats, not messages (TL-NTF-002)
@@ -222,15 +202,12 @@ class DefaultNotificationCreator(
             // The system does not render the subText of conversation notifications, so when the account
             // information has to be displayed, the notification is not rendered as a conversation.
             .setShortcutId(
-                if (threadId == null && !roomInfo.showSessionId) {
+                if (!roomInfo.showSessionId) {
                     createShortcutId(roomInfo.sessionId, roomInfo.roomId)
                 } else {
                     null
                 }
             )
-            // Mark room/thread as read
-            .addAction(markAsReadActionFactory.create(roomInfo, threadId))
-            .setContentIntent(openIntent)
             .setLargeIcon(largeIcon)
             .setDeleteIntent(pendingIntentFactory.createDismissRoomPendingIntent(roomInfo.sessionId, roomInfo.roomId))
             .apply {
@@ -243,11 +220,15 @@ class DefaultNotificationCreator(
                 } else {
                     priority = NotificationCompat.PRIORITY_LOW
                 }
-                // Quick reply, only if the user is allowed to send messages in the room
-                if (roomInfo.canSendMessage && !roomInfo.hasSmartReplyError) {
-                    val latestEventId = events.lastOrNull()?.eventId
-                    addAction(quickReplyActionFactory.create(roomInfo, latestEventId, threadId))
-                }
+                // Telement: what a tap opens and the actions act on follows the messages, as a chat's threads share its notification (TL-NTF-002)
+                chatNotificationTarget.applyTo(
+                    builder = this,
+                    roomInfo = roomInfo,
+                    messages = messagingStyle.messages,
+                    newEventIds = newEvents.map { it.eventId }.toSet(),
+                    // Only if the user is allowed to send messages in the room
+                    canReply = roomInfo.canSendMessage && !roomInfo.hasSmartReplyError,
+                )
             }
             .setTicker(tickerText)
             .build()
@@ -342,27 +323,14 @@ class DefaultNotificationCreator(
             sessionId = fallbackNotifiableEvent.sessionId,
             noisy = fallbackNotifiableEvents.any { it.noisy },
         )
-        val existingCounter = existingNotification
-            ?.extras
-            ?.getInt(FALLBACK_COUNTER_EXTRA)
-            ?: 0
-        val counter = existingCounter + fallbackNotifiableEvents.size
-        val existingRoomIds = existingNotification?.extras?.getStringArrayList(FALLBACK_ROOM_IDS_EXTRA).orEmpty()
-        val roomIds = (existingRoomIds + fallbackNotifiableEvents.map { it.roomId.value }).distinct()
+        // An event that is tried again counts once, and leaves once it can be shown or was read (TL-NTF-001)
+        val shownEvents = existingNotification?.generalEvents().orEmpty()
+        val newEvents = fallbackNotifiableEvents.map { GeneralEvent(it.roomId, it.eventId) }.distinct() - shownEvents.toSet()
+        val count = (existingNotification?.generalEventCount() ?: 0) + newEvents.size
         return NotificationCompat.Builder(context, channelId)
             .setOnlyAlertOnce(true)
             .setContentTitle(buildMeta.applicationName.annotateForDebug(7))
-            .setContentText(
-                stringProvider.getQuantityString(R.plurals.notification_fallback_n_content, counter, counter)
-                    .annotateForDebug(8)
-            )
-            .setExtras(
-                Bundle().apply {
-                    putInt(FALLBACK_COUNTER_EXTRA, counter)
-                    putStringArrayList(FALLBACK_ROOM_IDS_EXTRA, ArrayList(roomIds))
-                },
-            )
-            .setNumber(roomIds.size)
+            .setGeneralEvents(shownEvents + newEvents, count, stringProvider)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
             .configureWith(notificationAccountParams)
             .setAutoCancel(true)
@@ -493,11 +461,15 @@ class DefaultNotificationCreator(
                     .build()
             }
             when {
-                event.isSmartReplyError() -> addMessage(
-                    stringProvider.getString(R.string.notification_inline_reply_failed),
-                    event.timestamp,
-                    senderPerson
-                )
+                event.isSmartReplyError() -> {
+                    val message = MessagingStyle.Message(
+                        stringProvider.getString(R.string.notification_inline_reply_failed),
+                        event.timestamp,
+                        senderPerson
+                    )
+                    message.extras.putString(MESSAGE_THREAD_ID, event.threadId?.value)
+                    addMessageKeepingTimelines(message)
+                }
                 else -> {
                     if (event.imageMimeType != null && event.imageUri != null) {
                         // Image case
@@ -509,8 +481,8 @@ class DefaultNotificationCreator(
                             senderPerson,
                         )
                             .setData(event.imageMimeType, event.imageUri)
-                        message.extras.putString(MESSAGE_EVENT_ID, event.eventId.value)
-                        addMessage(message)
+                        message.setEvent(event)
+                        addMessageKeepingTimelines(message)
                         // Add additional message for captions
                         if (event.body != null) {
                             val caption = MessagingStyle.Message(
@@ -518,9 +490,9 @@ class DefaultNotificationCreator(
                                 event.timestamp,
                                 senderPerson,
                             )
-                            // Telement: a deleted picture takes its caption along (TL-NTF-001)
-                            caption.extras.putString(MESSAGE_EVENT_ID, event.eventId.value)
-                            addMessage(caption)
+                            // A deleted picture takes its caption along (TL-NTF-001)
+                            caption.setEvent(event)
+                            addMessageKeepingTimelines(caption)
                         }
                     } else {
                         // Text case
@@ -529,18 +501,22 @@ class DefaultNotificationCreator(
                             event.timestamp,
                             senderPerson
                         )
-                        message.extras.putString(MESSAGE_EVENT_ID, event.eventId.value)
-                        addMessage(message)
+                        message.setEvent(event)
+                        addMessageKeepingTimelines(message)
                     }
                 }
             }
         }
     }
 
+    private fun MessagingStyle.Message.setEvent(event: NotifiableMessageEvent) {
+        extras.putString(MESSAGE_EVENT_ID, event.eventId.value)
+        extras.putString(MESSAGE_THREAD_ID, event.threadId?.value)
+    }
+
     private suspend fun createMessagingStyleFromCurrentUser(
         user: MatrixUser,
         imageLoader: ImageLoader,
-        isThread: Boolean,
         roomIsGroup: Boolean
     ): MessagingStyle {
         return MessagingStyle(
@@ -557,29 +533,23 @@ class DefaultNotificationCreator(
                 .build()
         ).also {
             // So the avatar is displayed even if they're part of a conversation
-            it.isGroupConversation = roomIsGroup || isThread
+            it.isGroupConversation = roomIsGroup
         }
     }
 
-    private fun createConversationTitle(roomInfo: RoomEventGroupInfo, threadId: ThreadId?): String {
-        val title = if (threadId != null) {
-            stringProvider.getString(R.string.notification_thread_in_room, roomInfo.roomDisplayName)
-        } else {
-            roomInfo.roomDisplayName
-        }
+    private fun createConversationTitle(roomInfo: RoomEventGroupInfo): String {
         // The system displays the conversation title instead of the subText in the header of the notification,
         // so add the account information to the conversation title when it has to be displayed.
         return if (roomInfo.showSessionId) {
-            "${roomInfo.sessionId.value} · $title"
+            "${roomInfo.sessionId.value} · ${roomInfo.roomDisplayName}"
         } else {
-            title
+            roomInfo.roomDisplayName
         }
     }
 
     companion object {
         const val MESSAGE_EVENT_ID = "message_event_id"
-        private const val FALLBACK_COUNTER_EXTRA = "COUNTER"
-        private const val FALLBACK_ROOM_IDS_EXTRA = "ROOM_IDS"
+        const val MESSAGE_THREAD_ID = "message_thread_id"
     }
 }
 

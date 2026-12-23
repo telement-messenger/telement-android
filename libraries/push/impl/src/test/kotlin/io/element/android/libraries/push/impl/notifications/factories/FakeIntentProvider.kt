@@ -24,4 +24,14 @@ class FakeIntentProvider : IntentProvider {
         eventId: EventId?,
         extras: Bundle?,
     ) = Intent(Intent.ACTION_VIEW)
+        // Telement: what a notification opens follows its messages (TL-NTF-002)
+        .putExtra(EXTRA_ROOM_ID, roomId?.value)
+        .putExtra(EXTRA_THREAD_ID, threadId?.value)
+        .putExtra(EXTRA_EVENT_ID, eventId?.value)
+
+    companion object {
+        const val EXTRA_ROOM_ID = "roomId"
+        const val EXTRA_THREAD_ID = "threadId"
+        const val EXTRA_EVENT_ID = "eventId"
+    }
 }

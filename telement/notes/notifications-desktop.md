@@ -13,6 +13,16 @@ Priority: P1
   `span` only, and the SDK gives no HTML for unknown message types. The SDK strips the reply fallback from text,
   notices and emotes that reply outside a thread, any `> ` lines at the start included, so `NotificationText` takes the
   plain body from the JSON and strips only a real fallback.
+- Android: a chat's threads share its notification, so each message in it carries its thread's ID
+  (`DefaultNotificationCreator.MESSAGE_THREAD_ID`). `ShownMessages` takes out the ones that were read or deleted, and
+  `ChatNotificationTarget` sets again what a tap, a reply and Mark as read act on. Notifications are read from the
+  system and posted again, so both ways of changing one run under the account's lock. A tap closes the notification only
+  when it opens all its messages. `MessagingStyle` keeps 25 messages, so each timeline's newest is the last to go. An
+  update moves the notification to the channel of the messages it adds, as Element X left a mention silent in a silent
+  chat.
+- Android: the general notification ("You have new messages") stays Element X's, one per account, but remembers its
+  events (`GeneralEvent`), the newest 500 of them, and only counts older ones. One leaves it once its own notification
+  can be shown or a push says that it was deleted.
 - iOS: `UNMutableNotificationContent` with `threadIdentifier` set to the room ID so each chat's notifications group,
   and a communication notification (donate an `INSendMessageIntent` in the extension) to show the sender's avatar as
   Desktop's icon does. Android: `NotificationCompat.MessagingStyle` with a `Person` per sender (avatar as its icon),

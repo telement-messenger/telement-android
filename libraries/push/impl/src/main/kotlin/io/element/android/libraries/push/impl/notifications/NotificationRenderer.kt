@@ -59,12 +59,8 @@ class NotificationRenderer(
         )
 
         roomNotifications.forEach { notificationData ->
-            val tag = NotificationCreator.messageTag(
-                roomId = notificationData.roomId,
-                threadId = notificationData.threadId
-            )
             notificationDisplayer.showNotification(
-                tag = tag,
+                tag = NotificationCreator.messageTag(notificationData.roomId),
                 id = NotificationIdProvider.getRoomMessagesNotificationId(currentUser.userId),
                 notification = notificationData.notification
             )

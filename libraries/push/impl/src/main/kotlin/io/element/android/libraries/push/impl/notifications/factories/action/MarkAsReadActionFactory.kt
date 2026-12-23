@@ -32,16 +32,18 @@ class MarkAsReadActionFactory(
     private val stringProvider: StringProvider,
     private val clock: SystemClock,
 ) {
-    fun create(roomInfo: RoomEventGroupInfo, threadId: ThreadId?): NotificationCompat.Action? {
+    // Telement: a chat's notification holds the messages of its threads too (TL-NTF-002)
+    fun create(roomInfo: RoomEventGroupInfo, threadIds: List<ThreadId>, showsMainTimeline: Boolean): NotificationCompat.Action? {
         if (!NotificationConfig.SHOW_MARK_AS_READ_ACTION) return null
         val sessionId = roomInfo.sessionId.value
         val roomId = roomInfo.roomId.value
         val intent = Intent(context, NotificationBroadcastReceiver::class.java)
         intent.action = actionIds.markRoomRead
-        intent.data = createIgnoredUri("markRead/$sessionId/$roomId" + threadId?.let { "/$it" }.orEmpty())
+        intent.data = createIgnoredUri("markRead/$sessionId/$roomId")
         intent.putExtra(NotificationBroadcastReceiver.KEY_SESSION_ID, sessionId)
         intent.putExtra(NotificationBroadcastReceiver.KEY_ROOM_ID, roomId)
-        if (threadId != null) intent.putExtra(NotificationBroadcastReceiver.KEY_THREAD_ID, threadId.value)
+        intent.putExtra(NotificationBroadcastReceiver.KEY_THREAD_IDS, threadIds.map { it.value }.toTypedArray())
+        intent.putExtra(NotificationBroadcastReceiver.KEY_MAIN_TIMELINE, showsMainTimeline)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             clock.epochMillis().toInt(),

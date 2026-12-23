@@ -38,8 +38,6 @@ import io.element.android.libraries.push.impl.notifications.channels.DefaultNoti
 import io.element.android.libraries.push.impl.notifications.channels.FakeNotificationChannels
 import io.element.android.libraries.push.impl.notifications.channels.NotificationChannels
 import io.element.android.libraries.push.impl.notifications.factories.action.AcceptInvitationActionFactory
-import io.element.android.libraries.push.impl.notifications.factories.action.MarkAsReadActionFactory
-import io.element.android.libraries.push.impl.notifications.factories.action.QuickReplyActionFactory
 import io.element.android.libraries.push.impl.notifications.factories.action.RejectInvitationActionFactory
 import io.element.android.libraries.push.impl.notifications.fixtures.aFallbackNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.fixtures.aNotifiableMessageEvent
@@ -47,6 +45,10 @@ import io.element.android.libraries.push.impl.notifications.model.InviteNotifiab
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.shortcut.createShortcutId
+import io.element.android.libraries.push.impl.telement.MAX_GENERAL_EVENTS
+import io.element.android.libraries.push.impl.telement.closesOnTap
+import io.element.android.libraries.push.impl.telement.createChatNotificationTarget
+import io.element.android.libraries.push.impl.telement.openedThreadId
 import io.element.android.services.toolbox.test.sdk.FakeBuildVersionSdkIntProvider
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.services.toolbox.test.systemclock.A_FAKE_TIMESTAMP
@@ -167,6 +169,18 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
         )
         assertThat(result.number).isEqualTo(2)
         assertThat(result.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString()).isEqualTo("test (3) 3")
+        val afterRetry = sut.createFallbackNotification(
+            existingNotification = result,
+            notificationAccountParams = aNotificationAccountParams(),
+            fallbackNotifiableEvents = listOf(aFallbackNotifiableEvent(roomId = A_ROOM_ID_2, eventId = AN_EVENT_ID_2))
+        )
+        assertThat(afterRetry.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString()).isEqualTo("test (3) 3")
+        val withForgotten = sut.createFallbackNotification(
+            existingNotification = afterRetry,
+            notificationAccountParams = aNotificationAccountParams(),
+            fallbackNotifiableEvents = List(MAX_GENERAL_EVENTS) { aFallbackNotifiableEvent(eventId = EventId("\$more$it")) },
+        )
+        assertThat(withForgotten.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString()).isEqualTo("test (503) 503")
     }
 
     @Test
@@ -326,7 +340,6 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
                 customSound = null,
                 isUpdated = false,
             ),
-            threadId = null,
             largeIcon = null,
             lastMessageTimestamp = 123_456L,
             tickerText = "tickerText",
@@ -354,7 +367,6 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
                 roomDisplayName = "roomDisplayName",
                 canSendMessage = false,
             ),
-            threadId = null,
             largeIcon = null,
             lastMessageTimestamp = 123_456L,
             tickerText = "tickerText",
@@ -371,7 +383,7 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
     }
 
     @Test
-    fun `test createMessagesListNotification should bing and thread`() = runTest {
+    fun `test createMessagesListNotification should bing`() = runTest {
         val sut = createNotificationCreator()
         val result = sut.createMessagesListNotification(
             notificationAccountParams = aNotificationAccountParams(),
@@ -384,7 +396,6 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
                 customSound = null,
                 isUpdated = false,
             ),
-            threadId = A_THREAD_ID,
             largeIcon = null,
             lastMessageTimestamp = 123_456L,
             tickerText = "tickerText",
@@ -511,6 +522,73 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
         assertThat(notSharedResult.conversationTitle()).isEqualTo("roomDisplayName")
     }
 
+    // A chat's threads share its notification (TL-NTF-002)
+    @Test
+    fun `messages all in one thread keep the chat's title and conversation, and open the thread`() = runTest {
+        val result = createNotificationCreator().createRoomNotification(events = listOf(aNotifiableMessageEvent(threadId = A_THREAD_ID)))
+        assertThat(result.conversationTitle()).isEqualTo("roomDisplayName")
+        assertThat(NotificationCompat.getShortcutId(result)).isEqualTo(createShortcutId(A_SESSION_ID, A_ROOM_ID))
+        assertThat(result.openedThreadId()).isEqualTo(A_THREAD_ID.value)
+        assertThat(result.messages().map { it.extras.getString(DefaultNotificationCreator.MESSAGE_THREAD_ID) }).containsExactly(A_THREAD_ID.value)
+    }
+
+    @Test
+    fun `a thread's message added to the chat's others opens the chat, whichever came first`() = runTest {
+        val sut = createNotificationCreator()
+        val inChat = aNotifiableMessageEvent(body = "In the chat")
+        val inThread = aNotifiableMessageEvent(eventId = AN_EVENT_ID_2, body = "In a thread", threadId = A_THREAD_ID)
+        for ((first, second) in listOf(inChat to inThread, inThread to inChat)) {
+            val existingNotification = sut.createRoomNotification(events = listOf(first))
+            val result = sut.createRoomNotification(events = listOf(second), existingNotification = existingNotification)
+            assertThat(result.messageTexts()).containsExactly(first.body, second.body).inOrder()
+            assertThat(result.openedThreadId()).isNull()
+            assertThat(result.closesOnTap()).isFalse()
+        }
+    }
+
+    @Test
+    fun `a thread's only message outlasts the system's limit of 25`() = runTest {
+        val sut = createNotificationCreator()
+        val inThread = aNotifiableMessageEvent(eventId = EventId("\$thread"), body = "In a thread", threadId = A_THREAD_ID)
+        val inChat = List(25) { aNotifiableMessageEvent(eventId = EventId("\$chat$it"), body = "Message $it") }
+        val expected = listOf("In a thread") + List(24) { "Message ${it + 1}" }
+        assertThat(sut.createRoomNotification(events = listOf(inThread) + inChat).messageTexts()).isEqualTo(expected)
+        val existingNotification = sut.createRoomNotification(events = listOf(inThread) + inChat.take(24))
+        assertThat(existingNotification.messageTexts()).hasSize(25)
+        val result = sut.createRoomNotification(events = inChat.takeLast(1), existingNotification = existingNotification)
+        assertThat(result.messageTexts()).isEqualTo(expected)
+    }
+
+    @Test
+    fun `a thread's only message outlasts pictures with captions, which take two places each`() = runTest {
+        val inThread = aNotifiableMessageEvent(eventId = EventId("\$thread"), body = "In a thread", threadId = A_THREAD_ID)
+        val pictures = List(13) {
+            aNotifiableMessageEvent(eventId = EventId("\$picture$it"), body = "Caption $it").copy(imageUriString = "aUri", imageMimeType = "image/jpeg")
+        }
+        val texts = createNotificationCreator().createRoomNotification(events = listOf(inThread) + pictures).messageTexts()
+        assertThat(texts).hasSize(25)
+        assertThat(texts.first()).isEqualTo("In a thread")
+        assertThat(texts.last()).isEqualTo("Caption 12")
+    }
+
+    @Test
+    fun `an update takes the channel of the messages it adds, except for the user's own reply`() = runTest {
+        val sut = createNotificationCreator(
+            notificationChannels = FakeNotificationChannels(channelIdForMessage = { _, noisy -> if (noisy) "noisy" else "silent" }),
+        )
+        val silent = aNotifiableMessageEvent(eventId = AN_EVENT_ID)
+        val noisyInThread = aNotifiableMessageEvent(eventId = AN_EVENT_ID_2, threadId = A_THREAD_ID, noisy = true)
+        val ownReply = aNotifiableMessageEvent(eventId = EventId("\$reply")).copy(outGoingMessage = true)
+        val silentNotification = sut.createRoomNotification(events = listOf(silent))
+        assertThat(silentNotification.channelId).isEqualTo("silent")
+        val noisyNotification = sut.createRoomNotification(events = listOf(noisyInThread), existingNotification = silentNotification)
+        assertThat(noisyNotification.channelId).isEqualTo("noisy")
+        assertThat(sut.createRoomNotification(events = listOf(ownReply), existingNotification = noisyNotification).channelId).isEqualTo("noisy")
+        assertThat(sut.createRoomNotification(events = listOf(silent), existingNotification = noisyNotification).channelId).isEqualTo("noisy")
+        val another = silent.copy(eventId = EventId("\$another"))
+        assertThat(sut.createRoomNotification(events = listOf(another), existingNotification = noisyNotification).channelId).isEqualTo("silent")
+    }
+
     private suspend fun NotificationCreator.createRoomNotification(
         events: List<NotifiableMessageEvent>,
         existingNotification: Notification? = null,
@@ -523,12 +601,11 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             roomDisplayName = "roomDisplayName",
             hasSmartReplyError = false,
-            shouldBing = false,
+            shouldBing = events.any { it.noisy },
             customSound = null,
             isUpdated = false,
             showSessionId = showSessionId,
         ),
-        threadId = null,
         largeIcon = null,
         lastMessageTimestamp = 123_456L,
         tickerText = "tickerText",
@@ -588,18 +665,7 @@ fun createNotificationCreator(
             FakeSystemClock(),
             NotificationActionIds(buildMeta),
         ),
-        markAsReadActionFactory = MarkAsReadActionFactory(
-            context = context,
-            actionIds = NotificationActionIds(buildMeta),
-            stringProvider = FakeStringProvider(MARK_AS_READ_ACTION_TITLE),
-            clock = FakeSystemClock(),
-        ),
-        quickReplyActionFactory = QuickReplyActionFactory(
-            context = context,
-            actionIds = NotificationActionIds(buildMeta),
-            stringProvider = FakeStringProvider(QUICK_REPLY_ACTION_TITLE),
-            clock = FakeSystemClock(),
-        ),
+        chatNotificationTarget = createChatNotificationTarget(),
         bitmapLoader = bitmapLoader,
         acceptInvitationActionFactory = AcceptInvitationActionFactory(
             context = context,

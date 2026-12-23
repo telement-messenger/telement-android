@@ -21,7 +21,6 @@ import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
-import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_NAME
 import io.element.android.libraries.push.api.notifications.NotificationIdProvider
@@ -29,7 +28,7 @@ import io.element.android.libraries.push.impl.notifications.factories.DefaultNot
 import io.element.android.libraries.push.impl.notifications.fake.FakeActiveNotificationsProvider
 import io.element.android.libraries.push.impl.notifications.fake.FakeNotificationDisplayer
 import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEvent
-import io.element.android.libraries.push.impl.telement.ShownMessages
+import io.element.android.libraries.push.impl.telement.createShownMessages
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.robolectric.RobolectricTest
@@ -127,32 +126,17 @@ class DefaultOnRedactedEventReceivedTest : RobolectricTest() {
         cancelNotificationResult.assertions().isNeverCalled()
     }
 
-    @Test
-    fun `a deleted thread message leaves its thread's notification`() = runTest {
-        redact(
-            listOf(AN_EVENT_ID),
-            notifications = listOf(
-                aNotification(aMessage("Kept", AN_EVENT_ID_2)),
-                aNotification(aMessage("Deleted", AN_EVENT_ID), notificationTag = "$A_ROOM_ID|$A_THREAD_ID"),
-            ),
-            otherNotifications = emptyList(),
-        )
-        cancelNotificationResult.assertions().isCalledOnce().with(value("$A_ROOM_ID|$A_THREAD_ID"), value(NOTIFICATION_ID))
-        showNotificationResult.assertions().isNeverCalled()
-    }
-
     private suspend fun redact(
         eventIds: List<EventId>,
         notifications: List<StatusBarNotification>,
         otherNotifications: List<StatusBarNotification> = listOf(summary),
     ) {
         val activeNotificationsProvider = FakeActiveNotificationsProvider(
-            getAllMessageNotificationsForRoomResult = { _, _ -> notifications },
+            getMessageNotificationsForRoomResult = { _, _ -> notifications },
             getNotificationsForSessionResult = { notifications + otherNotifications },
         )
         val sut = DefaultOnRedactedEventReceived(
-            shownMessages = ShownMessages(
-                context = context,
+            shownMessages = createShownMessages(
                 activeNotificationsProvider = activeNotificationsProvider,
                 notificationDisplayer = FakeNotificationDisplayer(
                     showNotificationResult = showNotificationResult,
@@ -167,7 +151,7 @@ class DefaultOnRedactedEventReceivedTest : RobolectricTest() {
         if (eventId != null) it.extras.putString(DefaultNotificationCreator.MESSAGE_EVENT_ID, eventId.value)
     }
 
-    private fun aNotification(vararg messages: MessagingStyle.Message, notificationTag: String = A_ROOM_ID.value): StatusBarNotification {
+    private fun aNotification(vararg messages: MessagingStyle.Message): StatusBarNotification {
         val style = MessagingStyle(sender)
         messages.forEach { style.addMessage(it) }
         val builtNotification = NotificationCompat.Builder(context, "aChannel")
@@ -177,7 +161,7 @@ class DefaultOnRedactedEventReceivedTest : RobolectricTest() {
             .build()
         return mockk {
             every { id } returns NOTIFICATION_ID
-            every { tag } returns notificationTag
+            every { tag } returns A_ROOM_ID.value
             every { notification } returns builtNotification
         }
     }

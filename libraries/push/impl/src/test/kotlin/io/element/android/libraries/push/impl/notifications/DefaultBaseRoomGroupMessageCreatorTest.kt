@@ -53,7 +53,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = fakeImageLoader,
             existingNotification = null,
-            threadId = null,
         )
         assertThat(result.number).isEqualTo(1)
         @Suppress("DEPRECATION")
@@ -80,7 +79,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = FakeImageLoader(),
             existingNotification = null,
-            threadId = null,
         )
         assertThat(result.extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT)?.toString()).isEqualTo(matrixUser.userId.value)
         assertThat(NotificationCompat.getShortcutId(result)).isNull()
@@ -99,7 +97,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = FakeImageLoader(),
             existingNotification = null,
-            threadId = null,
         )
         assertThat(result.extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT)).isNull()
         assertThat(NotificationCompat.getShortcutId(result)).isNotNull()
@@ -119,7 +116,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = fakeImageLoader,
             existingNotification = null,
-            threadId = null,
         )
         @Suppress("DEPRECATION")
         assertThat(result.priority).isEqualTo(NotificationCompat.PRIORITY_DEFAULT)
@@ -186,7 +182,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = fakeImageLoader,
             existingNotification = null,
-            threadId = null,
         )
         assertThat(result.number).isEqualTo(1)
         assertThat(fakeImageLoader.getExecutedRequestsData()).containsExactlyElementsIn(expectedCoilRequests)
@@ -205,7 +200,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = fakeImageLoader,
             existingNotification = null,
-            threadId = null,
         )
         // The number counts chats, not messages (TL-NTF-002)
         assertThat(result.number).isEqualTo(1)
@@ -235,7 +229,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = fakeImageLoader,
             existingNotification = null,
-            threadId = null,
         )
         val actionTitles = result.actions?.map { it.title }
         assertThat(actionTitles).isEqualTo(
@@ -258,7 +251,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = fakeImageLoader,
             existingNotification = null,
-            threadId = null,
         )
         val actionTitles = result.actions?.map { it.title }
         assertThat(actionTitles).isEqualTo(
@@ -280,7 +272,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = FakeImageLoader(),
             existingNotification = null,
-            threadId = null,
         )
         val actionTitles = result.actions?.map { it.title }
         assertThat(actionTitles).isEqualTo(
@@ -304,7 +295,6 @@ class DefaultBaseRoomGroupMessageCreatorTest : RobolectricTest() {
             roomId = A_ROOM_ID,
             imageLoader = fakeImageLoader,
             existingNotification = null,
-            threadId = null,
         )
         assertThat(result.number).isEqualTo(1)
         assertThat(result.`when`).isEqualTo(A_TIMESTAMP)

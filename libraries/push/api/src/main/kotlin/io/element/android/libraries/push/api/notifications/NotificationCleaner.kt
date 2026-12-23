@@ -11,7 +11,6 @@ package io.element.android.libraries.push.api.notifications
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.core.ThreadId
 
 /**
  * Dismisses notifications that are already displayed, typically because the user has now seen the events elsewhere.
@@ -27,29 +26,12 @@ interface NotificationCleaner {
     fun clearAllMessagesEvents(sessionId: SessionId)
 
     /**
-     * Dismisses the message notifications of one room.
+     * Dismisses the message notification of one room, which holds the messages of its threads too.
      *
      * @param sessionId the session the room belongs to.
      * @param roomId the room whose notifications are dismissed.
      */
-    fun clearMessagesForRoom(sessionId: SessionId, roomId: RoomId)
-
-    /**
-     * Dismisses the message notifications of one room and of all its threads, as marking a chat as read covers them.
-     *
-     * @param sessionId the session the room belongs to.
-     * @param roomId the room whose notifications are dismissed.
-     */
-    fun clearMessagesForRoomAndThreads(sessionId: SessionId, roomId: RoomId) // Telement: threads are always on (TL-NTF-001)
-
-    /**
-     * Dismisses the message notifications of one thread, leaving the rest of the room's notifications in place.
-     *
-     * @param sessionId the session the room belongs to.
-     * @param roomId the room the thread belongs to.
-     * @param threadId the thread whose notifications are dismissed.
-     */
-    fun clearMessagesForThread(sessionId: SessionId, roomId: RoomId, threadId: ThreadId)
+    fun clearMessagesForRoom(sessionId: SessionId, roomId: RoomId) // Telement: a chat has one notification (TL-NTF-002)
 
     /**
      * Dismisses the notification of a single event.
@@ -80,4 +62,11 @@ interface NotificationCleaner {
      * @param sessionId the session whose notifications should be dismissed.
      */
     fun clearReadRoomsNotifications(sessionId: SessionId)
+
+    /**
+     * Should be called when the user has swiped a notification away. Only what is left of the grouping summary is removed.
+     *
+     * @param sessionId the session the notification belonged to.
+     */
+    fun onNotificationDismissed(sessionId: SessionId)
 }

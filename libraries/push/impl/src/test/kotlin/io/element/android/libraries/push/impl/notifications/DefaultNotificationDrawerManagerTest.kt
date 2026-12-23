@@ -9,14 +9,12 @@
 package io.element.android.libraries.push.impl.notifications
 
 import android.app.Notification
-import android.service.notification.StatusBarNotification
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appconfig.NotificationConfig
 import io.element.android.features.lockscreen.api.LockScreenLockState
 import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.features.lockscreen.test.FakeLockScreenService
 import io.element.android.libraries.matrix.api.core.EventId
-import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
@@ -36,6 +34,7 @@ import io.element.android.libraries.push.api.notifications.NotificationIdProvide
 import io.element.android.libraries.push.impl.notifications.factories.NotificationAccountParams
 import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
 import io.element.android.libraries.push.impl.notifications.factories.aNotificationAccountParams
+import io.element.android.libraries.push.impl.notifications.factories.createNotificationCreator
 import io.element.android.libraries.push.impl.notifications.fake.FakeActiveNotificationsProvider
 import io.element.android.libraries.push.impl.notifications.fake.FakeNotificationCreator
 import io.element.android.libraries.push.impl.notifications.fake.FakeNotificationDisplayer
@@ -48,6 +47,11 @@ import io.element.android.libraries.push.impl.notifications.fixtures.aSimpleNoti
 import io.element.android.libraries.push.impl.notifications.fixtures.anInviteNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.FallbackNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableEvent
+import io.element.android.libraries.push.impl.telement.GeneralEvent
+import io.element.android.libraries.push.impl.telement.InMemoryNotificationDrawer
+import io.element.android.libraries.push.impl.telement.aShownMessage
+import io.element.android.libraries.push.impl.telement.createShownMessages
+import io.element.android.libraries.push.impl.telement.generalEvents
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
@@ -59,10 +63,10 @@ import io.element.android.services.appnavstate.test.aNavigationState
 import io.element.android.services.appnavstate.test.anAppNavigationState
 import io.element.android.services.toolbox.test.systemclock.A_FAKE_TIMESTAMP
 import io.element.android.tests.testutils.lambda.LambdaThreeParamsRecorder
-import io.element.android.tests.testutils.lambda.LambdaTwoParamsRecorder
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
+import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,7 +76,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class DefaultNotificationDrawerManagerTest {
+class DefaultNotificationDrawerManagerTest : RobolectricTest() {
     @Test
     fun `clearAllEvents should have no effect when queue is empty`() = runTest {
         val defaultNotificationDrawerManager = createDefaultNotificationDrawerManager()
@@ -84,7 +88,7 @@ class DefaultNotificationDrawerManagerTest {
         // For now just call all the API. Later, add more valuable tests.
         val matrixUser = aMatrixUser(id = A_SESSION_ID.value, displayName = "alice", avatarUrl = "mxc://data")
         val mockRoomGroupMessageCreator = FakeRoomGroupMessageCreator(
-            createRoomMessageResult = lambdaRecorder { notificationAccountParams, _, roomId, _, _, existingNotification ->
+            createRoomMessageResult = lambdaRecorder { notificationAccountParams, _, roomId, _, existingNotification ->
                 assertThat(notificationAccountParams.user).isEqualTo(matrixUser)
                 assertThat(roomId).isEqualTo(A_ROOM_ID)
                 assertThat(existingNotification).isNull()
@@ -169,7 +173,6 @@ class DefaultNotificationDrawerManagerTest {
                     any(),
                     any(),
                     any(),
-                    any(),
                 ),
                 listOf(
                     value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = ""), color = color)),
@@ -177,11 +180,9 @@ class DefaultNotificationDrawerManagerTest {
                     any(),
                     any(),
                     any(),
-                    any(),
                 ),
                 listOf(
                     value(aNotificationAccountParams(user = aMatrixUser(id = A_SESSION_ID.value, displayName = null, avatarUrl = null), color = color)),
-                    any(),
                     any(),
                     any(),
                     any(),
@@ -272,7 +273,8 @@ class DefaultNotificationDrawerManagerTest {
             aNotifiableMessageEvent(sessionId = A_SESSION_ID_2, threadId = A_THREAD_ID_2),
         ),
         shouldEmitNotification = true,
-        extraInvocationsForNotificationSummary = 2,
+        // A summary per session, but each session's thread message shares the chat's notification (TL-NTF-002)
+        extraInvocationsForNotificationSummary = 0,
     )
 
     @Test
@@ -571,41 +573,78 @@ class DefaultNotificationDrawerManagerTest {
     }
 
     @Test
-    fun `clearMessagesForRoomAndThreads cancels the notifications of the room and of its threads`() = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val threadTag = "$A_ROOM_ID|$A_THREAD_ID"
-        val sut = createDefaultNotificationDrawerManager(
-            notificationDisplayer = FakeNotificationDisplayer(cancelNotificationResult = cancelNotificationResult),
-            activeNotificationsProvider = FakeActiveNotificationsProvider(
-                getAllMessageNotificationsForRoomResult = { _, _ ->
-                    listOf(
-                        aRoomStatusBarNotification(A_ROOM_ID, 1),
-                        mockk<StatusBarNotification> {
-                            every { id } returns 1
-                            every { tag } returns threadTag
-                        },
-                    )
-                },
-            ),
+    fun `an event that can be shown at last leaves the general notification, unless an app PIN keeps it there`() = runTest {
+        for (isPinSetup in listOf(false, true)) {
+            val drawer = InMemoryNotificationDrawer()
+            val unreadable = GeneralEvent(A_ROOM_ID, AN_EVENT_ID_2)
+            drawer.showGeneral(GeneralEvent(A_ROOM_ID, AN_EVENT_ID), unreadable)
+            createDefaultNotificationDrawerManager(
+                notificationDisplayer = drawer,
+                activeNotificationsProvider = drawer.activeNotificationsProvider,
+                notificationCreator = createNotificationCreator(),
+                lockScreenService = FakeLockScreenService().apply { setIsPinSetup(isPinSetup) },
+            ).onNotifiableEventsReceived(listOf(aNotifiableMessageEvent(eventId = AN_EVENT_ID)))
+            val expected = if (isPinSetup) listOf(GeneralEvent(A_ROOM_ID, AN_EVENT_ID), unreadable) else listOf(unreadable)
+            assertThat(drawer.generalNotification()?.generalEvents()).isEqualTo(expected)
+        }
+    }
+
+    // A chat's notification holds the messages of its threads too, and each leaves once it is read (TL-NTF-001)
+    @Test
+    fun `opening a chat or a thread removes only the messages it shows`() = runTest {
+        val drawer = InMemoryNotificationDrawer()
+        drawer.showMessages(
+            aShownMessage("In the chat"),
+            aShownMessage("In a thread", threadId = A_THREAD_ID),
+            aShownMessage("In another thread", threadId = A_THREAD_ID_2),
         )
-        sut.clearMessagesForRoomAndThreads(A_SESSION_ID, A_ROOM_ID)
-        cancelNotificationResult.assertions().isCalledExactly(2).withSequence(
-            listOf(value(A_ROOM_ID.value), value(1)),
-            listOf(value(threadTag), value(1)),
+        val appNavigationStateService = FakeAppNavigationStateService()
+        createDefaultNotificationDrawerManager(
+            notificationDisplayer = drawer,
+            activeNotificationsProvider = drawer.activeNotificationsProvider,
+            appNavigationStateService = appNavigationStateService,
         )
+        appNavigationStateService.emitNavigationState(AppNavigationState(aNavigationState(A_SESSION_ID, A_ROOM_ID), isInForeground = true))
+        runCurrent()
+        assertThat(drawer.messageTexts()).containsExactly("In a thread", "In another thread").inOrder()
+        appNavigationStateService.emitNavigationState(AppNavigationState(aNavigationState(A_SESSION_ID, A_ROOM_ID, A_THREAD_ID), isInForeground = true))
+        runCurrent()
+        assertThat(drawer.messageTexts()).containsExactly("In another thread")
+        appNavigationStateService.emitNavigationState(AppNavigationState(aNavigationState(A_SESSION_ID, A_ROOM_ID, A_THREAD_ID_2), isInForeground = true))
+        runCurrent()
+        assertThat(drawer.messageTexts()).isNull()
     }
 
     @Test
-    fun `clearReadRoomsNotifications cancels notifications of rooms without unread counts`() = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val sut = createClearReadRoomsManager(
-            cancelNotificationResult = cancelNotificationResult,
-            notifications = listOf(aRoomStatusBarNotification(A_ROOM_ID, 1)),
-            roomInfo = aRoomInfo(id = A_ROOM_ID),
+    fun `clearMessagesForRoom closes the notification with the messages of the threads`() = runTest {
+        val drawer = InMemoryNotificationDrawer()
+        drawer.showMessages(aShownMessage("In the chat"), aShownMessage("In a thread", threadId = A_THREAD_ID))
+        val sut = createDefaultNotificationDrawerManager(
+            notificationDisplayer = drawer,
+            activeNotificationsProvider = drawer.activeNotificationsProvider,
         )
-        sut.clearReadRoomsNotifications(A_SESSION_ID)
+        sut.clearMessagesForRoom(A_SESSION_ID, A_ROOM_ID)
+        assertThat(drawer.messageTexts()).isNull()
+    }
+
+    @Test
+    fun `clearReadRoomsNotifications removes the messages of rooms without unread counts, and the lone summary`() = runTest {
+        val drawer = InMemoryNotificationDrawer()
+        drawer.showSummary()
+        drawer.showMessages(aShownMessage("In the chat"))
+        createClearReadRoomsManager(drawer, roomInfo = aRoomInfo(id = A_ROOM_ID)).clearReadRoomsNotifications(A_SESSION_ID)
         runCurrent()
-        cancelNotificationResult.assertions().isCalledOnce().with(value(A_ROOM_ID.value), value(1))
+        assertThat(drawer.messageTexts()).isNull()
+        assertThat(drawer.isSummaryShown()).isFalse()
+    }
+
+    @Test
+    fun `clearReadRoomsNotifications keeps the messages of threads, as a room's unread counts leave them out`() = runTest {
+        val drawer = InMemoryNotificationDrawer()
+        drawer.showMessages(aShownMessage("In the chat"), aShownMessage("In a thread", threadId = A_THREAD_ID))
+        createClearReadRoomsManager(drawer, roomInfo = aRoomInfo(id = A_ROOM_ID)).clearReadRoomsNotifications(A_SESSION_ID)
+        runCurrent()
+        assertThat(drawer.messageTexts()).containsExactly("In a thread")
     }
 
     @Test
@@ -626,128 +665,44 @@ class DefaultNotificationDrawerManagerTest {
     fun `clearReadRoomsNotifications keeps notifications when the room info is not found`() = testKeepsNotification(null)
 
     @Test
-    fun `clearReadRoomsNotifications does nothing when the client cannot be restored`() = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val sut = createClearReadRoomsManager(
-            cancelNotificationResult = cancelNotificationResult,
-            notifications = listOf(aRoomStatusBarNotification(A_ROOM_ID, 1)),
-            roomInfo = aRoomInfo(id = A_ROOM_ID),
-            clientResult = Result.failure(IllegalStateException("No client")),
-        )
-        sut.clearReadRoomsNotifications(A_SESSION_ID)
-        runCurrent()
-        cancelNotificationResult.assertions().isNeverCalled()
-    }
+    fun `clearReadRoomsNotifications does nothing when the client cannot be restored`() = testKeepsNotification(
+        roomInfo = aRoomInfo(id = A_ROOM_ID),
+        clientResult = Result.failure(IllegalStateException("No client")),
+    )
 
     @Test
-    fun `clearReadRoomsNotifications ignores notifications not linked to a room`() = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val sut = createClearReadRoomsManager(
-            cancelNotificationResult = cancelNotificationResult,
-            notifications = listOf(
-                mockk<StatusBarNotification> {
-                    every { id } returns 1
-                    every { tag } returns null
-                },
-            ),
-            roomInfo = aRoomInfo(id = A_ROOM_ID),
-        )
-        sut.clearReadRoomsNotifications(A_SESSION_ID)
+    fun `clearReadRoomsNotifications ignores notifications without a room's messages`() = runTest {
+        val drawer = InMemoryNotificationDrawer()
+        drawer.showSummary()
+        drawer.showInvite(A_ROOM_ID)
+        createClearReadRoomsManager(drawer, roomInfo = aRoomInfo(id = A_ROOM_ID)).clearReadRoomsNotifications(A_SESSION_ID)
         runCurrent()
-        cancelNotificationResult.assertions().isNeverCalled()
+        assertThat(drawer.isInviteShown(A_ROOM_ID)).isTrue()
+        assertThat(drawer.isSummaryShown()).isTrue()
     }
 
-    @Test
-    fun `clearReadRoomsNotifications keeps thread notifications, as a room's unread counts leave out its threads`() = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val threadTag = "$A_ROOM_ID|$A_THREAD_ID"
-        val sut = createClearReadRoomsManager(
-            cancelNotificationResult = cancelNotificationResult,
-            notifications = listOf(
-                mockk<StatusBarNotification> {
-                    every { id } returns 1
-                    every { tag } returns threadTag
-                },
-            ),
-            roomInfo = aRoomInfo(id = A_ROOM_ID),
-        )
-        sut.clearReadRoomsNotifications(A_SESSION_ID)
+    private fun testKeepsNotification(
+        roomInfo: RoomInfo?,
+        clientResult: Result<FakeMatrixClient>? = null,
+    ) = runTest {
+        val drawer = InMemoryNotificationDrawer()
+        drawer.showMessages(aShownMessage("In the chat"))
+        createClearReadRoomsManager(drawer, roomInfo, clientResult).clearReadRoomsNotifications(A_SESSION_ID)
         runCurrent()
-        cancelNotificationResult.assertions().isNeverCalled()
-    }
-
-    @Test
-    fun `clearReadRoomsNotifications ignores notifications whose tag is not a room id`() = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val sut = createClearReadRoomsManager(
-            cancelNotificationResult = cancelNotificationResult,
-            notifications = listOf(
-                mockk<StatusBarNotification> {
-                    every { id } returns 1
-                    every { tag } returns AN_EVENT_ID.value
-                },
-            ),
-            roomInfo = aRoomInfo(id = A_ROOM_ID),
-        )
-        sut.clearReadRoomsNotifications(A_SESSION_ID)
-        runCurrent()
-        cancelNotificationResult.assertions().isNeverCalled()
-    }
-
-    @Test
-    fun `clearReadRoomsNotifications clears the summary when it is the only notification left`() = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val summaryId = NotificationIdProvider.getSummaryNotificationId(A_SESSION_ID)
-        val sut = createClearReadRoomsManager(
-            cancelNotificationResult = cancelNotificationResult,
-            notifications = listOf(aRoomStatusBarNotification(A_ROOM_ID, 1)),
-            roomInfo = aRoomInfo(id = A_ROOM_ID),
-            summaryNotification = mockk { every { id } returns summaryId },
-            count = 1,
-        )
-        sut.clearReadRoomsNotifications(A_SESSION_ID)
-        runCurrent()
-        cancelNotificationResult.assertions().isCalledExactly(2).withSequence(
-            listOf(value(A_ROOM_ID.value), value(1)),
-            listOf(value(null), value(summaryId)),
-        )
-    }
-
-    private fun testKeepsNotification(roomInfo: RoomInfo?) = runTest {
-        val cancelNotificationResult = lambdaRecorder<String?, Int, Unit> { _, _ -> }
-        val sut = createClearReadRoomsManager(
-            cancelNotificationResult = cancelNotificationResult,
-            notifications = listOf(aRoomStatusBarNotification(A_ROOM_ID, 1)),
-            roomInfo = roomInfo,
-        )
-        sut.clearReadRoomsNotifications(A_SESSION_ID)
-        runCurrent()
-        cancelNotificationResult.assertions().isNeverCalled()
-    }
-
-    private fun aRoomStatusBarNotification(roomId: RoomId, notificationId: Int): StatusBarNotification = mockk {
-        every { id } returns notificationId
-        every { tag } returns roomId.value
+        assertThat(drawer.messageTexts()).containsExactly("In the chat")
     }
 
     private fun TestScope.createClearReadRoomsManager(
-        cancelNotificationResult: LambdaTwoParamsRecorder<String?, Int, Unit>,
-        notifications: List<StatusBarNotification>,
+        drawer: InMemoryNotificationDrawer,
         roomInfo: RoomInfo?,
         clientResult: Result<FakeMatrixClient>? = null,
-        summaryNotification: StatusBarNotification? = null,
-        count: Int = notifications.size,
     ): DefaultNotificationDrawerManager {
         val matrixClient = FakeMatrixClient().apply {
             getRoomInfoLambda = { roomId -> Result.success(roomInfo?.takeIf { it.id == roomId }) }
         }
         return createDefaultNotificationDrawerManager(
-            notificationDisplayer = FakeNotificationDisplayer(cancelNotificationResult = cancelNotificationResult),
-            activeNotificationsProvider = FakeActiveNotificationsProvider(
-                getNotificationsForSessionResult = { notifications },
-                getSummaryNotificationResult = { summaryNotification },
-                countResult = { count },
-            ),
+            notificationDisplayer = drawer,
+            activeNotificationsProvider = drawer.activeNotificationsProvider,
             matrixClientProvider = FakeMatrixClientProvider(getClient = { clientResult ?: Result.success(matrixClient) }),
         )
     }
@@ -854,6 +809,7 @@ fun TestScope.createDefaultNotificationDrawerManager(
         imageLoaderHolder = FakeImageLoaderHolder(),
         activeNotificationsProvider = activeNotificationsProvider,
         lockScreenService = lockScreenService,
+        shownMessages = createShownMessages(activeNotificationsProvider, notificationDisplayer),
         sessionObserver = sessionObserver,
     )
 }

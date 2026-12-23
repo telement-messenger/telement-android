@@ -30,6 +30,7 @@ class DefaultOnRedactedEventReceived(
             val (sessionId, roomId) = keys
             val redactedEventIds = roomRedactions.map { it.redactedEventId }.toSet()
             shownMessages.remove(sessionId, roomId) { it.eventId in redactedEventIds }
+            shownMessages.removeGeneral(sessionId, redactedEventIds)
         }
     }
 }

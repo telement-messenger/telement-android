@@ -10,6 +10,7 @@ package io.element.android.libraries.push.impl.notifications
 
 import android.content.Intent
 import dev.zacsweers.metro.Inject
+import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClientProvider
@@ -20,7 +21,6 @@ import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
-import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStoreFactory
 import io.element.android.libraries.push.api.notifications.NotificationCleaner
 import io.element.android.libraries.push.impl.R
@@ -62,24 +62,19 @@ class NotificationBroadcastReceiverHandler(
             actionIds.smartReply -> if (roomId != null) {
                 handleSmartReply(sessionId, roomId, eventId, threadId, intent)
             }
-            actionIds.dismissRoom -> if (roomId != null) {
-                notificationCleaner.clearMessagesForRoom(sessionId, roomId)
-            }
-            actionIds.dismissSummary ->
-                notificationCleaner.clearAllMessagesEvents(sessionId)
-            actionIds.dismissInvite -> if (roomId != null) {
-                notificationCleaner.clearMembershipNotificationForRoom(sessionId, roomId)
-            }
-            actionIds.dismissEvent -> if (eventId != null) {
-                notificationCleaner.clearEvent(sessionId, eventId)
-            }
+            // The system has closed it already, so what is on the screen by now is a newer one
+            actionIds.dismissRoom,
+            actionIds.dismissSummary,
+            actionIds.dismissInvite,
+            actionIds.dismissEvent -> notificationCleaner.onNotificationDismissed(sessionId)
             actionIds.markRoomRead -> if (roomId != null) {
-                if (threadId == null) {
-                    notificationCleaner.clearMessagesForRoom(sessionId, roomId)
-                } else {
-                    notificationCleaner.clearMessagesForThread(sessionId, roomId, threadId)
-                }
-                handleMarkAsRead(sessionId, roomId, threadId)
+                notificationCleaner.clearMessagesForRoom(sessionId, roomId)
+                handleMarkAsRead(
+                    sessionId = sessionId,
+                    roomId = roomId,
+                    threadIds = intent.getStringArrayExtra(NotificationBroadcastReceiver.KEY_THREAD_IDS).orEmpty().map(::ThreadId),
+                    includesMainTimeline = intent.getBooleanExtra(NotificationBroadcastReceiver.KEY_MAIN_TIMELINE, true),
+                )
             }
             actionIds.join -> if (roomId != null) {
                 notificationCleaner.clearMembershipNotificationForRoom(sessionId, roomId)
@@ -103,7 +98,12 @@ class NotificationBroadcastReceiverHandler(
     }
 
     @Suppress("unused")
-    private fun handleMarkAsRead(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?) = appCoroutineScope.launch {
+    private fun handleMarkAsRead(
+        sessionId: SessionId,
+        roomId: RoomId,
+        threadIds: List<ThreadId>,
+        includesMainTimeline: Boolean,
+    ) = appCoroutineScope.launch {
         val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return@launch
         val isSendPublicReadReceiptsEnabled = sessionPreferencesStore.get(
             sessionId = sessionId,
@@ -120,26 +120,20 @@ class NotificationBroadcastReceiverHandler(
         val (room, needsDestroy) = activeRoomsHolder.getActiveRoomMatching(sessionId, roomId)?.let { it to false }
             ?: client.getJoinedRoom(roomId)?.let { it to true }
             ?: return@launch
-        val timeline = if (threadId != null) {
-            room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrNull()
-        } else {
-            // Telement: with threads on, this timeline's receipt leaves out threads, so the SDK keeps the unread mark (TL-LST-014)
+        // Telement: a chat's notification holds the messages of its threads too (TL-NTF-002)
+        if (includesMainTimeline) {
+            // With threads on, this timeline's receipt leaves out threads, so the SDK keeps the unread mark (TL-LST-014)
             room.setUnreadFlag(isUnread = false)
-            room.liveTimeline
+            room.liveTimeline.markAsRead(receiptType)
+                .onSuccess { Timber.d("Marked room $roomId as read with receipt type $receiptType") }
+                .onFailure { Timber.e(it, "Fails to mark as read with receipt type $receiptType") }
         }
-        timeline?.markAsRead(receiptType)
-            ?.onSuccess {
-                if (threadId != null) {
-                    Timber.d("Marked thread $threadId in room $roomId as read with receipt type $receiptType")
-                } else {
-                    Timber.d("Marked room $roomId as read with receipt type $receiptType")
-                }
+        threadIds.forEach { threadId ->
+            room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrNull()?.use { timeline ->
+                timeline.markAsRead(receiptType)
+                    .onSuccess { Timber.d("Marked thread $threadId in room $roomId as read with receipt type $receiptType") }
+                    .onFailure { Timber.e(it, "Fails to mark as read with receipt type $receiptType") }
             }
-            ?.onFailure {
-                Timber.e(it, "Fails to mark as read with receipt type $receiptType")
-            }
-        if (timeline?.mode != Timeline.Mode.Live) {
-            timeline?.close()
         }
 
         if (needsDestroy) {
@@ -207,20 +201,23 @@ class NotificationBroadcastReceiverHandler(
         )
         onNotifiableEventReceived.onNotifiableEventsReceived(listOf(notifiableMessageEvent))
 
-        if (threadId != null && replyToEventId != null) {
-            room.liveTimeline.replyMessage(
+        when {
+            threadId == null -> room.liveTimeline.sendMessage(
+                body = message,
+                htmlBody = null,
+                intentionalMentions = emptyList()
+            )
+            replyToEventId != null -> room.liveTimeline.replyMessage(
                 body = message,
                 htmlBody = null,
                 intentionalMentions = emptyList(),
                 fromNotification = true,
                 repliedToEventId = replyToEventId,
             )
-        } else {
-            room.liveTimeline.sendMessage(
-                body = message,
-                htmlBody = null,
-                intentionalMentions = emptyList()
-            )
+            // Only the user's own reply is left in the notification, so there is no message to answer. It must not end up outside the thread
+            else -> room.createTimeline(CreateTimelineParams.Threaded(threadId)).flatMap { timeline ->
+                timeline.use { it.sendMessage(body = message, htmlBody = null, intentionalMentions = emptyList()) }
+            }
         }.onFailure {
             Timber.e(it, "Failed to send smart reply message")
             onNotifiableEventReceived.onNotifiableEventsReceived(

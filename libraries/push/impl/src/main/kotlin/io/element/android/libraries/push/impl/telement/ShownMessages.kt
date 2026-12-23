@@ -7,40 +7,82 @@
 
 package io.element.android.libraries.push.impl.telement
 
+import android.app.Notification
 import android.content.Context
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.MessagingStyle
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.push.api.notifications.NotificationIdProvider
 import io.element.android.libraries.push.impl.notifications.ActiveNotificationsProvider
 import io.element.android.libraries.push.impl.notifications.NotificationDisplayer
+import io.element.android.libraries.push.impl.notifications.RoomEventGroupInfo
 import io.element.android.libraries.push.impl.notifications.factories.DefaultNotificationCreator
+import io.element.android.services.toolbox.api.strings.StringProvider
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 
-/** Takes messages out of the notifications on the screen (TL-NTF-001). */
+/** The messages of the notifications on the screen, which leave them one by one as they are read or deleted (TL-NTF-001). */
+@SingleIn(AppScope::class)
 @Inject
 class ShownMessages(
     @ApplicationContext private val context: Context,
     private val activeNotificationsProvider: ActiveNotificationsProvider,
     private val notificationDisplayer: NotificationDisplayer,
+    private val chatNotificationTarget: ChatNotificationTarget,
+    private val stringProvider: StringProvider,
 ) {
+    /** One for each account, so that one whose homeserver is slow holds back no other. */
+    private val mutexes = ConcurrentHashMap<SessionId, Mutex>()
+
+    /** Runs [post], which adds to an account's notifications, while nothing is removed from them: each would undo what the other does. */
+    suspend fun whilePosting(sessionId: SessionId, post: suspend () -> Unit) = withLock(sessionId) { post() }
+
+    private suspend fun withLock(sessionId: SessionId, block: suspend () -> Unit) = mutexes.getOrPut(sessionId) { Mutex() }.withLock { block() }
+
     /**
-     * Removes the messages that match from a chat's notifications, its threads' too. A notification shows the rest again
-     * without a sound, or closes when no message from others is left, with the account's summary when that is all that
-     * remains.
+     * Removes the messages that match from a chat's notification. It shows the rest again without a sound, or closes when
+     * no message from others is left, with the account's summary when that is all that remains.
      */
-    fun remove(sessionId: SessionId, roomId: RoomId, shouldRemove: (MessagingStyle.Message) -> Boolean) {
-        activeNotificationsProvider.getAllMessageNotificationsForRoom(sessionId, roomId).forEach { shown ->
-            remove(sessionId, shown, shouldRemove)
+    suspend fun remove(sessionId: SessionId, roomId: RoomId, shouldRemove: (MessagingStyle.Message) -> Boolean) = withLock(sessionId) {
+        activeNotificationsProvider.getMessageNotificationsForRoom(sessionId, roomId).forEach { shown ->
+            remove(sessionId, roomId, shown, shouldRemove)
         }
     }
 
-    private fun remove(sessionId: SessionId, shown: StatusBarNotification, shouldRemove: (MessagingStyle.Message) -> Boolean) {
+    /** Takes events out of the account's general notification, which closes with its last one. */
+    suspend fun removeGeneral(sessionId: SessionId, eventIds: Set<EventId>) {
+        withLock(sessionId) {
+            activeNotificationsProvider.getFallbackNotification(sessionId)?.let { shown -> removeGeneral(sessionId, shown, eventIds) }
+        }
+    }
+
+    private fun removeGeneral(sessionId: SessionId, shown: StatusBarNotification, eventIds: Set<EventId>) {
+        val events = shown.notification.generalEvents()
+        val left = events.filter { it.eventId !in eventIds }
+        if (left.size == events.size) return
+        val count = shown.notification.generalEventCount() - (events.size - left.size)
+        if (count == 0) {
+            notificationDisplayer.cancelNotification(shown.tag, shown.id)
+            cancelLoneSummary(sessionId, closed = shown)
+        } else {
+            val builder = NotificationCompat.Builder(context, shown.notification)
+                .setGeneralEvents(left, count, stringProvider)
+                .setOnlyAlertOnce(true)
+            notificationDisplayer.showNotification(shown.tag, shown.id, builder.build())
+        }
+    }
+
+    private fun remove(sessionId: SessionId, roomId: RoomId, shown: StatusBarNotification, shouldRemove: (MessagingStyle.Message) -> Boolean) {
         val messagingStyle = MessagingStyle.extractMessagingStyleFromNotification(shown.notification)
         if (messagingStyle == null) {
             Timber.w("Unable to retrieve messaging style from notification")
@@ -51,17 +93,24 @@ class ShownMessages(
             notificationDisplayer.cancelNotification(shown.tag, shown.id)
             cancelLoneSummary(sessionId, closed = shown)
         } else {
-            notificationDisplayer.showNotification(
-                shown.tag,
-                shown.id,
-                NotificationCompat.Builder(context, shown.notification)
-                    .setStyle(messagingStyle)
-                    // It would keep the text of the last message, which may be the one that leaves
-                    .setTicker(null)
-                    .setOnlyAlertOnce(true)
-                    .build()
+            val builder = NotificationCompat.Builder(context, shown.notification)
+                .setStyle(messagingStyle)
+                // It would keep the text of the last message, which may be the one that leaves
+                .setTicker(null)
+                .setOnlyAlertOnce(true)
+            chatNotificationTarget.applyTo(
+                builder = builder,
+                roomInfo = RoomEventGroupInfo(sessionId = sessionId, roomId = roomId, roomDisplayName = messagingStyle.conversationTitle?.toString().orEmpty()),
+                messages = messagingStyle.messages,
+                newEventIds = emptySet(),
+                canReply = shown.notification.hasReplyAction(),
             )
+            notificationDisplayer.showNotification(shown.tag, shown.id, builder.build())
         }
+    }
+
+    private fun Notification.hasReplyAction(): Boolean = (0 until NotificationCompat.getActionCount(this)).any { index ->
+        NotificationCompat.getAction(this, index)?.semanticAction == NotificationCompat.Action.SEMANTIC_ACTION_REPLY
     }
 
     /** The system may still list the closed notification, as it closes it in the background. */
@@ -77,6 +126,25 @@ class ShownMessages(
     private fun MessagingStyle.Message.isOwnReply() = person == null && eventId != null
 }
 
+/**
+ * Adds a message. At the system's limit the oldest that can go makes room: the newest one from someone else in each
+ * timeline stays, or nothing would be left of an unread thread (TL-NTF-001).
+ */
+internal fun MessagingStyle.addMessageKeepingTimelines(message: MessagingStyle.Message) {
+    while (messages.size >= MessagingStyle.MAXIMUM_RETAINED_MESSAGES) {
+        val oldestToGo = messages.indices.firstOrNull { index ->
+            val shown = messages[index]
+            shown.person == null || (messages.drop(index + 1) + message).any { it.person != null && it.threadId == shown.threadId }
+        }
+        messages.removeAt(oldestToGo ?: 0)
+    }
+    addMessage(message)
+}
+
 /** The event a message in a notification shows. */
 internal val MessagingStyle.Message.eventId: EventId?
     get() = extras.getString(DefaultNotificationCreator.MESSAGE_EVENT_ID)?.let(::EventId)
+
+/** The thread a message in a notification is in, or null for one outside threads. */
+internal val MessagingStyle.Message.threadId: ThreadId?
+    get() = extras.getString(DefaultNotificationCreator.MESSAGE_THREAD_ID)?.let(::ThreadId)

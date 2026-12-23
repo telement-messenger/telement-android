@@ -22,9 +22,11 @@ import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.push.api.notifications.NotificationIdProvider
 import io.element.android.libraries.push.impl.notifications.ActiveNotificationsProvider
 import io.element.android.libraries.push.impl.notifications.DefaultActiveNotificationsProvider
+import io.element.android.libraries.push.impl.notifications.DefaultNotificationDataFactory
 import io.element.android.libraries.push.impl.notifications.NotificationDisplayer
 import io.element.android.libraries.push.impl.notifications.factories.DefaultNotificationCreator
 import io.element.android.libraries.push.impl.notifications.fake.FakeNotificationDisplayer
+import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.mockk.every
 import io.mockk.mockk
 import org.robolectric.RuntimeEnvironment
@@ -61,6 +63,14 @@ class InMemoryNotificationDrawer(
         val builder = aNotificationBuilder()
         builder.extras.putString(DefaultNotificationCreator.MESSAGE_EVENT_ID, eventId.value)
         showNotification(roomId.value, NotificationIdProvider.getRoomInvitationNotificationId(sessionId), builder.build())
+    }
+
+    fun showGeneral(vararg events: GeneralEvent) {
+        showNotification(
+            DefaultNotificationDataFactory.FALLBACK_NOTIFICATION_TAG,
+            NotificationIdProvider.getFallbackNotificationId(sessionId),
+            aNotificationBuilder().setGeneralEvents(events.toList(), events.size, FakeStringProvider("test")).build(),
+        )
     }
 
     /** The general notification, or null when it isn't on the screen. */

@@ -14,6 +14,8 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.A_THREAD_ID
+import io.element.android.libraries.matrix.test.A_THREAD_ID_2
 import io.element.android.libraries.matrixmedia.test.FakeImageLoader
 import io.element.android.libraries.push.impl.notifications.factories.aNotificationAccountParams
 import io.element.android.libraries.push.impl.notifications.fake.FakeActiveNotificationsProvider
@@ -115,7 +117,6 @@ class NotificationDataFactoryTest : RobolectricTest() {
                 ),
                 events = events,
                 roomId = A_ROOM_ID,
-                threadId = null,
                 imageLoader = FakeImageLoader(),
                 existingNotification = null,
             ),
@@ -123,7 +124,6 @@ class NotificationDataFactoryTest : RobolectricTest() {
             messageCount = events.size,
             latestTimestamp = events.maxOf { it.timestamp },
             shouldBing = events.any { it.noisy },
-            threadId = null,
         )
         val fakeImageLoader = FakeImageLoader()
         val result = toNotifications(
@@ -137,6 +137,23 @@ class NotificationDataFactoryTest : RobolectricTest() {
         assertThat(result.size).isEqualTo(1)
         assertThat(result.first().isDataEqualTo(expectedNotification)).isTrue()
         assertThat(fakeImageLoader.getExecutedRequestsData()).isEmpty()
+    }
+
+    // Telement: a chat's threads share its notification (TL-NTF-002)
+    @Test
+    fun `given messages in a room and in its threads when mapping to notification then there is one`() = testWith(notificationDataFactory) {
+        val events = listOf(
+            A_MESSAGE_EVENT,
+            aNotifiableMessageEvent(eventId = EventId("\$in-thread"), roomId = A_ROOM_ID, threadId = A_THREAD_ID),
+            aNotifiableMessageEvent(eventId = EventId("\$in-other-thread"), roomId = A_ROOM_ID, threadId = A_THREAD_ID_2),
+        )
+        val result = toNotifications(
+            messages = events,
+            notificationAccountParams = aNotificationAccountParams(),
+            imageLoader = FakeImageLoader(),
+        )
+        assertThat(result.map { it.roomId }).containsExactly(A_ROOM_ID)
+        assertThat(result.first().messageCount).isEqualTo(3)
     }
 
     @Test
@@ -170,7 +187,6 @@ class NotificationDataFactoryTest : RobolectricTest() {
                 ),
                 events = withRedactedRemoved,
                 roomId = A_ROOM_ID,
-                threadId = null,
                 imageLoader = FakeImageLoader(),
                 existingNotification = null,
             ),
@@ -178,7 +194,6 @@ class NotificationDataFactoryTest : RobolectricTest() {
             messageCount = withRedactedRemoved.size,
             latestTimestamp = withRedactedRemoved.maxOf { it.timestamp },
             shouldBing = withRedactedRemoved.any { it.noisy },
-            threadId = null,
         )
 
         val fakeImageLoader = FakeImageLoader()

@@ -14,7 +14,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.push.impl.notifications.factories.NotificationAccountParams
 import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
 import io.element.android.libraries.push.impl.notifications.model.FallbackNotifiableEvent
@@ -71,34 +70,29 @@ class DefaultNotificationDataFactory(
         notificationAccountParams: NotificationAccountParams,
     ): List<RoomNotification> {
         val messagesToDisplay = messages.filterNot { it.canNotBeDisplayed() }
-            .groupBy { it.roomId }
-        return messagesToDisplay.flatMap { (roomId, events) ->
-            val eventsByThreadId = events.groupBy { it.threadId }
-            eventsByThreadId.map { (threadId, events) ->
-                val notification = roomGroupMessageCreator.createRoomMessage(
-                    events = events,
-                    roomId = roomId,
-                    threadId = threadId,
-                    imageLoader = imageLoader,
-                    existingNotification = getExistingNotificationForMessages(notificationAccountParams.user.userId, roomId, threadId),
-                    notificationAccountParams = notificationAccountParams,
-                )
-                RoomNotification(
-                    notification = notification,
-                    roomId = roomId,
-                    threadId = threadId,
-                    messageCount = events.size,
-                    latestTimestamp = events.maxOf { it.timestamp },
-                    shouldBing = events.any { it.noisy }
-                )
-            }
+            .groupBy { it.roomId } // One notification per chat, its threads included (TL-NTF-002)
+        return messagesToDisplay.map { (roomId, events) ->
+            val notification = roomGroupMessageCreator.createRoomMessage(
+                events = events,
+                roomId = roomId,
+                imageLoader = imageLoader,
+                existingNotification = getExistingNotificationForMessages(notificationAccountParams.user.userId, roomId),
+                notificationAccountParams = notificationAccountParams,
+            )
+            RoomNotification(
+                notification = notification,
+                roomId = roomId,
+                messageCount = events.size,
+                latestTimestamp = events.maxOf { it.timestamp },
+                shouldBing = events.any { it.noisy }
+            )
         }
     }
 
     private fun NotifiableMessageEvent.canNotBeDisplayed() = isRedacted
 
-    private fun getExistingNotificationForMessages(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?): Notification? {
-        return activeNotificationsProvider.getMessageNotificationsForRoom(sessionId, roomId, threadId).firstOrNull()?.notification
+    private fun getExistingNotificationForMessages(sessionId: SessionId, roomId: RoomId): Notification? {
+        return activeNotificationsProvider.getMessageNotificationsForRoom(sessionId, roomId).firstOrNull()?.notification
     }
 
     @JvmName("toNotificationInvites")
@@ -183,7 +177,6 @@ class DefaultNotificationDataFactory(
 data class RoomNotification(
     val notification: Notification,
     val roomId: RoomId,
-    val threadId: ThreadId?,
     val messageCount: Int,
     val latestTimestamp: Long,
     val shouldBing: Boolean,
@@ -191,7 +184,6 @@ data class RoomNotification(
     fun isDataEqualTo(other: RoomNotification): Boolean {
         return notification == other.notification &&
             roomId == other.roomId &&
-            threadId == other.threadId &&
             messageCount == other.messageCount &&
             latestTimestamp == other.latestTimestamp &&
             shouldBing == other.shouldBing

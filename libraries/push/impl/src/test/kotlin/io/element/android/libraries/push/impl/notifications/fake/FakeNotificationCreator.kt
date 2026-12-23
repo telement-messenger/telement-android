@@ -12,7 +12,6 @@ import android.app.Notification
 import android.graphics.Bitmap
 import androidx.annotation.ColorInt
 import coil3.ImageLoader
-import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.push.impl.notifications.RoomEventGroupInfo
 import io.element.android.libraries.push.impl.notifications.factories.NotificationAccountParams
 import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
@@ -48,7 +47,6 @@ class FakeNotificationCreator(
     override suspend fun createMessagesListNotification(
         notificationAccountParams: NotificationAccountParams,
         roomInfo: RoomEventGroupInfo,
-        threadId: ThreadId?,
         largeIcon: Bitmap?,
         lastMessageTimestamp: Long,
         tickerText: String,
@@ -60,7 +58,6 @@ class FakeNotificationCreator(
             listOf(
                 notificationAccountParams,
                 roomInfo,
-                threadId,
                 largeIcon,
                 lastMessageTimestamp,
                 tickerText,

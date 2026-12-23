@@ -11,19 +11,17 @@ package io.element.android.libraries.push.test.notifications
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.push.api.notifications.NotificationCleaner
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeNotificationCleaner(
     private val clearAllMessagesEventsLambda: (SessionId) -> Unit = { lambdaError() },
     private val clearMessagesForRoomLambda: (SessionId, RoomId) -> Unit = { _, _ -> lambdaError() },
-    private val clearMessagesForThreadLambda: (SessionId, RoomId, ThreadId) -> Unit = { _, _, _ -> lambdaError() },
     private val clearEventLambda: (SessionId, EventId) -> Unit = { _, _ -> lambdaError() },
     private val clearMembershipNotificationForSessionLambda: (SessionId) -> Unit = { lambdaError() },
     private val clearMembershipNotificationForRoomLambda: (SessionId, RoomId) -> Unit = { _, _ -> lambdaError() },
     private val clearReadRoomsNotificationsLambda: (SessionId) -> Unit = { lambdaError() },
-    private val clearMessagesForRoomAndThreadsLambda: (SessionId, RoomId) -> Unit = { _, _ -> lambdaError() }, // Telement: threads are always on (TL-NTF-001)
+    private val onNotificationDismissedLambda: (SessionId) -> Unit = { lambdaError() }, // Telement: a swipe closes nothing newer (TL-NTF-001)
 ) : NotificationCleaner {
     override fun clearAllMessagesEvents(sessionId: SessionId) {
         clearAllMessagesEventsLambda(sessionId)
@@ -31,14 +29,6 @@ class FakeNotificationCleaner(
 
     override fun clearMessagesForRoom(sessionId: SessionId, roomId: RoomId) {
         clearMessagesForRoomLambda(sessionId, roomId)
-    }
-
-    override fun clearMessagesForRoomAndThreads(sessionId: SessionId, roomId: RoomId) {
-        clearMessagesForRoomAndThreadsLambda(sessionId, roomId)
-    }
-
-    override fun clearMessagesForThread(sessionId: SessionId, roomId: RoomId, threadId: ThreadId) {
-        clearMessagesForThreadLambda(sessionId, roomId, threadId)
     }
 
     override fun clearEvent(sessionId: SessionId, eventId: EventId) {
@@ -55,5 +45,9 @@ class FakeNotificationCleaner(
 
     override fun clearReadRoomsNotifications(sessionId: SessionId) {
         clearReadRoomsNotificationsLambda(sessionId)
+    }
+
+    override fun onNotificationDismissed(sessionId: SessionId) {
+        onNotificationDismissedLambda(sessionId)
     }
 }

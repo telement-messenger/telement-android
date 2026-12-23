@@ -10,21 +10,13 @@ package io.element.android.libraries.push.impl.notifications.factories
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
-import io.element.android.libraries.matrix.test.A_THREAD_ID
 import org.junit.Test
 
 class NotificationCreatorTest {
     @Test
     fun `getMessageNotificationRoomId returns the room id of a room message tag`() {
-        val tag = NotificationCreator.messageTag(A_ROOM_ID, null)
+        val tag = NotificationCreator.messageTag(A_ROOM_ID)
         assertThat(tag).isEqualTo(A_ROOM_ID.value)
-        assertThat(NotificationCreator.getMessageNotificationRoomId(tag)).isEqualTo(A_ROOM_ID)
-    }
-
-    @Test
-    fun `getMessageNotificationRoomId returns the room id of a thread message tag`() {
-        val tag = NotificationCreator.messageTag(A_ROOM_ID, A_THREAD_ID)
-        assertThat(tag).isEqualTo("${A_ROOM_ID.value}|${A_THREAD_ID.value}")
         assertThat(NotificationCreator.getMessageNotificationRoomId(tag)).isEqualTo(A_ROOM_ID)
     }
 

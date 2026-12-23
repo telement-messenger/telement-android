@@ -30,7 +30,9 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableEven
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableRingingCallEvent
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
+import io.element.android.libraries.push.impl.telement.ShownMessages
 import io.element.android.libraries.push.impl.telement.eventsHiddenByPin
+import io.element.android.libraries.push.impl.telement.threadId
 import io.element.android.libraries.sessionstorage.api.observer.SessionListener
 import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
 import io.element.android.services.appnavstate.api.AppNavigationState
@@ -62,6 +64,7 @@ class DefaultNotificationDrawerManager(
     private val imageLoaderHolder: ImageLoaderHolder,
     private val activeNotificationsProvider: ActiveNotificationsProvider,
     private val lockScreenService: LockScreenService,
+    private val shownMessages: ShownMessages,
     sessionObserver: SessionObserver,
 ) : NotificationCleaner {
     // TODO EAx add a setting per user for this
@@ -93,18 +96,26 @@ class DefaultNotificationDrawerManager(
             }
             is NavigationState.Room -> {
                 // Cleanup notification for current room
-                clearMessagesForRoom(
+                removeSeenMessages(
                     sessionId = navigationState.parentSession.sessionId,
                     roomId = navigationState.roomId,
+                    threadId = null,
                 )
             }
             is NavigationState.Thread -> {
-                clearMessagesForThread(
+                removeSeenMessages(
                     sessionId = navigationState.parentRoom.parentSession.sessionId,
                     roomId = navigationState.parentRoom.roomId,
                     threadId = navigationState.threadId,
                 )
             }
+        }
+    }
+
+    // Telement: a chat's notification holds the messages of its threads too, so those of the open timeline leave it and the others stay (TL-NTF-001)
+    private fun removeSeenMessages(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?) {
+        coroutineScope.launch {
+            shownMessages.remove(sessionId, roomId) { it.threadId == threadId }
         }
     }
 
@@ -117,9 +128,21 @@ class DefaultNotificationDrawerManager(
     }
 
     suspend fun onNotifiableEventsReceived(notifiableEvents: List<NotifiableEvent>) {
+        renderEvents(notifiableEvents.withoutSeen())
+        replaceGeneral(notifiableEvents)
+    }
+
+    private fun List<NotifiableEvent>.withoutSeen(): List<NotifiableEvent> {
         val navigationState = appNavigationStateService.appNavigationState.value.seenWhen(lockScreenService.lockState.value)
-        val eventsToNotify = notifiableEvents.filter { navigationState?.shouldIgnoreEvent(it) != true }
-        renderEvents(eventsToNotify)
+        return filter { navigationState?.shouldIgnoreEvent(it) != true }
+    }
+
+    /** An event that couldn't be read at first leaves the general notification once it has its own. With an app PIN it never has. */
+    private suspend fun replaceGeneral(notifiableEvents: List<NotifiableEvent>) {
+        if (lockScreenService.isPinSetup().first()) return
+        notifiableEvents.filter { it !is FallbackNotifiableEvent }.groupBy { it.sessionId }.forEach { (sessionId, events) ->
+            shownMessages.removeGeneral(sessionId, events.map { it.eventId }.toSet())
+        }
     }
 
     /**
@@ -150,28 +173,10 @@ class DefaultNotificationDrawerManager(
     }
 
     /**
-     * Should be called when the application is currently opened and showing timeline for the given [roomId].
-     * Used to ignore events related to that room (no need to display notification) and clean any existing notification on this room.
-     * Can also be called when a notification for this room is dismissed by the user.
+     * Should be called when all the messages of the given [roomId] and of its threads have been read.
      */
     override fun clearMessagesForRoom(sessionId: SessionId, roomId: RoomId) {
         notificationDisplayer.cancelNotification(roomId.value, NotificationIdProvider.getRoomMessagesNotificationId(sessionId))
-        clearSummaryNotificationIfNeeded(sessionId)
-    }
-
-    override fun clearMessagesForRoomAndThreads(sessionId: SessionId, roomId: RoomId) {
-        activeNotificationsProvider.getAllMessageNotificationsForRoom(sessionId, roomId)
-            .forEach { notificationDisplayer.cancelNotification(it.tag, it.id) }
-        clearSummaryNotificationIfNeeded(sessionId)
-    }
-
-    /**
-     * Should be called when the application is currently opened and showing timeline for the given threadId.
-     * Used to ignore events related to that thread (no need to display notification) and clean any existing notification on this room.
-     */
-    override fun clearMessagesForThread(sessionId: SessionId, roomId: RoomId, threadId: ThreadId) {
-        val tag = NotificationCreator.messageTag(roomId, threadId)
-        notificationDisplayer.cancelNotification(tag, NotificationIdProvider.getRoomMessagesNotificationId(sessionId))
         clearSummaryNotificationIfNeeded(sessionId)
     }
 
@@ -200,33 +205,29 @@ class DefaultNotificationDrawerManager(
     }
 
     override fun clearReadRoomsNotifications(sessionId: SessionId) {
-        val notifications = activeNotificationsProvider.getNotificationsForSession(sessionId)
-        // Telement: threads are always on and a room's counts leave out their messages, so only the room's own notification
-        // follows them; a thread's goes once the thread is opened or the whole chat is marked as read (TL-NTF-001)
-        val notificationsGroupedByRoomId = notifications.mapNotNull {
-            it.tag?.let(NotificationCreator::getMessageNotificationRoomId)
-                ?.takeIf { roomId -> it.tag == NotificationCreator.messageTag(roomId, threadId = null) }
-                ?.let { roomId -> roomId to it }
-        }
+        val roomIds = activeNotificationsProvider.getNotificationsForSession(sessionId)
+            .filter { it.id == NotificationIdProvider.getRoomMessagesNotificationId(sessionId) }
+            .mapNotNull { it.tag?.let(NotificationCreator::getMessageNotificationRoomId) }
 
-        if (notificationsGroupedByRoomId.isEmpty()) return
+        if (roomIds.isEmpty()) return
 
         coroutineScope.launch {
             val client = matrixClientProvider.getOrRestore(sessionId).getOrElse { return@launch }
 
-            notificationsGroupedByRoomId.forEach { (roomId, notification) ->
+            roomIds.forEach { roomId ->
                 val roomInfo = client.getRoomInfo(roomId).getOrNull() ?: return@forEach
 
                 if (roomInfo.numUnreadNotifications > 0L || roomInfo.numUnreadMessages > 0 || roomInfo.numUnreadMentions > 0) {
                     return@forEach
                 }
 
-                notificationDisplayer.cancelNotification(notification.tag, notification.id)
+                // A room's counts leave out the messages of its threads
+                shownMessages.remove(sessionId, roomId) { it.threadId == null }
             }
-
-            clearSummaryNotificationIfNeeded(sessionId)
         }
     }
+
+    override fun onNotificationDismissed(sessionId: SessionId) = clearSummaryNotificationIfNeeded(sessionId)
 
     private fun clearSummaryNotificationIfNeeded(sessionId: SessionId) {
         val summaryNotification = activeNotificationsProvider.getSummaryNotification(sessionId)
@@ -253,28 +254,32 @@ class DefaultNotificationDrawerManager(
             } else {
                 client.getUserProfile().getOrNull() ?: MatrixUser(sessionId)
             }
-            if (isAppLocked) {
-                // When the app is locked, show a single fallback notification with event count
-                // instead of per-room notifications with message content/sender info.
-                // The ones from before the PIN was set show what it hides, so this one takes them over (TL-NTF-001)
-                val shownBefore = activeNotificationsProvider.getNotificationsForSession(sessionId)
-                    .associateWith { it.eventsHiddenByPin(sessionId) }
-                    .filterValues { it.isNotEmpty() }
-                val fallbackEvents = notifiableEvents.mapNotNull { it.toFallbackNotifiableEvent() } + shownBefore.values.flatten()
-                notificationRenderer.render(
-                    currentUser = currentUser,
-                    useCompleteNotificationFormat = false,
-                    eventsToProcess = fallbackEvents,
-                    imageLoader = imageLoader,
-                )
-                shownBefore.keys.forEach { notificationDisplayer.cancelNotification(it.tag, it.id) }
-            } else {
-                notificationRenderer.render(
-                    currentUser = currentUser,
-                    useCompleteNotificationFormat = useCompleteNotificationFormat,
-                    eventsToProcess = notifiableEvents,
-                    imageLoader = imageLoader,
-                )
+            shownMessages.whilePosting(sessionId) {
+                // The chat may have been opened meanwhile
+                val eventsToShow = notifiableEvents.withoutSeen()
+                if (isAppLocked) {
+                    // When the app is locked, show a single fallback notification with event count
+                    // instead of per-room notifications with message content/sender info.
+                    // The ones from before the PIN was set show what it hides, so this one takes them over (TL-NTF-001)
+                    val shownBefore = activeNotificationsProvider.getNotificationsForSession(sessionId)
+                        .associateWith { it.eventsHiddenByPin(sessionId) }
+                        .filterValues { it.isNotEmpty() }
+                    val fallbackEvents = eventsToShow.mapNotNull { it.toFallbackNotifiableEvent() } + shownBefore.values.flatten()
+                    notificationRenderer.render(
+                        currentUser = currentUser,
+                        useCompleteNotificationFormat = false,
+                        eventsToProcess = fallbackEvents,
+                        imageLoader = imageLoader,
+                    )
+                    shownBefore.keys.forEach { notificationDisplayer.cancelNotification(it.tag, it.id) }
+                } else {
+                    notificationRenderer.render(
+                        currentUser = currentUser,
+                        useCompleteNotificationFormat = useCompleteNotificationFormat,
+                        eventsToProcess = eventsToShow,
+                        imageLoader = imageLoader,
+                    )
+                }
             }
         }
     }

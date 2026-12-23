@@ -19,12 +19,14 @@ import io.element.android.libraries.matrix.test.notification.aNotificationData
 import io.element.android.libraries.push.impl.notifications.fake.FakeNotificationDataFactory
 import io.element.android.libraries.push.impl.notifications.fixtures.aNotifiableMessageEvent
 import io.element.android.tests.testutils.lambda.lambdaRecorder
+import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-class DefaultOnMissedCallNotificationHandlerTest {
+// Telement: needs Android's classes, for the messages the drawer manager takes out of notifications (TL-NTF-001)
+class DefaultOnMissedCallNotificationHandlerTest : RobolectricTest() {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `addMissedCallNotification - should add missed call notification`() = runTest {

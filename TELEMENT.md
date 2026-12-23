@@ -297,6 +297,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `tools/adb/deeplink_external.sh`.
 - TL-NTF-001: the "Message removed" line a deleted message left in its chat's notification; the message goes, and the
   notification with its last one.
+- TL-NTF-002, TL-NTF-001: the separate notification of each thread, with its own title. A chat has one notification; the
+  messages of its threads are in it, and leave it when their thread is read.
 - TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
 - TL-NTF-016, TL-DAT-018, TL-FND-011: Element's Firebase project (`vector-alpha`, sender 912726360885) with its keys,
   and the instructions for updating them. Google Play builds have Firebase push only with Telement's own project
@@ -497,8 +499,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   upstream merge that passes the SDK a Sentry DSN again must drop it.
 - Nothing marks unread threads (TL-ROM-004). A chat with only unread thread messages shows no counter, as on Desktop,
   but the chat's Threads button and the thread list never show a dot either, as the Rust SDK keeps its unread counts per
-  thread to itself, and there is no "Threads activity". A thread's notification stays until the thread is opened here or
-  the chat is marked as read here, even when the thread was read on another device (TL-NTF-001).
+  thread to itself, and there is no "Threads activity". A thread's messages stay in the chat's notification until the
+  thread is opened here or the chat is marked as read here, even when the thread was read on another device
+  (TL-NTF-001).
+- Android lists a notification only a moment after it is posted. When another one closes or loses a message in that
+  moment, a message that was just added can go with it (TL-NTF-001).
 - The app's badge is what the launcher makes of the notifications on the screen, as Android has no API for a number:
   each chat's notification counts as one. Unsent messages and chats whose notification was dismissed aren't in it
   (TL-NTF-002).

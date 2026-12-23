@@ -30,6 +30,10 @@ class NotificationBroadcastReceiver : BroadcastReceiver() {
         const val KEY_SESSION_ID = "sessionID"
         const val KEY_ROOM_ID = "roomID"
         const val KEY_THREAD_ID = "threadID"
+
+        // Telement: what Mark as read covers, as a chat's notification holds the messages of its threads too (TL-NTF-002)
+        const val KEY_THREAD_IDS = "threadIDs"
+        const val KEY_MAIN_TIMELINE = "mainTimeline"
         const val KEY_EVENT_ID = "eventID"
         const val KEY_TEXT_REPLY = "key_text_reply"
     }
