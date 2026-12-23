@@ -61,7 +61,11 @@ class EventTimelineItemMapper(
             senderProfile = senderProfile.map(),
             timestamp = timestamp.toLong(),
             // Telement: completed with what the SDK doesn't read from the event's JSON (TL-DAT-009)
-            content = RawMessageContent.complete(contentMapper.map(content)) { lazyProvider.latestJson() },
+            content = RawMessageContent.complete(
+                sdkContent = contentMapper.map(content),
+                originalJson = { lazyProvider.debugInfo().originalJson },
+                latestJson = { lazyProvider.latestJson() },
+            ),
             origin = origin?.map(),
             timelineItemDebugInfoProvider = { lazyProvider.debugInfo().map() },
             messageShieldProvider = { strict -> lazyProvider.getShields(strict).map() },

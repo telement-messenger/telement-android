@@ -19,6 +19,7 @@ import dev.hloth.telement.libraries.wire.VoiceMessage
 import io.element.android.libraries.matrix.api.media.AudioDetails
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.room.location.AssetType
+import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
@@ -37,15 +38,26 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Telement's one raw JSON hook per timeline item: it completes what the Rust SDK maps with what the SDK doesn't read,
  * from the item's latest JSON (its latest edit's, else its own). It asks for that JSON once, and only for the items
- * that need it, as each call crosses the FFI.
+ * that need it, as each call crosses the FFI. Only a reply in a thread needs its original JSON.
  */
 internal object RawMessageContent {
-    fun complete(content: EventContent, latestJson: () -> String?): EventContent {
+    fun complete(sdkContent: EventContent, originalJson: () -> String?, latestJson: () -> String?): EventContent {
+        val content = if (sdkContent is MessageContent) sdkContent.withoutFallbackQuote(originalJson) else sdkContent
         if (!content.needsRawJson()) return content
         val raw = latestJson()?.let(EventJson::latestContent) ?: return content
         if (content is MessageContent) return content.copy(type = content.type.complete(raw))
         if (content is StickerContent) return content.copy(telement = raw.toTelementStickerData())
         return content
+    }
+
+    /**
+     * A thread message that isn't a reply still names the one before it, for clients without threads. The SDK leaves that out
+     * only in the thread's own timeline, so that elsewhere, as in the pinned messages, it would show a quote nobody made.
+     */
+    private fun MessageContent.withoutFallbackQuote(originalJson: () -> String?): MessageContent {
+        if (inReplyTo == null || threadInfo !is EventThreadInfo.ThreadResponse) return this
+        val isFallback = originalJson()?.let(EventJson::isThreadFallback) == true
+        return if (isFallback) copy(inReplyTo = null) else this
     }
 
     private fun EventContent.needsRawJson(): Boolean {

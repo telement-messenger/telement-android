@@ -73,4 +73,21 @@ class EventJsonTest {
         assertThat(EventJson.latestContent("""[]""")).isNull()
         assertThat(EventJson.latestContent("""{"content": """)).isNull()
     }
+
+    @Test
+    fun `a thread message is a fallback reply only when it says so`() {
+        assertThat(isThreadFallback($$"""{"rel_type": "m.thread", "event_id": "$root", "is_falling_back": true}""")).isTrue()
+        assertThat(isThreadFallback($$"""{"rel_type": "m.thread", "event_id": "$root", "is_falling_back": false}""")).isFalse()
+        assertThat(isThreadFallback($$"""{"rel_type": "m.thread", "event_id": "$root", "is_falling_back": "true"}""")).isFalse()
+        assertThat(isThreadFallback($$"""{"rel_type": "m.thread", "event_id": "$root"}""")).isFalse()
+    }
+
+    @Test
+    fun `a message outside threads is no fallback reply`() {
+        assertThat(isThreadFallback($$"""{"m.in_reply_to": {"event_id": "$quoted"}, "is_falling_back": true}""")).isFalse()
+        assertThat(EventJson.isThreadFallback("""{"content": {"body": "a"}}""")).isFalse()
+        assertThat(EventJson.isThreadFallback("")).isFalse()
+    }
+
+    private fun isThreadFallback(relation: String) = EventJson.isThreadFallback("""{"content": {"body": "a", "m.relates_to": $relation}}""")
 }

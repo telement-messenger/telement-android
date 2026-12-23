@@ -12,14 +12,17 @@ import io.element.android.libraries.matrix.api.media.AudioDetails
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.location.AssetType
+import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
+import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.telement.TelementStickerData
@@ -34,6 +37,8 @@ import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiLazyTimeli
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiMediaSource
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventMessageMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelineItemMapper
+import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.tests.testutils.lambda.lambdaError
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
@@ -98,9 +103,9 @@ class RawMessageContentTest {
 
     @Test
     fun `a video without readable JSON stays as the SDK mapped it`() {
-        val sdkContent = RawMessageContent.complete(aVideoContent()) { null }
+        val sdkContent = RawMessageContent.complete(aVideoContent(), originalJson = { lambdaError() }, latestJson = { null })
         assertThat(sdkContent).isEqualTo(aVideoContent())
-        val unreadable = RawMessageContent.complete(aVideoContent()) { """{"content": """ }
+        val unreadable = RawMessageContent.complete(aVideoContent(), originalJson = { lambdaError() }, latestJson = { """{"content": """ })
         assertThat(unreadable).isEqualTo(aVideoContent())
     }
 
@@ -179,7 +184,7 @@ class RawMessageContentTest {
             ),
         )
         val json = anEvent("""{"msgtype": "m.audio", "org.matrix.msc2516.voice": true, "org.matrix.msc1767.audio": {"waveform": [256]}}""")
-        val result = RawMessageContent.complete(audio) { json }
+        val result = RawMessageContent.complete(audio, originalJson = { lambdaError() }, latestJson = { json })
         assertThat((result.messageType() as VoiceMessageType).details).isEqualTo(
             AudioDetails(duration = 3.seconds, waveform = persistentListOf(0.25f))
         )
@@ -336,6 +341,41 @@ class RawMessageContentTest {
         assertThat(mapSticker(latestJson = { null }).telement).isNull()
     }
 
+    @Test
+    fun `a thread message that names the one before it only for older clients shows no quote, edited too`() {
+        val original = anEvent($$"""{"body": "hi", "m.relates_to": {"rel_type": "m.thread", "event_id": "$root", "is_falling_back": true}}""")
+        assertThat(aTextReply(A_THREAD).withOriginalJson(original).inReplyTo).isNull()
+        assertThat(aTextReply(A_THREAD).copy(isEdited = true).withOriginalJson(original).inReplyTo).isNull()
+    }
+
+    @Test
+    fun `a reply in a thread keeps its quote`() {
+        val reply = aTextReply(A_THREAD)
+        val original = anEvent($$"""{"body": "hi", "m.relates_to": {"rel_type": "m.thread", "event_id": "$root", "is_falling_back": false}}""")
+        assertThat(reply.withOriginalJson(original)).isEqualTo(reply)
+        assertThat(reply.withOriginalJson(null)).isEqualTo(reply)
+    }
+
+    @Test
+    fun `only a reply in a thread asks for its original JSON`() {
+        val reply = aTextReply(threadInfo = null)
+        val message = aTextReply(A_THREAD).copy(inReplyTo = null)
+        assertThat(RawMessageContent.complete(reply, originalJson = { lambdaError() }, latestJson = { lambdaError() })).isEqualTo(reply)
+        assertThat(RawMessageContent.complete(message, originalJson = { lambdaError() }, latestJson = { lambdaError() })).isEqualTo(message)
+    }
+
+    private fun aTextReply(threadInfo: EventThreadInfo?) = MessageContent(
+        body = "hi",
+        inReplyTo = InReplyTo.NotLoaded(AN_EVENT_ID),
+        isEdited = false,
+        threadInfo = threadInfo,
+        type = TextMessageType(body = "hi", formatted = null),
+    )
+
+    private fun MessageContent.withOriginalJson(json: String?): MessageContent {
+        return RawMessageContent.complete(this, originalJson = { json }, latestJson = { lambdaError() }) as MessageContent
+    }
+
     private fun mapSticker(latestJson: () -> String?): StickerContent {
         return mapper.map(
             aRustEventTimelineItem(
@@ -405,3 +445,5 @@ class RawMessageContentTest {
 
     private fun EventContent.videoType(): VideoMessageType = messageType() as VideoMessageType
 }
+
+private val A_THREAD = EventThreadInfo.ThreadResponse(A_THREAD_ID)

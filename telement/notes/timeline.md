@@ -334,6 +334,9 @@ Priority: P0 for the format and stripping old fallbacks; P1 for the look.
   `m.mentions` and sends no fallback.
 - Telegram's mobile apps draw the same quote with a colored line and a tap that jumps to the original.
 - Element X renders reply quotes (not in the research); restyle them to this spec.
+- The Rust SDK drops the reference of a thread message with `is_falling_back: true` only in the thread's own timeline.
+  Elsewhere, as in the pinned messages, Android reads the flag from the event's JSON (`RawMessageContent`), the original
+  one, as an edit's JSON has the edit's relation.
 
 ### TL-TML-035 Link previews in messages
 

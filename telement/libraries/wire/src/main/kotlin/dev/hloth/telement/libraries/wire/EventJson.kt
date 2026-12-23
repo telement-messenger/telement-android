@@ -37,6 +37,16 @@ object EventJson {
         )
     }
 
+    /**
+     * Whether an event is a thread message that names the one before it only for clients without threads, so that it quotes
+     * nothing (TL-TML-034). It takes the message's own JSON: an edit's relation is to the message it edits.
+     */
+    fun isThreadFallback(eventJson: String): Boolean {
+        val content = (parse(eventJson) as? JsonObject)?.get("content") as? JsonObject
+        val relation = content?.get("m.relates_to") as? JsonObject ?: return false
+        return relation["rel_type"].stringOrNull() == "m.thread" && relation["is_falling_back"].isTrue()
+    }
+
     internal fun parse(json: String): JsonElement? {
         return try {
             Json.parseToJsonElement(json)
