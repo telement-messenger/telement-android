@@ -20,6 +20,8 @@ import io.element.android.features.networkmonitor.api.NetworkStatus
 import io.element.android.features.networkmonitor.test.FakeNetworkMonitor
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.exception.ClientException
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.FakePushHistoryService
 import io.element.android.libraries.push.impl.notifications.FakeNotifiableEventResolver
@@ -285,6 +287,55 @@ class FetchPendingNotificationWorkerTest : RobolectricTest() {
             // We do save the updated events to the push DB
             emitResultLambda.assertions().isCalledOnce()
         }
+    }
+
+    // Telement: a push that comes during a run that fails doesn't wait for its retry (TL-NTF-016)
+    @Test
+    fun `test - without a network, a push that came meanwhile takes over the retry`() = testNewPushDuringFailedRun(
+        networkMonitor = FakeNetworkMonitor(initialStatus = NetworkStatus.Disconnected),
+    )
+
+    @Test
+    fun `test - failing to setup, a push that came meanwhile takes over the retry`() = testNewPushDuringFailedRun(
+        resolveEvents = { Result.failure(Exception("Failed to resolve events")) },
+    )
+
+    @Test
+    fun `test - failing to resolve events with recoverable error, a push that came meanwhile takes over the retry`() = testNewPushDuringFailedRun(
+        resolveEvents = { request -> Result.success(mapOf(request to Result.failure(ClientException.Generic("error sending request for url", null)))) },
+    )
+
+    private fun testNewPushDuringFailedRun(
+        networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(),
+        resolveEvents: (PushRequest) -> Result<Map<PushRequest, Result<ResolvedPushEvent>>> = { Result.success(emptyMap()) },
+    ) = runTest {
+        val first = aPushRequest()
+        val second = aPushRequest(eventId = AN_EVENT_ID_2)
+        val sinceDates = mutableListOf<Instant?>()
+        val callOrder = mutableListOf<String>()
+        val worker = createWorker(
+            input = A_SESSION_ID.value,
+            networkMonitor = networkMonitor,
+            eventResolver = FakeNotifiableEventResolver(resolveEventsResult = { _, _ -> resolveEvents(first) }),
+            resultProcessor = FakeNotificationResultProcessor(emit = {}),
+            pushHistoryService = FakePushHistoryService(
+                getPendingPushRequests = { _, since ->
+                    callOrder += "pending"
+                    sinceDates.add(since)
+                    Result.success(if (sinceDates.size == 1) listOf(first) else listOf(first, second))
+                },
+                replacePushRequests = { Result.success(Unit) },
+                removeOldPushRequests = { Result.success(Unit) },
+            ),
+            pushHandlingWakeLock = FakeFetchPushForegroundServiceManager(unlock = {
+                callOrder += "stop"
+                true
+            }),
+        )
+        assertThat(worker.doWork()).isEqualTo(ListenableWorker.Result.success())
+        assertThat(sinceDates.last()).isEqualTo(Instant.fromEpochMilliseconds(first.pushDate))
+        // Releasing the service can wait for the one of a push that comes in, so the check for new pushes is last
+        assertThat(callOrder).containsExactly("pending", "stop", "pending").inOrder()
     }
 
     private fun TestScope.createWorker(

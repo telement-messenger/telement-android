@@ -144,7 +144,7 @@ class FetchPendingNotificationsWorker(
 
         performOpportunisticSyncIfNeeded(mapOf(sessionId to requests))
 
-        return if (updatedRequests.any { it.status == PushRequestStatus.PENDING.value }) Result.retry() else Result.success()
+        return if (updatedRequests.any { it.status == PushRequestStatus.PENDING.value }) retryUnlessNewPush(requests) else Result.success()
     }
 
     /**
@@ -186,7 +186,7 @@ class FetchPendingNotificationsWorker(
             pushHistoryService.insertOrUpdatePushRequests(requests.map { request ->
                 request.copy(retries = request.retries + 1)
             })
-            return Result.retry()
+            return retryUnlessNewPush(requests)
         }
 
         return null
@@ -224,7 +224,25 @@ class FetchPendingNotificationsWorker(
             request.copy(retries = request.retries + 1)
         })
 
-        return Result.retry()
+        return retryUnlessNewPush(requests)
+    }
+
+    /**
+     * Retries later, unless a push came during this run: the work queued for it fetches these requests too, and would otherwise wait out the
+     * retry's delay behind this one.
+     */
+    private suspend fun retryUnlessNewPush(requests: List<PushRequest>): Result {
+        // Before the check, as it can wait for the service of a push that is just coming in
+        withContext(NonCancellable) { releaseForegroundService() }
+        val sessionId = SessionId(requests.first().sessionId)
+        // Not from any time, as a push older than a day is never fetched and would always count as new
+        val oldestPushDate = Instant.fromEpochMilliseconds(requests.minOf { it.pushDate })
+        val eventIds = requests.map { it.eventId }.toSet()
+        val hasNewPush = pushHistoryService.getPendingPushRequests(sessionId, since = oldestPushDate)
+            .getOrNull()
+            .orEmpty()
+            .any { it.eventId !in eventIds }
+        return if (hasNewPush) Result.success() else Result.retry()
     }
 
     @ContributesIntoMap(AppScope::class, binding = binding<MetroWorkerFactory.WorkerInstanceFactory<*>>())

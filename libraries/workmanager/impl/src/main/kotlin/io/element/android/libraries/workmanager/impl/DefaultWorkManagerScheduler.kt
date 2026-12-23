@@ -8,9 +8,11 @@
 
 package io.element.android.libraries.workmanager.impl
 
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkQuery
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -22,6 +24,7 @@ import io.element.android.libraries.workmanager.api.WorkManagerRequestType
 import io.element.android.libraries.workmanager.api.WorkManagerScheduler
 import io.element.android.libraries.workmanager.api.WorkManagerWorkerType
 import io.element.android.libraries.workmanager.api.workManagerTag
+import kotlinx.coroutines.flow.first
 import timber.log.Timber
 
 @ContributesBinding(AppScope::class)
@@ -52,7 +55,9 @@ class DefaultWorkManagerScheduler(
                         is WorkManagerWorkerType.Unique -> {
                             val type = wrapper.type as WorkManagerWorkerType.Unique
                             val requests = wrapper.request as OneTimeWorkRequest
-                            workManager.enqueueUniqueWork(type.name, type.policy, requests)
+                            // Telement: appended behind work that waits to retry, it would wait as long, up to five hours (TL-NTF-016)
+                            val replacesRetry = type.policy == ExistingWorkPolicy.APPEND_OR_REPLACE && isWaitingToRetry(type.name)
+                            workManager.enqueueUniqueWork(type.name, if (replacesRetry) ExistingWorkPolicy.REPLACE else type.policy, requests)
                         }
                     }
                 }
@@ -61,6 +66,11 @@ class DefaultWorkManagerScheduler(
                 Timber.e(it, "Failed to build WorkManager request $workManagerRequestBuilder")
             }
         )
+    }
+
+    private suspend fun isWaitingToRetry(name: String): Boolean {
+        val waiting = WorkQuery.Builder.fromUniqueWorkNames(listOf(name)).addStates(listOf(WorkInfo.State.ENQUEUED)).build()
+        return workManager.getWorkInfosFlow(waiting).first().any { it.runAttemptCount > 0 }
     }
 
     override fun hasPendingWork(sessionId: SessionId, requestType: WorkManagerRequestType): Boolean {

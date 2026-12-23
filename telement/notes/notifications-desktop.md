@@ -239,6 +239,11 @@ With "Enable notifications for this device" off, the pusher stays off: Element X
 for each new push key. `DefaultPushService.ensurePusherIsRegistered` removes one that is still registered. Only a push
 raises an incoming call (`NotificationResultProcessor`), so with the switch off no call shows, even with the app open.
 
+A push is stored and gets fetch work of its own, appended to the one that is running (`DefaultPushHandler`). WorkManager
+delays a failed fetch by 30 seconds and more each time, up to five hours, and what is appended to it with it. So a new
+push replaces work that waits to retry (`DefaultWorkManagerScheduler`), and a run that fails while one has come leaves
+its own pushes to that one's work (`FetchPendingNotificationsWorker`).
+
 A push with only the unread count has no `event_id` or `room_id` (`ReceivedPush.Counts`; upstream counted it as
 invalid). The push gateway API leaves out a count of zero, and ruma the counts with it, so a missing one means zero. It
 starts `ClearReadNotificationsWorker`, which subscribes to the chats with a notification, as homeservers send read

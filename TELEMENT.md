@@ -521,6 +521,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - A silence set by another session reaches this device with the sync (TL-NTF-001), so one set while the app is closed
   can miss the first notification or call after it.
 - A missed call on a silenced device leaves a silent notification, where Desktop shows nothing, on purpose (TL-NTF-001).
+- A new push, a call's too, can still wait behind an older one's fetch when the system stops that fetch, as it does when
+  the network changes, or restores it after killing the app (TL-NTF-016). It waits out the rest of that fetch's retry
+  delay, at most 30 seconds at first and about two hours after many failures, unless another push comes. When the fetch
+  fails because the session can't be restored, the pushes behind it wait for the next one.
 - With "Enable notifications for this device" off, an incoming call doesn't show at all, while it should show without
   ringing as long as the app is open (TL-NTF-001, TL-NTF-016): the switch removes the pusher, and nothing on Android
   raises a call without a push.
