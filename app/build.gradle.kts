@@ -238,6 +238,7 @@ dependencies {
     implementation(projects.appicon.element)
     allFeaturesImpl(project)
     allTelementImpl(project)
+    implementation(projects.telement.libraries.eventnames)
     implementation(projects.features.migration.api)
     implementation(projects.appnav)
     implementation(projects.appconfig)

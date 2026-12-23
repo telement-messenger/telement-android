@@ -203,6 +203,9 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   upstream's features through `allFeaturesImpl`.
 - `:telement:appconfig` holds Telement's constants, as upstream's `:appconfig` does. `:telement:libraries:ui-strings`
   holds Telement's English strings, read through `TelementStrings` as upstream's are through `CommonStrings`.
+- `:telement:libraries:eventnames` holds the short names of stickers, video messages and verification requests that the
+  chat list and notifications share (TL-LST-006, TL-NTF-001). A module like it, with injected classes but no `impl`,
+  needs its own line in `app/build.gradle.kts`, as the app's dependency graph has to see them.
 - `:telement:libraries:webmsticker` reads WebM stickers and plays them as a Coil decoder (TL-STK-013). Only a sticker's
   own request sets it, so that other pictures never take the phone's video decoders.
 - `:telement:libraries:wire` holds the names Telement reads and writes on the wire beyond Element's
