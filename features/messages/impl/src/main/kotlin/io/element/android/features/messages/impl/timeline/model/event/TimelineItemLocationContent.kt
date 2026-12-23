@@ -49,9 +49,9 @@ data class TimelineItemLocationContent(
         }
         is Mode.Static -> {
             when (assetType) {
-                AssetType.PIN -> PinVariant.PinnedLocation
+                AssetType.PIN,
+                AssetType.UNKNOWN -> PinVariant.PinnedLocation // Telement: only the sender's own position has their avatar (TL-ROM-022)
                 AssetType.SENDER,
-                AssetType.UNKNOWN,
                 null -> PinVariant.UserLocation(avatarData = senderAvatar(), isLive = false)
             }
         }

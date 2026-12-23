@@ -45,16 +45,19 @@ data class LocationShareItem(
     val isOwnUser: Boolean
 ) {
     val canStopSharing = isLive && isOwnUser
+
+    /** Whether the share is where the user is. A place of a kind this app doesn't know isn't (TL-ROM-022). */
+    val isSenderPosition = isLive || assetType == null || assetType == AssetType.SENDER
 }
 
 fun LocationShareItem.toMarkerData(): LocationMarkerData {
-    val pinVariant = if (assetType == AssetType.PIN) {
-        PinVariant.PinnedLocation
-    } else {
+    val pinVariant = if (isSenderPosition) {
         PinVariant.UserLocation(
             avatarData = avatarData,
             isLive = isLive,
         )
+    } else {
+        PinVariant.PinnedLocation
     }
     return LocationMarkerData(
         id = userId.value,

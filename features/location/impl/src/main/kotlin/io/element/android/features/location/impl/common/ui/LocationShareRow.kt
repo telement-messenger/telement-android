@@ -82,10 +82,11 @@ fun LocationShareRow(
                         modifier = Modifier.size(16.dp),
                     )
                 } else {
-                    val icon = if (item.assetType == AssetType.PIN) {
-                        CompoundIcons.LocationNavigator()
-                    } else {
+                    // Telement: any place but the sender's own position is a pin (TL-ROM-022)
+                    val icon = if (item.isSenderPosition) {
                         CompoundIcons.LocationNavigatorCentred()
+                    } else {
+                        CompoundIcons.LocationNavigator()
                     }
                     Icon(
                         imageVector = icon,
