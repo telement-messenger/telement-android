@@ -552,7 +552,7 @@ class ShareLocationPresenterTest {
 
     @Test
     fun `ShareStaticLocation sends user location`() = runTest {
-        val sendLocationResult = lambdaRecorder { _: String, _: String, _: String?, _: Int?, _: AssetType?, _: EventId? ->
+        val sendLocationResult = lambdaRecorder { _: String, _: String, _: String?, _: AssetType?, _: EventId? ->
             Result.success(Unit)
         }
         val joinedRoom = FakeJoinedRoom(
@@ -585,7 +585,6 @@ class ShareLocationPresenterTest {
                     value("Location was shared at geo:3.0,4.0;u=5.0"),
                     value("geo:3.0,4.0;u=5.0"),
                     value(null),
-                    value(15),
                     value(AssetType.SENDER),
                     value(null),
                 )
@@ -595,7 +594,7 @@ class ShareLocationPresenterTest {
 
     @Test
     fun `ShareStaticLocation sends pinned location`() = runTest {
-        val sendLocationResult = lambdaRecorder { _: String, _: String, _: String?, _: Int?, _: AssetType?, _: EventId? ->
+        val sendLocationResult = lambdaRecorder { _: String, _: String, _: String?, _: AssetType?, _: EventId? ->
             Result.success(Unit)
         }
         val joinedRoom = FakeJoinedRoom(
@@ -627,7 +626,6 @@ class ShareLocationPresenterTest {
                     value("Location was shared at geo:1.0,2.0;u=3.0"),
                     value("geo:1.0,2.0;u=3.0"),
                     value(null),
-                    value(15),
                     value(AssetType.PIN),
                     value(null),
                 )
@@ -686,7 +684,7 @@ class ShareLocationPresenterTest {
     @Test
     fun `ShareStaticLocation in a thread closes the created timeline`() = runTest {
         val threadedTimeline = FakeTimeline(mode = Timeline.Mode.Thread(A_THREAD_ID)).apply {
-            sendLocationLambda = { _, _, _, _, _, _ -> Result.success(Unit) }
+            sendLocationLambda = { _, _, _, _, _ -> Result.success(Unit) }
         }
         val liveTimeline = FakeTimeline()
         val joinedRoom = FakeJoinedRoom(

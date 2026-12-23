@@ -545,7 +545,6 @@ class RustTimeline(
         body: String,
         geoUri: String,
         description: String?,
-        zoomLevel: Int?,
         assetType: AssetType?,
         inReplyToEventId: EventId?,
     ): Result<Unit> = withContext(dispatcher) {
@@ -554,7 +553,7 @@ class RustTimeline(
                 body = body,
                 geoUri = geoUri,
                 description = description,
-                zoomLevel = zoomLevel?.toUByte(),
+                zoomLevel = null,
                 assetType = assetType?.into(),
                 repliedToEventId = inReplyToEventId?.value,
             )

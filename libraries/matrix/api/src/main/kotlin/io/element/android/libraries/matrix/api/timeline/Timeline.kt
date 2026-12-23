@@ -270,7 +270,6 @@ interface Timeline : AutoCloseable {
      * @param geoUri A geo URI (RFC 5870) representing the location e.g. `geo:51.5008,0.1247;u=35`.
      *  Respectively: latitude, longitude, and (optional) uncertainty.
      * @param description Optional description of the location to display to the user.
-     * @param zoomLevel Optional zoom level to display the map at.
      * @param assetType Optional type of the location asset.
      *  Set to SENDER if sharing own location. Set to PIN if sharing any location.
      * @param inReplyToEventId Optional [EventId] for the event this message should reply to.
@@ -279,7 +278,6 @@ interface Timeline : AutoCloseable {
         body: String,
         geoUri: String,
         description: String? = null,
-        zoomLevel: Int? = null,
         assetType: AssetType? = null,
         inReplyToEventId: EventId?,
     ): Result<Unit>

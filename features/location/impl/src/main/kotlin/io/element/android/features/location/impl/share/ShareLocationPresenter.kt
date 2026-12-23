@@ -218,7 +218,6 @@ class ShareLocationPresenter(
                 body = generateBody(geoUri),
                 geoUri = geoUri,
                 description = null,
-                zoomLevel = MapDefaults.DEFAULT_ZOOM.toInt(),
                 assetType = if (event.isPinned) AssetType.PIN else AssetType.SENDER,
                 inReplyToEventId = inReplyToEventId,
             )

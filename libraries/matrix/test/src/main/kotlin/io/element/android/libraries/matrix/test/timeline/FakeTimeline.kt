@@ -316,10 +316,9 @@ class FakeTimeline(
         body: String,
         geoUri: String,
         description: String?,
-        zoomLevel: Int?,
         assetType: AssetType?,
         inReplyToEventId: EventId?,
-    ) -> Result<Unit> = { _, _, _, _, _, _ ->
+    ) -> Result<Unit> = { _, _, _, _, _ ->
         lambdaError()
     }
 
@@ -327,7 +326,6 @@ class FakeTimeline(
         body: String,
         geoUri: String,
         description: String?,
-        zoomLevel: Int?,
         assetType: AssetType?,
         inReplyToEventId: EventId?,
     ): Result<Unit> = simulateLongTask {
@@ -335,7 +333,6 @@ class FakeTimeline(
             body,
             geoUri,
             description,
-            zoomLevel,
             assetType,
             inReplyToEventId,
         )
