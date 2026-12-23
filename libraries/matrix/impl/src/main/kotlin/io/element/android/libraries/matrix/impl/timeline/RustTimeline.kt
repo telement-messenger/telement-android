@@ -37,6 +37,7 @@ import io.element.android.libraries.matrix.impl.poll.toInner
 import io.element.android.libraries.matrix.impl.room.RoomContentForwarder
 import io.element.android.libraries.matrix.impl.room.location.into
 import io.element.android.libraries.matrix.impl.room.map
+import io.element.android.libraries.matrix.impl.telement.timeline.withQuotedSender
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelineItemMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
 import io.element.android.libraries.matrix.impl.timeline.item.virtual.VirtualTimelineItemMapper
@@ -351,7 +352,7 @@ class RustTimeline(
                 content = MessageEventContent.from(
                     body = body,
                     htmlBody = htmlBody,
-                    intentionalMentions = intentionalMentions
+                    intentionalMentions = intentionalMentions.withQuotedSenderOf(eventOrTransactionId),
                 ),
             )
             inner.edit(
@@ -373,7 +374,7 @@ class RustTimeline(
                 formattedCaption = formattedCaption?.let {
                     FormattedBody(body = it, format = MessageFormat.Html)
                 },
-                mentions = intentionalMentions.map(),
+                mentions = intentionalMentions.withQuotedSenderOf(eventOrTransactionId).map(),
             )
             withContext(dispatcher) {
                 inner.edit(
@@ -382,6 +383,18 @@ class RustTimeline(
                 )
             }
         }
+    }
+
+    private fun List<IntentionalMention>.withQuotedSenderOf(edited: EventOrTransactionId): List<IntentionalMention> {
+        val item = _timelineItems.replayCache.lastOrNull().orEmpty()
+            .filterIsInstance<MatrixTimelineItem.Event>()
+            .lastOrNull {
+                when (edited) {
+                    is EventOrTransactionId.Event -> it.eventId == edited.id
+                    is EventOrTransactionId.Transaction -> it.transactionId == edited.id
+                }
+            }
+        return if (item == null) this else withQuotedSender(edited = item.event, ownUserId = joinedRoom.sessionId)
     }
 
     override suspend fun replyMessage(

@@ -291,6 +291,11 @@ Priority: P1 (the edit format is P0, and the SDK provides it)
   so does Element X (not in the research; check). Do the same; the in-bubble editor is Desktop look.
 - matrix-rust-sdk's timeline edits through the same `m.replace` format.
 - The Up arrow edit applies to hardware keyboards; skip polls there too.
+- An edit replaces all mentions, so Android adds the quoted sender of an edited reply again (`EditMentions`). The SDK's
+  `make_replacement` puts them all in `m.new_content` and only those the original didn't mention at the top level. No
+  request is made for the quoted sender: leaving the chat closes the timeline, and an edit that isn't in the SDK's send
+  queue by then is lost. Element X's own fallback for an edited message that isn't in the timeline,
+  `JoinedRoom.editMessage`, never runs, as the FFI's `Timeline.edit` goes through the room by itself.
 
 ### TL-TML-031 Chat wallpaper: drawing and placement
 

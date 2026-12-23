@@ -577,6 +577,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - When sending several files stops partway, the preview still shows the ones already sent, though Send leaves them out.
   If Android ends the app while it sends in the background, the restored preview offers the files sent since the app was
   left again (TL-CMP-002).
+- An edited reply keeps the quoted sender in its mentions (TL-TML-030, TL-TML-034), except when the chat hasn't loaded
+  the reply itself, as after restoring the draft of an edit, or when the quoted message isn't loaded and the reply has
+  no `m.mentions`. They were notified by the reply itself.
 - `m.circle` (TL-DAT-009), legacy MSC2516 voice messages (TL-DAT-010) and the stable `m.location` and `m.asset` of
   shared locations (TL-ROM-022) are read in the timeline, and the first two in notifications too. The Rust SDK gives
   reply quotes and the chat list's latest message without their JSON, so there a video note flagged only with
