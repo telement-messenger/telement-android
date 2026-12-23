@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.room.location.AssetType
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.virtual.VirtualTimelineItem
@@ -43,10 +44,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.matrix.rustcomponents.sdk.LocationContent
 import org.matrix.rustcomponents.sdk.Mentions
 import org.matrix.rustcomponents.sdk.TimelineDiff
 import org.matrix.rustcomponents.sdk.UploadParameters
 import java.io.File
+import org.matrix.rustcomponents.sdk.AssetType as RustAssetType
 import org.matrix.rustcomponents.sdk.Timeline as InnerTimeline
 
 class RustTimelineTest {
@@ -162,6 +165,20 @@ class RustTimelineTest {
         sut.sendVoiceMessage(File("a"), AN_AUDIO_INFO, listOf(0.5f), null)
         assertThat(sent.single().extraContentJson).isEqualTo("""{"org.matrix.msc1767.text":"Voice message"}""")
         assertThat(sent.single().caption).isNull()
+    }
+
+    @Test
+    fun `a pin is sent by the SDK, without a zoom level`() = runTest {
+        val sent = mutableListOf<LocationContent>()
+        val inner = FakeFfiTimeline().apply { sendLocationResult = { sent += it } }
+        val result = createRustTimeline(inner = inner).sendLocation(
+            body = "Location",
+            geoUri = "geo:1,2",
+            assetType = AssetType.PIN,
+            inReplyToEventId = null,
+        )
+        assertThat(result.isSuccess).isTrue()
+        assertThat(sent).containsExactly(LocationContent("Location", "geo:1,2", null, null, RustAssetType.PIN))
     }
 }
 

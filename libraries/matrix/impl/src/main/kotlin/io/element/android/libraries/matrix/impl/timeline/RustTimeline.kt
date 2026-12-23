@@ -38,6 +38,7 @@ import io.element.android.libraries.matrix.impl.poll.toInner
 import io.element.android.libraries.matrix.impl.room.RoomContentForwarder
 import io.element.android.libraries.matrix.impl.room.location.into
 import io.element.android.libraries.matrix.impl.room.map
+import io.element.android.libraries.matrix.impl.telement.timeline.sendOwnLocation
 import io.element.android.libraries.matrix.impl.telement.timeline.withQuotedSender
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelineItemMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
@@ -93,7 +94,7 @@ private const val PAGINATION_SIZE = 50
 class RustTimeline(
     private val inner: InnerTimeline,
     override val mode: Timeline.Mode,
-    systemClock: SystemClock,
+    private val systemClock: SystemClock,
     private val joinedRoom: JoinedRoom,
     private val coroutineScope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
@@ -549,14 +550,18 @@ class RustTimeline(
         inReplyToEventId: EventId?,
     ): Result<Unit> = withContext(dispatcher) {
         runCatchingExceptions {
-            inner.sendLocation(
-                body = body,
-                geoUri = geoUri,
-                description = description,
-                zoomLevel = null,
-                assetType = assetType?.into(),
-                repliedToEventId = inReplyToEventId?.value,
-            )
+            if (assetType == AssetType.SENDER && description == null) {
+                inner.sendOwnLocation(body, geoUri, systemClock.epochMillis(), inReplyToEventId)
+            } else {
+                inner.sendLocation(
+                    body = body,
+                    geoUri = geoUri,
+                    description = description,
+                    zoomLevel = null,
+                    assetType = assetType?.into(),
+                    repliedToEventId = inReplyToEventId?.value,
+                )
+            }
         }
     }
 

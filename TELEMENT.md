@@ -593,6 +593,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   counted what it loads. Desktop loads all votes first (TL-ROM-021).
 - A live location share has no `description`, which the Rust SDK's bindings don't take, and one with only the stable
   names in its content isn't read (TL-ROM-022). No client writes those yet.
+- A dropped pin, forwarded locations included, is sent without its time (`org.matrix.msc3488.ts`), and with `m.mentions`
+  only when it replies to someone else; a reply with the user's own location is sent without the time (TL-ROM-022,
+  TL-TML-034). The Rust SDK's bindings take no more for them.
 - Voice messages are sent without `org.matrix.msc1767.file` (TL-DAT-010), as the Rust SDK takes extra fields only before
   the upload, when the file has no URL yet. Element, and so Desktop, plays them from `url` or `file`.
 - An edited reply keeps the quoted sender in its mentions (TL-TML-030, TL-TML-034), except when the chat hasn't loaded

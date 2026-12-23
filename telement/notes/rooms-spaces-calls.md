@@ -268,6 +268,9 @@ Priority: P0
   the homeserver's tile server, as Desktop does; Element X Android can't do the latter, as it doesn't read
   `m.tile_server` and hides location sharing without a key (TL-FND-009).
 - Check which event names Element X writes for beacons; a port must read both unstable and stable names.
+- Android sends the user's own position through `sendWithExtraContent` (`OwnLocation`), as the FFI's `sendLocation`
+  takes neither the time nor mentions. A pin has to go through `sendLocation`: the FFI builds a location's content only
+  as the sender's own.
 - Keep Element's three live share durations (15 minutes, 1 hour, 8 hours), which Telegram's mobile apps have long
   offered (not in the research; check whether current Telegram also offers an open-ended share).
 - The live location viewer needs the same pieces on a phone: one map with every live share in the room, a list of

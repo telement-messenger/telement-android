@@ -58,4 +58,9 @@ class SharedLocationTest {
     fun `a location without a location part has none`() {
         assertThat(SharedLocation.readLocation(jsonObject("""{"geo_uri": "geo:51.5,-0.12"}"""))).isNull()
     }
+
+    @Test
+    fun `the time of a sent location is a number of milliseconds`() {
+        assertThat(SharedLocation.timestampJson(1_766_500_000_000)).isEqualTo("""{"org.matrix.msc3488.ts":1766500000000}""")
+    }
 }

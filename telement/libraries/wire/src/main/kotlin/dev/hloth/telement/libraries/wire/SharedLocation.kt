@@ -10,6 +10,8 @@ package dev.hloth.telement.libraries.wire
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * A shared location's MSC3488 parts under the unstable names Element writes or the stable ones (TL-ROM-022), read as
@@ -36,6 +38,9 @@ object SharedLocation {
             description = location["description"].stringOrNull(),
         )
     }
+
+    /** The time of a location that is sent now, which the Rust SDK leaves out. */
+    fun timestampJson(epochMillis: Long): String = buildJsonObject { put(WireKeys.LOCATION_TIMESTAMP_UNSTABLE, epochMillis) }.toString()
 
     private fun JsonObject.either(unstable: String, stable: String): JsonElement? {
         return get(unstable).takeIf { it.isTruthy() } ?: get(stable)

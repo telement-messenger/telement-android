@@ -51,6 +51,9 @@ object WireKeys {
     /** MSC3488's stable asset part, read too (TL-ROM-022). */
     const val LOCATION_ASSET = "m.asset"
 
+    /** MSC3488's time of a static location, in milliseconds, which Element writes (TL-ROM-022). */
+    const val LOCATION_TIMESTAMP_UNSTABLE = "org.matrix.msc3488.ts"
+
     /** MSC4230's stable animated flag in an image's info (spec v1.18), which mautrix, gomuks and ruma read (TL-DAT-008). */
     const val IS_ANIMATED = "is_animated"
 
