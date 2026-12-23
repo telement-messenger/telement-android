@@ -415,6 +415,8 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
         )
         val existingNotification = sut.createRoomNotification(events = listOf(event))
         assertThat(existingNotification.messageTexts()).containsExactly("test", "A caption").inOrder()
+        // A deleted picture takes its caption along (TL-NTF-001)
+        assertThat(existingNotification.messageEventIds()).containsExactly(AN_EVENT_ID.value, AN_EVENT_ID.value)
         val result = sut.createRoomNotification(events = listOf(event), existingNotification = existingNotification)
         assertThat(result.messageTexts()).containsExactly("test", "A caption").inOrder()
     }
@@ -502,9 +504,12 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
 
     private fun Notification.subText(): String? = extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT)?.toString()
 
-    private fun Notification.messageTexts(): List<String?> {
-        val messagingStyle = checkNotNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(this))
-        return messagingStyle.messages.map { it.text?.toString() }
+    private fun Notification.messageTexts(): List<String?> = messages().map { it.text?.toString() }
+
+    private fun Notification.messageEventIds(): List<String?> = messages().map { it.extras.getString(DefaultNotificationCreator.MESSAGE_EVENT_ID) }
+
+    private fun Notification.messages(): List<NotificationCompat.MessagingStyle.Message> {
+        return checkNotNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(this)).messages
     }
 
     private fun Notification.commonAssertions(

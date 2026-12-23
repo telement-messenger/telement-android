@@ -503,13 +503,14 @@ class DefaultNotificationCreator(
                         addMessage(message)
                         // Add additional message for captions
                         if (event.body != null) {
-                            addMessage(
-                                MessagingStyle.Message(
-                                    event.body.annotateForDebug(72),
-                                    event.timestamp,
-                                    senderPerson,
-                                )
+                            val caption = MessagingStyle.Message(
+                                event.body.annotateForDebug(72),
+                                event.timestamp,
+                                senderPerson,
                             )
+                            // Telement: a deleted picture takes its caption along (TL-NTF-001)
+                            caption.extras.putString(MESSAGE_EVENT_ID, event.eventId.value)
+                            addMessage(caption)
                         }
                     } else {
                         // Text case

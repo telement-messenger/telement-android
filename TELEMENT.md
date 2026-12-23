@@ -295,6 +295,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   verified App Links for app.element.io, develop.element.io and staging.element.io
   (`BuildTimeConfig.ELEMENT_LINKS_ENABLED`). Deleted files: `tools/adb/deeplink_element.sh`,
   `tools/adb/deeplink_external.sh`.
+- TL-NTF-001: the "Message removed" line a deleted message left in its chat's notification; the message goes, and the
+  notification with its last one.
 - TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
 - TL-NTF-016, TL-DAT-018, TL-FND-011: Element's Firebase project (`vector-alpha`, sender 912726360885) with its keys,
   and the instructions for updating them. Google Play builds have Firebase push only with Telement's own project
