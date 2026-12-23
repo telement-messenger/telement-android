@@ -182,7 +182,7 @@ class FetchPendingNotificationsWorker(
 
         // If there is a problem with the updated network values, report it and retry if needed
         val isNetworkBlocked = networkMonitor.isNetworkBlocked.first()
-        if (reportConnectivityError(requests = requests, hasNetwork = hasNetwork, isNetworkBlocked = isNetworkBlocked)) {
+        if (reportConnectivityError(hasNetwork = hasNetwork, isNetworkBlocked = isNetworkBlocked)) {
             pushHistoryService.insertOrUpdatePushRequests(requests.map { request ->
                 request.copy(retries = request.retries + 1)
             })
@@ -192,7 +192,7 @@ class FetchPendingNotificationsWorker(
         return null
     }
 
-    private fun reportConnectivityError(requests: List<PushRequest>, hasNetwork: Boolean, isNetworkBlocked: Boolean): Boolean {
+    private fun reportConnectivityError(hasNetwork: Boolean, isNetworkBlocked: Boolean): Boolean {
         return if (!hasNetwork || isNetworkBlocked) {
             Timber.w("FetchNotificationsWorker will retry. Has network connectivity: $hasNetwork. Is network blocked: $isNetworkBlocked")
             true
