@@ -53,6 +53,7 @@ class FakeFfiRoom(
     // What was read elsewhere (TL-NTF-001)
     private val loadUserReceiptLambda: (ReceiptType, ReceiptThread, String) -> UserReceipt? = { _, _, _ -> lambdaError() },
     private val loadOrFetchEventLambda: (String) -> TimelineEvent = { lambdaError() },
+    private val timelineLambda: () -> Timeline = { lambdaError() },
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -81,6 +82,8 @@ class FakeFfiRoom(
     override suspend fun timelineWithConfiguration(configuration: TimelineConfiguration): Timeline {
         return timelineWithConfigurationLambda(configuration)
     }
+
+    override suspend fun timeline(): Timeline = timelineLambda()
 
     override fun threadListService(): ThreadListService = FakeFfiThreadListService()
 

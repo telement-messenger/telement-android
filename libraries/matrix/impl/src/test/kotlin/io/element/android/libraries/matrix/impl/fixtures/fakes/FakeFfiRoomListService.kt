@@ -9,7 +9,9 @@
 package io.element.android.libraries.matrix.impl.fixtures.fakes
 
 import org.matrix.rustcomponents.sdk.NoHandle
+import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomList
+import org.matrix.rustcomponents.sdk.RoomListException
 import org.matrix.rustcomponents.sdk.RoomListService
 import org.matrix.rustcomponents.sdk.RoomListServiceStateListener
 import org.matrix.rustcomponents.sdk.RoomListServiceSyncIndicator
@@ -18,7 +20,10 @@ import org.matrix.rustcomponents.sdk.TaskHandle
 
 class FakeFfiRoomListService(
     private val allRoomsResult: () -> RoomList = { FakeFfiRoomList() }, // Telement: a list with image pack rooms (TL-LST-023)
+    private val roomResult: (String) -> Room = { throw RoomListException.RoomNotFound(it) },
 ) : RoomListService(NoHandle) {
+    override fun room(roomId: String): Room = roomResult(roomId)
+
     override suspend fun allRooms(): RoomList {
         return allRoomsResult()
     }

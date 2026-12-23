@@ -577,6 +577,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - When sending several files stops partway, the preview still shows the ones already sent, though Send leaves them out.
   If Android ends the app while it sends in the background, the restored preview offers the files sent since the app was
   left again (TL-CMP-002).
+- Stickers and live locations can't be forwarded, as in Element X (TL-ROM-014). Desktop forwards a sticker, and a live
+  location's position as a pin.
 - An edited reply keeps the quoted sender in its mentions (TL-TML-030, TL-TML-034), except when the chat hasn't loaded
   the reply itself, as after restoring the draft of an edit, or when the quoted message isn't loaded and the reply has
   no `m.mentions`. They were notified by the reply itself.

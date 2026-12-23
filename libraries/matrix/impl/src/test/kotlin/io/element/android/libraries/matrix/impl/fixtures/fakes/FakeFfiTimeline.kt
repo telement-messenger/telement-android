@@ -9,9 +9,12 @@
 package io.element.android.libraries.matrix.impl.fixtures.fakes
 
 import io.element.android.tests.testutils.lambda.lambdaError
+import org.matrix.rustcomponents.sdk.AssetType
 import org.matrix.rustcomponents.sdk.AudioInfo
+import org.matrix.rustcomponents.sdk.EventTimelineItem
 import org.matrix.rustcomponents.sdk.FileInfo
 import org.matrix.rustcomponents.sdk.ImageInfo
+import org.matrix.rustcomponents.sdk.LocationContent
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.PaginationStatusListener
 import org.matrix.rustcomponents.sdk.ReceiptType
@@ -58,9 +61,22 @@ class FakeFfiTimeline : Timeline(NoHandle) {
 
     override suspend fun fetchMembers() = Unit
 
-    // Telement: a receipt of its own for the messages outside threads (TL-LST-014), and what media is sent with (TL-TML-034)
+    // Telement: a receipt of its own for the messages outside threads (TL-LST-014), and what is sent (TL-TML-034, TL-ROM-014)
     var markAsReadResult: (ReceiptType) -> Unit = { lambdaError() }
     override suspend fun markAsRead(receiptType: ReceiptType) = markAsReadResult(receiptType)
+
+    var eventTimelineItemResult: (String) -> EventTimelineItem = { lambdaError() }
+    override suspend fun getEventTimelineItemByEventId(eventId: String): EventTimelineItem = eventTimelineItemResult(eventId)
+
+    var sendLocationResult: (LocationContent) -> Unit = { lambdaError() }
+    override suspend fun sendLocation(
+        body: String,
+        geoUri: String,
+        description: String?,
+        zoomLevel: UByte?,
+        assetType: AssetType?,
+        repliedToEventId: String?,
+    ) = sendLocationResult(LocationContent(body, geoUri, description, zoomLevel, assetType ?: AssetType.SENDER))
 
     var sendAttachmentResult: (UploadParameters) -> SendAttachmentJoinHandle = { lambdaError() }
     override fun sendImage(params: UploadParameters, thumbnailSource: UploadSource?, imageInfo: ImageInfo) = sendAttachmentResult(params)
