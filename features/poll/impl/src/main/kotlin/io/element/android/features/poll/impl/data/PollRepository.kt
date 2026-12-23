@@ -11,6 +11,7 @@ package io.element.android.features.poll.impl.data
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.poll.impl.PollConstants
 import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.EventId
@@ -52,20 +53,22 @@ class PollRepository(
         question: String,
         answers: List<String>,
         pollKind: PollKind,
-        maxSelections: Int,
     ): Result<Unit> = withTimeline(focusedEventId = existingPollId) { timeline ->
+        // Telement: one answer per vote, in an edited poll too, and texts without the spaces around them, as on Desktop (TL-ROM-021)
+        val trimmedQuestion = question.trim()
+        val trimmedAnswers = answers.map { it.trim() }
         when (existingPollId) {
             null -> timeline.createPoll(
-                question = question,
-                answers = answers,
-                maxSelections = maxSelections,
+                question = trimmedQuestion,
+                answers = trimmedAnswers,
+                maxSelections = PollConstants.DEFAULT_MAX_SELECTIONS,
                 pollKind = pollKind,
             )
             else -> timeline.editPoll(
                 pollStartId = existingPollId,
-                question = question,
-                answers = answers,
-                maxSelections = maxSelections,
+                question = trimmedQuestion,
+                answers = trimmedAnswers,
+                maxSelections = PollConstants.DEFAULT_MAX_SELECTIONS,
                 pollKind = pollKind,
             )
         }

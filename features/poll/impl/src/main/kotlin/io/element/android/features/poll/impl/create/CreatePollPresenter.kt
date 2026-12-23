@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,14 +66,12 @@ class CreatePollPresenter(
             mutableStateOf(initialPoll.answers.toAnswerFields())
         }
         var isDisclosed: Boolean by rememberSaveable { mutableStateOf(initialPoll.isDisclosed) }
-        var maxSelections: Int by rememberSaveable { mutableIntStateOf(initialPoll.maxSelections) }
         val poll: PollFormState by remember {
             derivedStateOf {
                 PollFormState(
                     question = questionState.text.toString(),
                     answers = answerFields.map { it.textFieldState.text.toString() }.toImmutableList(),
                     isDisclosed = isDisclosed,
-                    maxSelections = maxSelections,
                 )
             }
         }
@@ -92,13 +89,11 @@ class CreatePollPresenter(
                         question = it.question,
                         answers = it.answers.map(PollAnswer::text).toImmutableList(),
                         isDisclosed = it.kind.isDisclosed,
-                        maxSelections = it.maxSelections.toInt(),
                     )
                     initialPoll = loadedPoll
                     questionState.setTextAndPlaceCursorAtEnd(loadedPoll.question)
                     answerFields = loadedPoll.answers.toAnswerFields()
                     isDisclosed = loadedPoll.isDisclosed
-                    maxSelections = loadedPoll.maxSelections
                 }.onFailure {
                     trackGetPollFailed(it)
                     navigateUp()
@@ -135,7 +130,6 @@ class CreatePollPresenter(
                             question = poll.question,
                             answers = poll.answers,
                             pollKind = poll.pollKind,
-                            maxSelections = poll.maxSelections,
                         ).onFailure {
                             // Telement: no analytics events for polls, and their errors are only logged (TL-FND-015, TL-FND-016)
                             trackSavePollFailed(it, mode)
@@ -172,14 +166,10 @@ class CreatePollPresenter(
                     val newPoll = currentPoll.withAnswerRemoved(event.index)
                     if (newPoll.answers.size != currentPoll.answers.size) {
                         answerFields = answerFields.filterIndexed { i, _ -> i != event.index }.toImmutableList()
-                        maxSelections = newPoll.maxSelections
                     }
                 }
                 is CreatePollEvent.SetPollKind -> {
                     isDisclosed = event.pollKind.isDisclosed
-                }
-                is CreatePollEvent.SetMaxSelections -> {
-                    maxSelections = event.maxSelections
                 }
                 is CreatePollEvent.NavBack -> {
                     navigateUp()
@@ -209,8 +199,6 @@ class CreatePollPresenter(
             question = questionState,
             answers = immutableAnswers,
             pollKind = poll.pollKind,
-            maxSelections = poll.maxSelections,
-            maxAllowedSelections = poll.answers.size,
             showBackConfirmation = showBackConfirmation,
             showDeleteConfirmation = showDeleteConfirmation,
             eventSink = ::handleEvent,

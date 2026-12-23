@@ -61,8 +61,6 @@ private fun aCreatePollState() = CreatePollState(
         Answer(id = 1, text = TextFieldState(), canDelete = false),
     ),
     pollKind = PollKind.Disclosed,
-    maxSelections = 1,
-    maxAllowedSelections = 2,
     showBackConfirmation = false,
     showDeleteConfirmation = false,
     eventSink = EventsRecorder(expectEvents = false),

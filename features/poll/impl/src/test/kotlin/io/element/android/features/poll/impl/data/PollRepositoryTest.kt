@@ -49,7 +49,6 @@ class PollRepositoryTest {
             question = "A question",
             answers = listOf("Yes", "No"),
             pollKind = PollKind.Disclosed,
-            maxSelections = 1,
         )
 
         assertThat(result.isSuccess).isTrue()
@@ -69,7 +68,6 @@ class PollRepositoryTest {
             question = "A question",
             answers = listOf("Yes", "No"),
             pollKind = PollKind.Disclosed,
-            maxSelections = 1,
         )
 
         assertThat(result.isSuccess).isTrue()
@@ -104,7 +102,6 @@ class PollRepositoryTest {
             question = "A question",
             answers = listOf("Yes", "No"),
             pollKind = PollKind.Disclosed,
-            maxSelections = 1,
         )
 
         assertThat(result.exceptionOrNull()).isEqualTo(error)
@@ -127,8 +124,12 @@ class PollRepositoryTest {
 
     @Test
     fun `given a live timeline, savePoll of a new poll uses the live timeline and does not close it`() = runTest {
+        val maxSelections = mutableListOf<Int>()
         val liveTimeline = aLiveTimeline().apply {
-            createPollLambda = { _, _, _, _ -> Result.success(Unit) }
+            createPollLambda = { _, _, maxSelection, _ ->
+                maxSelections += maxSelection
+                Result.success(Unit)
+            }
         }
         val room = FakeJoinedRoom(liveTimeline = liveTimeline)
         val sut = createPollRepository(room, Timeline.Mode.Live)
@@ -138,11 +139,43 @@ class PollRepositoryTest {
             question = "A question",
             answers = listOf("Yes", "No"),
             pollKind = PollKind.Disclosed,
-            maxSelections = 1,
         )
 
         assertThat(result.isSuccess).isTrue()
+        // Telement: a vote has one answer (TL-ROM-021)
+        assertThat(maxSelections).containsExactly(1)
         assertThat(liveTimeline.closeCounter).isEqualTo(0)
+    }
+
+    @Test
+    fun `savePoll sends the question and the answers without the spaces around them`() = runTest {
+        val sent = mutableListOf<Pair<String, List<String>>>()
+        val liveTimeline = aLiveTimeline().apply {
+            createPollLambda = { question, answers, _, _ ->
+                sent += question to answers
+                Result.success(Unit)
+            }
+        }
+        val focusedTimeline = aFocusedTimeline().apply {
+            editPollLambda = { _, question, answers, _, _ ->
+                sent += question to answers
+                Result.success(Unit)
+            }
+        }
+        val room = FakeJoinedRoom(liveTimeline = liveTimeline, createTimelineResult = { Result.success(focusedTimeline) })
+        val sut = createPollRepository(room, Timeline.Mode.Live)
+
+        listOf(null, AN_EVENT_ID).forEach { existingPollId ->
+            sut.savePoll(
+                existingPollId = existingPollId,
+                question = "Lunch? ",
+                answers = listOf("Pizza ", " Pasta"),
+                pollKind = PollKind.Disclosed,
+            )
+        }
+
+        val expected = "Lunch?" to listOf("Pizza", "Pasta")
+        assertThat(sent).containsExactly(expected, expected)
     }
 
     @Test
@@ -171,7 +204,6 @@ class PollRepositoryTest {
             question = "A question",
             answers = listOf("Yes", "No"),
             pollKind = PollKind.Disclosed,
-            maxSelections = 1,
         )
 
         assertThat(result.isSuccess).isTrue()

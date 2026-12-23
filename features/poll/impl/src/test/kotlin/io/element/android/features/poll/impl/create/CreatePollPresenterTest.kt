@@ -46,7 +46,9 @@ class CreatePollPresenterTest {
 
     private val pollEventId = AN_EVENT_ID
     private var navUpInvocationsCount = 0
-    private val existingPoll = anOngoingPollContent()
+
+    // A poll from before Telement, whose votes may have two answers: saving it makes that one
+    private val existingPoll = anOngoingPollContent().copy(maxSelections = 2u)
     private val timeline = FakeTimeline(
         timelineItems = aPollTimelineItems(mapOf(pollEventId to existingPoll))
     )
@@ -456,8 +458,6 @@ class CreatePollPresenterTest {
             assertThat(question.text.toString()).isEmpty()
             assertThat(answers.toTextAndCanDelete()).isEqualTo(listOf("" to false, "" to false))
             assertThat(pollKind).isEqualTo(PollKind.Disclosed)
-            assertThat(maxSelections).isEqualTo(1)
-            assertThat(maxAllowedSelections).isEqualTo(2)
             assertThat(showBackConfirmation).isFalse()
             assertThat(showDeleteConfirmation).isFalse()
         }
