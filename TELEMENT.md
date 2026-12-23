@@ -82,6 +82,9 @@ and the unit tests of the modules Telement changed.
   merge brings them back, and drop new upstream code that uses them. New files in a deleted folder come back without a
   conflict. The `git rm` above deletes those of Element's CI and release scripts, conflicts included. If the merge had
   no conflicts, it is already committed: then run `git commit --amend -S299E9A450132A28C` after it.
+- When upstream raises the compile SDK, the Android Gradle plugin or the Java version, update the platform, the build
+  tools or the image in `telement/reproducible/` (`Dockerfile`, `tools.sha256`, `platform.xml`). The container has no
+  others, and the build may not download any.
 - Add an entry to the [upstream merge log](#upstream-merge-log) with how the conflicts were resolved and anything
   surprising.
 
@@ -197,8 +200,9 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
     - `telement/appconfig` (`:telement:appconfig`);
     - `telement/features/<name>/{api,impl,test}` (`:telement:features:<name>:…`);
     - `telement/libraries/<name>[/{api,impl,test}]`, such as `telement/libraries/ui-strings`.
-- Folders that aren't Gradle modules, such as `telement/branding/` (icon source and script) and `telement/notes/`
-  (implementation notes), live there too.
+- Folders that aren't Gradle modules, such as `telement/branding/` (icon source and script), `telement/notes/`
+  (implementation notes) and `telement/reproducible/` (release builds in a pinned container, by `build.sh`), live there
+  too.
 - Their Kotlin package root is `dev.hloth.telement`: `dev.hloth.telement.appconfig`,
   `dev.hloth.telement.features.<name>.impl`, `dev.hloth.telement.libraries.<name>`.
 - A Telement file that has to sit inside an upstream module (a test of upstream code, or a class an upstream mechanism
@@ -642,6 +646,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-23 | Every push gets fetch work of its own, appended. Never take `KEEP` for it (element-x-android#8424): it would drop pushes that arrive during a fetch.               | TL-NTF-016                                                        |
 | 2026-12-23 | A push app that can't be set up stays the chosen one and is tried again at every start. It counts as set up once it has an endpoint.                               | TL-NTF-016                                                        |
 | 2026-12-23 | Release builds are unsigned. They carry no list of the app's libraries for Google, so Play Console doesn't warn about old ones.                                    | TL-FND-012                                                        |
+| 2026-12-23 | Release files come from `telement/reproducible/build.sh`, which must give the same ones on every machine. Plain Gradle builds differ, such as in the branch name.  | TL-FND-012                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

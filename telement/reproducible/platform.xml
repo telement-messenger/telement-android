@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  ~ Copyright 2026 Viktor Shchelochkov
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<!-- What sdkmanager writes for the platform, without the license text -->
+<common:repository xmlns:common="http://schemas.android.com/repository/android/common/02" xmlns:sdk="http://schemas.android.com/sdk/android/repo/repository2/03">
+    <localPackage path="platforms;android-37.1" obsolete="false">
+        <type-details xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="sdk:platformDetailsType">
+            <api-level>37.1</api-level>
+            <codename></codename>
+            <extension-level>23</extension-level>
+            <base-extension>true</base-extension>
+            <layoutlib api="15"/>
+        </type-details>
+        <revision><major>1</major></revision>
+        <display-name>Android SDK Platform 37.1</display-name>
+    </localPackage>
+</common:repository>
