@@ -145,6 +145,16 @@ class MainActivity : NodeActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        appBindings.appNavigationStateService().onMainScreenVisibilityChanged(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        appBindings.appNavigationStateService().onMainScreenVisibilityChanged(false)
+    }
+
     override fun onPause() {
         super.onPause()
         Timber.tag(loggerTag.value).d("onPause")

@@ -11,6 +11,7 @@ package io.element.android.libraries.push.impl.notifications
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import io.element.android.features.lockscreen.api.LockScreenLockState
 import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClientProvider
@@ -39,6 +40,8 @@ import io.element.android.services.appnavstate.api.currentRoomId
 import io.element.android.services.appnavstate.api.currentSessionId
 import io.element.android.services.appnavstate.api.currentThreadId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -74,8 +77,9 @@ class DefaultNotificationDrawerManager(
     init {
         // Observe application state
         coroutineScope.launch {
-            appNavigationStateService.appNavigationState
-                .collect { onAppNavigationStateChange(it.navigationState) }
+            combine(appNavigationStateService.appNavigationState, lockScreenService.lockState) { state, lockState -> state.seenWhen(lockState) }
+                .filterNotNull()
+                .collect { onAppNavigationStateChange(it) }
         }
         sessionObserver.addListener(sessionListener)
     }
@@ -113,7 +117,8 @@ class DefaultNotificationDrawerManager(
     }
 
     suspend fun onNotifiableEventsReceived(notifiableEvents: List<NotifiableEvent>) {
-        val eventsToNotify = notifiableEvents.filter { !appNavigationStateService.appNavigationState.value.shouldIgnoreEvent(it) }
+        val navigationState = appNavigationStateService.appNavigationState.value.seenWhen(lockScreenService.lockState.value)
+        val eventsToNotify = notifiableEvents.filter { navigationState?.shouldIgnoreEvent(it) != true }
         renderEvents(eventsToNotify)
     }
 
@@ -275,12 +280,16 @@ class DefaultNotificationDrawerManager(
     }
 }
 
+/** Where the user is, or null while a call, the PIN or another app covers the main screen: what is behind it isn't seen (TL-NTF-001). */
+private fun AppNavigationState.seenWhen(lockState: LockScreenLockState): NavigationState? {
+    return navigationState.takeIf { isInForeground && lockState == LockScreenLockState.Unlocked }
+}
+
 /**
  * Used to check if a notifiableEvent should be ignored based on the current application navigation state.
  */
-private fun AppNavigationState.shouldIgnoreEvent(event: NotifiableEvent): Boolean {
-    if (!isInForeground) return false
-    return navigationState.currentSessionId() == event.sessionId &&
+private fun NavigationState.shouldIgnoreEvent(event: NotifiableEvent): Boolean {
+    return currentSessionId() == event.sessionId &&
         when (event) {
             is NotifiableRingingCallEvent -> {
                 // Never ignore ringing call notifications
@@ -289,15 +298,15 @@ private fun AppNavigationState.shouldIgnoreEvent(event: NotifiableEvent): Boolea
             }
             is FallbackNotifiableEvent -> {
                 // Ignore if the room list is currently displayed
-                navigationState is NavigationState.Session
+                this is NavigationState.Session
             }
             is InviteNotifiableEvent,
             is SimpleNotifiableEvent -> {
-                event.roomId == navigationState.currentRoomId()
+                event.roomId == currentRoomId()
             }
             is NotifiableMessageEvent -> {
-                event.roomId == navigationState.currentRoomId() &&
-                    event.threadId == navigationState.currentThreadId()
+                event.roomId == currentRoomId() &&
+                    event.threadId == currentThreadId()
             }
         }
 }

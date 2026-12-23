@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID_2
+import io.element.android.services.appnavstate.api.AppNavigationState
 import io.element.android.services.appnavstate.api.AppNavigationStateService
 import io.element.android.services.appnavstate.api.NavigationState
 import io.element.android.services.appnavstate.test.A_ROOM_OWNER
@@ -23,6 +24,7 @@ import io.element.android.services.appnavstate.test.A_THREAD_OWNER
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -208,6 +210,21 @@ class DefaultNavigationStateServiceTest {
         service.navigateToThread()
         service.onLeavingSession(A_SESSION_OWNER)
         assertThat(service.appNavigationState.first().navigationState).isEqualTo(navigationStateThread)
+    }
+
+    // Telement: a call's screen brings the app to the foreground without showing the chat (TL-NTF-001)
+    @Test
+    fun `the main screen's visibility changes at once, and not with the app's`() = runTest {
+        val appForegroundStateService = FakeAppForegroundStateService(initialForegroundValue = false)
+        val service = DefaultAppNavigationStateService(appForegroundStateService, backgroundScope)
+        service.navigateToRoom()
+        appForegroundStateService.isInForeground.value = true
+        runCurrent()
+        assertThat(service.appNavigationState.value.isInForeground).isFalse()
+        service.onMainScreenVisibilityChanged(true)
+        assertThat(service.appNavigationState.value).isEqualTo(AppNavigationState(navigationStateRoom, isInForeground = true))
+        service.onMainScreenVisibilityChanged(false)
+        assertThat(service.appNavigationState.value.isInForeground).isFalse()
     }
 
     private fun AppNavigationStateService.reset() {

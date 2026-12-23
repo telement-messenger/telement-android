@@ -20,6 +20,7 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.matrix.api.platform.InitPlatformService
 import io.element.android.libraries.matrix.api.tracing.TracingService
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.services.appnavstate.api.AppNavigationStateService
 
 @ContributesTo(AppScope::class)
 interface AppBindings {
@@ -40,6 +41,8 @@ interface AppBindings {
     fun featureFlagService(): FeatureFlagService
 
     fun buildMeta(): BuildMeta
+
+    fun appNavigationStateService(): AppNavigationStateService // Telement: whether the main screen is visible (TL-NTF-001)
 
     /** For `ElementXApplication`, which the native call screen asks for its host. */
     fun nativeCallScreenHost(): NativeCallScreenHost

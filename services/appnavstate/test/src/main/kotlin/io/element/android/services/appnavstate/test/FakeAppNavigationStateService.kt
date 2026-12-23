@@ -30,6 +30,8 @@ class FakeAppNavigationStateService(
         _appNavigationState.value = state
     }
 
+    override fun onMainScreenVisibilityChanged(isVisible: Boolean) = Unit // Telement: TL-NTF-001
+
     override fun onNavigateToSession(owner: String, sessionId: SessionId) = Unit
     override fun onLeavingSession(owner: String) = Unit
 

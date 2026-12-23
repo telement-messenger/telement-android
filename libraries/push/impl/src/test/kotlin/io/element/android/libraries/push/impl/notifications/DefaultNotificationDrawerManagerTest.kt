@@ -12,6 +12,7 @@ import android.app.Notification
 import android.service.notification.StatusBarNotification
 import com.google.common.truth.Truth.assertThat
 import io.element.android.appconfig.NotificationConfig
+import io.element.android.features.lockscreen.api.LockScreenLockState
 import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.features.lockscreen.test.FakeLockScreenService
 import io.element.android.libraries.matrix.api.core.EventId
@@ -833,7 +834,7 @@ fun TestScope.createDefaultNotificationDrawerManager(
     matrixClientProvider: FakeMatrixClientProvider = FakeMatrixClientProvider(),
     sessionStore: SessionStore = InMemorySessionStore(),
     sessionObserver: SessionObserver = FakeSessionObserver(),
-    lockScreenService: LockScreenService = FakeLockScreenService(),
+    lockScreenService: LockScreenService = FakeLockScreenService().apply { setLockState(LockScreenLockState.Unlocked) },
 ): DefaultNotificationDrawerManager {
     return DefaultNotificationDrawerManager(
         notificationDisplayer = notificationDisplayer,

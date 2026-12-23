@@ -24,6 +24,13 @@ interface AppNavigationStateService {
     val appNavigationState: StateFlow<AppNavigationState>
 
     /**
+     * Tells whether the main screen is visible. Other screens of the app, such as an incoming call's, can be in the foreground without it.
+     *
+     * @param isVisible true from the main activity's start to its stop.
+     */
+    fun onMainScreenVisibilityChanged(isVisible: Boolean) // Telement: a chat behind a call isn't seen (TL-NTF-001)
+
+    /**
      * Pushes a session onto the navigation state.
      *
      * @param owner identifies the navigation node reporting this, so that a later leave call can be matched to it.

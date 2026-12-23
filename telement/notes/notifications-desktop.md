@@ -21,6 +21,9 @@ Priority: P1
   is alone. Element X cancelled it whenever a push brought nothing but an event that can't be shown. With an app PIN
   that also hid what was shown before the PIN was set; the general notification takes those messages and invites over
   now.
+- Android: a chat counts as seen only while the main screen shows it (`AppNavigationState.isInForeground`, set by
+  `MainActivity`) and the app is unlocked. Element X went by the process, which an incoming call's screen brings to the
+  foreground, so a call closed the notification of the chat last open, unread.
 - "Show message" off: keep only the title, as Desktop does. Lock-screen privacy comes on top: iOS
   `hiddenPreviewsBodyPlaceholder`, Android `VISIBILITY_PRIVATE` with a public version.
 - Permission: Android 13+ needs the `POST_NOTIFICATIONS` runtime permission and iOS `requestAuthorization` with

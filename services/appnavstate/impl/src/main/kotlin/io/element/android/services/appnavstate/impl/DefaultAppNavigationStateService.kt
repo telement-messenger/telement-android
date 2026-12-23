@@ -42,7 +42,7 @@ class DefaultAppNavigationStateService(
     private val state = MutableStateFlow(
         AppNavigationState(
             navigationState = NavigationState.Root,
-            isInForeground = true,
+            isInForeground = false,
         )
     )
     override val appNavigationState: StateFlow<AppNavigationState> = state
@@ -50,10 +50,12 @@ class DefaultAppNavigationStateService(
     init {
         coroutineScope.launch {
             appForegroundStateService.startObservingForeground()
-            appForegroundStateService.isInForeground.collect { isInForeground ->
-                state.getAndUpdate { it.copy(isInForeground = isInForeground) }
-            }
         }
+    }
+
+    // Telement: not collected from a flow, so that it changes together with what closing the screen does to the navigation state (TL-NTF-001)
+    override fun onMainScreenVisibilityChanged(isVisible: Boolean) {
+        state.getAndUpdate { it.copy(isInForeground = isVisible) }
     }
 
     override fun onNavigateToSession(owner: String, sessionId: SessionId) {

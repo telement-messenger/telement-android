@@ -9,9 +9,9 @@
 package io.element.android.services.appnavstate.api
 
 /**
- * A wrapper for the current navigation state of the app, along with its foreground/background state.
+ * A wrapper for the current navigation state of the app, along with whether the main screen, which it describes, is visible.
  */
 data class AppNavigationState(
     val navigationState: NavigationState,
-    val isInForeground: Boolean,
+    val isInForeground: Boolean, // Telement: false while a call's screen or the PIN covers the main one (TL-NTF-001)
 )
