@@ -81,6 +81,7 @@ class KonsistPreviewTest {
     private val previewNameExceptions = listOf(
         "AsyncIndicatorFailurePreview",
         "AsyncIndicatorLoadingPreview",
+        "AttachmentsBottomSheetInThreadPreview", // Telement: without a poll (TL-ROM-021)
         "AvatarPickerSizesPreview",
         "AvatarPickerViewPreview",
         "AvatarPickerViewRtlPreview",

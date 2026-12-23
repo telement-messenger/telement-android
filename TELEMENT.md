@@ -478,7 +478,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `GalleryMediaUploadHandlerImpl.kt`.
 - TL-ROM-021: the number of votes allowed per person when creating a poll, and voting for several answers, with its
   checkboxes. A vote has one answer whatever the poll allows, also in an older poll that is edited; other people's votes
-  with several answers still count.
+  with several answers still count. Starting a poll in a thread is gone too; polls already in one can still be edited.
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and

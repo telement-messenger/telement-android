@@ -132,14 +132,17 @@ private fun AttachmentSourcePickerMenu(
                 content = { Text(stringResource(R.string.screen_room_attachment_source_location)) },
             )
         }
-        ListItem(
-            onClick = {
-                state.eventSink(MessageComposerEvent.PickAttachmentSource.Poll)
-                onCreatePollClick()
-            },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Polls())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_poll)) },
-        )
+        // Telement: polls aren't started in threads (TL-ROM-021)
+        if (!state.isInThreadTimeline) {
+            ListItem(
+                onClick = {
+                    state.eventSink(MessageComposerEvent.PickAttachmentSource.Poll)
+                    onCreatePollClick()
+                },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Polls())),
+                content = { Text(stringResource(R.string.screen_room_attachment_source_poll)) },
+            )
+        }
         if (enableTextFormatting) {
             ListItem(
                 onClick = { state.eventSink(MessageComposerEvent.ToggleTextFormatting(enabled = true)) },
@@ -155,6 +158,21 @@ private fun AttachmentSourcePickerMenu(
 internal fun AttachmentsBottomSheetPreview() = ElementPreview(fillMaxSize = true) {
     AttachmentsBottomSheet(
         state = aMessageComposerState(
+            canShareLocation = true,
+            showAttachmentSourcePicker = true,
+        ),
+        onSendLocationClick = {},
+        onCreatePollClick = {},
+        enableTextFormatting = true,
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun AttachmentsBottomSheetInThreadPreview() = ElementPreview(fillMaxSize = true) {
+    AttachmentsBottomSheet(
+        state = aMessageComposerState(
+            isInThreadTimeline = true,
             canShareLocation = true,
             showAttachmentSourcePicker = true,
         ),
