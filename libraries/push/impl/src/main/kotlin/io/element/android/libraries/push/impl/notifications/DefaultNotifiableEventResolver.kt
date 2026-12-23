@@ -35,23 +35,11 @@ import io.element.android.libraries.matrix.api.media.getMediaPreviewValue
 import io.element.android.libraries.matrix.api.media.isPreviewEnabled
 import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.NotificationData
-import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.room.join.JoinRule
-import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
-import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
-import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.push.impl.R
 import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
@@ -92,11 +80,10 @@ class DefaultNotifiableEventResolver(
     private val matrixClientProvider: MatrixClientProvider,
     private val notificationMediaRepoFactory: NotificationMediaRepo.Factory,
     @ApplicationContext private val context: Context,
-    private val permalinkParser: PermalinkParser,
     private val callNotificationEventResolver: CallNotificationEventResolver,
     private val fallbackNotificationFactory: FallbackNotificationFactory,
     private val featureFlagService: FeatureFlagService,
-    private val notificationText: NotificationText, // Telement: some events are named as the chat list names them (TL-NTF-001)
+    private val notificationText: NotificationText, // Telement: the text of messages and stickers (TL-NTF-001)
 ) : NotifiableEventResolver {
     override suspend fun resolveEvents(
         sessionId: SessionId,
@@ -161,11 +148,7 @@ class DefaultNotifiableEventResolver(
                         .w("No image uri returned for message with an image and previews enabled. Something went wrong.")
                 }
 
-                val messageBody = notificationText.shortName(rawEvent) ?: descriptionFromMessageContent(
-                    content = content,
-                    senderDisambiguatedDisplayName = senderDisambiguatedDisplayName,
-                    hasImageUri = imageUriString != null,
-                )
+                val messageBody = notificationText.ofMessage(content.messageType, rawEvent, showsPicture = imageUriString != null)
                 val notifiableMessageEvent = buildNotifiableMessageEvent(
                     sessionId = userId,
                     senderId = content.senderId,
@@ -389,31 +372,6 @@ class DefaultNotifiableEventResolver(
                 Timber.tag(loggerTag.value).d("Ignoring notification for state event ${content.javaClass.simpleName}")
                 throw NotificationResolverException.EventFilteredOut
             }
-        }
-    }
-
-    private fun descriptionFromMessageContent(
-        content: NotificationContent.MessageLike.RoomMessage,
-        senderDisambiguatedDisplayName: String,
-        hasImageUri: Boolean,
-    ): String? {
-        return when (val messageType = content.messageType) {
-            is AudioMessageType -> messageType.bestDescription
-            is VoiceMessageType -> stringProvider.getString(CommonStrings.common_voice_message)
-            is EmoteMessageType -> "* $senderDisambiguatedDisplayName ${messageType.body}"
-            is FileMessageType -> messageType.bestDescription
-            is ImageMessageType -> if (hasImageUri) {
-                messageType.caption
-            } else {
-                messageType.bestDescription
-            }
-            is StickerMessageType -> messageType.bestDescription
-            is NoticeMessageType -> messageType.body
-            is TextMessageType -> messageType.toPlainText(permalinkParser = permalinkParser)
-            is VideoMessageType -> messageType.bestDescription
-            is LocationMessageType -> messageType.body
-            is GalleryMessageType -> messageType.body
-            is OtherMessageType -> messageType.body
         }
     }
 

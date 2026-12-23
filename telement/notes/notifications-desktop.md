@@ -9,7 +9,10 @@ Priority: P1
   circle flag: ruma reads only `org.interferolog.circle`, so also read `m.circle` from the raw JSON (research §2).
 - Android: `NotificationData.rawEvent` is the event's JSON as it arrived, decrypted (`NotificationItem.raw_event`), from
   which `NotificationText` names stickers, round video messages and verification requests. Upstream showed no
-  notification for a sticker at all.
+  notification for a sticker at all. Other text comes from it too: the SDK's sanitizer keeps `data-mx-spoiler` on
+  `span` only, and the SDK gives no HTML for unknown message types. The SDK strips the reply fallback from text,
+  notices and emotes that reply outside a thread, any `> ` lines at the start included, so `NotificationText` takes the
+  plain body from the JSON and strips only a real fallback.
 - iOS: `UNMutableNotificationContent` with `threadIdentifier` set to the room ID so each chat's notifications group,
   and a communication notification (donate an `INSendMessageIntent` in the extension) to show the sender's avatar as
   Desktop's icon does. Android: `NotificationCompat.MessagingStyle` with a `Person` per sender (avatar as its icon),

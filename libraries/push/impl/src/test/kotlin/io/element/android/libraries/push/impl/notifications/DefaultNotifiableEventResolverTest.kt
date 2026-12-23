@@ -372,7 +372,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
         val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
         val expectedResult = ResolvedPushEvent.Event(
-            aNotifiableMessageEvent(body = "Location")
+            aNotifiableMessageEvent(body = "Shared their location")
         )
         assertThat(result.getEvent(request)).isEqualTo(Result.success(expectedResult))
     }
@@ -416,7 +416,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
         val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
         val expectedResult = ResolvedPushEvent.Event(
-            aNotifiableMessageEvent(body = "* Bob is happy")
+            aNotifiableMessageEvent(body = "is happy")
         )
         assertThat(result.getEvent(request)).isEqualTo(Result.success(expectedResult))
     }
@@ -1103,13 +1103,16 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
             matrixClientProvider = matrixClientProvider,
             notificationMediaRepoFactory = notificationMediaRepoFactory,
             context = context,
-            permalinkParser = FakePermalinkParser(),
             callNotificationEventResolver = callNotificationEventResolver,
             fallbackNotificationFactory = FallbackNotificationFactory(
                 clock = FakeSystemClock(),
             ),
             featureFlagService = FakeFeatureFlagService(),
-            notificationText = NotificationText(EventShortName(AndroidStringProvider(context.resources))),
+            notificationText = NotificationText(
+                stringProvider = AndroidStringProvider(context.resources),
+                permalinkParser = FakePermalinkParser(),
+                eventShortName = EventShortName(AndroidStringProvider(context.resources)),
+            ),
         )
     }
 }
