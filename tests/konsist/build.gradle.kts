@@ -36,4 +36,7 @@ tasks.withType<Test>().configureEach {
 
     val isNotCheckTask = gradle.startParameter.taskNames.any { it.contains("check", ignoreCase = true).not() }
     outputs.upToDateWhen { isNotCheckTask }
+
+    // Telement: TelementModulesTest reads .github, so it has to run again when a merge changes only that
+    inputs.files(isolated.rootProject.projectDirectory.dir(".github").asFileTree)
 }

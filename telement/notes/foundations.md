@@ -242,7 +242,8 @@ Priority: P1
 
 Priority: P2
 
-- Port repositories need the same `.forgejo/workflows/` guard against Element X's GitHub workflows.
+- Port repositories need the same `.forgejo/workflows/` guard against Element X's GitHub workflows. They also delete
+  Element X's `.github/`, which a GitHub mirror would run, and have a test that fails when a merge brings it back.
 - Android builds run on Telement's Linux CI machines; iOS builds and signing need macOS, which they don't offer, so iOS
   releases are built on a Mac or on rented macOS runners.
 - Decide where store signing keys live; Telement's update signing key is never in CI.

@@ -12,6 +12,7 @@ import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.verify.assertTrue
 import org.junit.Test
+import java.io.File
 
 class TelementModulesTest {
     private val telementHeader = """
@@ -58,6 +59,12 @@ class TelementModulesTest {
             .assertTrue {
                 "telement" in it.packagee?.name.orEmpty().split('.')
             }
+    }
+
+    @Test
+    fun `the GitHub mirror has no files but Telement's to run`() {
+        val files = File(Konsist.projectRootPath, ".github").walk().filter { it.isFile }.map { it.name }.toList()
+        assertThat(files).isEmpty()
     }
 
     private fun KoFileDeclaration.isInTelementModule() = moduleName.startsWith("telement/")

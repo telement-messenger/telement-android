@@ -128,7 +128,7 @@ Some separate commands can also be run, see below.
 </pre>
 
 `detektFull` runs detekt with type resolution, which requires compiling the code. `./gradlew detekt` is faster but silently skips the rules
-requiring type resolution, so the CI can report more issues.
+requiring type resolution.
 
 #### ktlint
 
@@ -155,7 +155,8 @@ So everytime the toc should be updated, just run
 
 and commit the changes.
 
-The CI will check that markdown files are up to date by running
+<!-- Telement: no CI checks this or records screenshots -->
+Check that markdown files are up to date by running
 
 <pre>
 ./gradlew checkDocs
@@ -205,7 +206,7 @@ internal fun PinIconPreview() = ElementPreview {
 }
 ```
 
-This will allow to preview the composable in both light and dark mode in Android Studio. This will also automatically add UI tests. The GitHub action [Record screenshots](https://github.com/element-hq/element-x-android/actions/workflows/recordScreenshots.yml) has to be run to record the new screenshots. The PR reviewer can trigger this for you if you're not part of the core team.
+This will allow to preview the composable in both light and dark mode in Android Studio. This will also automatically add UI tests.
 
 ### Authors
 

@@ -100,8 +100,6 @@ fun Project.configureCommonQualityChecks() {
         verbose = true
         reporters {
             reporter(ReporterType.PLAIN)
-            // To have XML report for the CI to annotate the PR, see .github/workflows/quality.yml
-            reporter(ReporterType.CHECKSTYLE)
         }
         val generatedPath = "${layout.buildDirectory.asFile.get()}/generated/"
         filter {
@@ -131,32 +129,15 @@ fun Project.configureCommonQualityChecks() {
  */
 fun Project.configureCompileOptions() {
     val allWarningsAsErrors = providers.gradleProperty("allWarningsAsErrors").orNull == "true"
-    val composeCompilerReports = providers.gradleProperty("composeCompilerReports").orNull == "true"
-    val composeCompilerMetrics = providers.gradleProperty("composeCompilerMetrics").orNull == "true"
-    val composeCompilerOutputDir = layout.buildDirectory.dir("compose_compiler")
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             // Warnings are potential errors, so stop ignoring them
-            // This is disabled by default, but the CI will enforce this.
             // You can override by passing `-PallWarningsAsErrors=true` in the command line
             // Or add a line with "allWarningsAsErrors=true" in your ~/.gradle/gradle.properties file
             this.allWarningsAsErrors = allWarningsAsErrors
 
             // Uncomment to suppress Compose Kotlin compiler compatibility warning
 //            freeCompilerArgs.addAll(listOf("-P", "plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=true"))
-
-            if (composeCompilerReports) {
-                freeCompilerArgs.addAll(
-                    "-P",
-                    "plugin:androidx.compose.compiler.plugins.kotlin:reportsDestination=" + composeCompilerOutputDir.get().asFile.absolutePath,
-                )
-            }
-            if (composeCompilerMetrics) {
-                freeCompilerArgs.addAll(
-                    "-P",
-                    "plugin:androidx.compose.compiler.plugins.kotlin:metricsDestination=" + composeCompilerOutputDir.get().asFile.absolutePath,
-                )
-            }
         }
     }
 }

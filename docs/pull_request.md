@@ -14,9 +14,6 @@
       * [Re-request PR review](#re-request-pr-review)
       * [When create split PR?](#when-create-split-pr)
       * [Avoid fixing other unrelated issue in a big PR](#avoid-fixing-other-unrelated-issue-in-a-big-pr)
-    * [Bots](#bots)
-      * [Renovate](#renovate)
-      * [Gradle wrapper](#gradle-wrapper)
 * [Reviewing PR](#reviewing-pr)
   * [Who can review pull requests?](#who-can-review-pull-requests)
   * [What to have in mind when reviewing a PR](#what-to-have-in-mind-when-reviewing-a-pr)
@@ -130,28 +127,6 @@ It will have the advantage to be reviewed and merged faster, and not interfere w
 
 It's also applicable for code rework (such as renaming for instance), or code formatting. Sometimes, it is more efficient to extract that work to a dedicated PR, and rebase your branch once this "rework" PR has been merged.
 
-#### Bots
-
-Some bots can create PR, but they still have to be reviewed by the team
-
-##### Renovate
-
-Renovate is a tool which maintain all our external dependencies up to date. A dedicated PR is created for each new available release for one of our external dependencies.
-
-To review such PR, you have to
- - **IMPORTANT** check the diff files (as always).
- - Check the release note. Some existing bugs in Element project may be fixed by the upgrade
- - Make sure that the CI is happy
- - If the code does not compile (API break for instance), you have to checkout the branch and push new commits
- - Do some smoke test, depending of the library which has been upgraded
-
-For some reasons (like for instance a change in package declaration) the tool sometimes does not upgrade some dependencies. In this case, and when detected, the upgrade has to be done manually.
-
-##### Gradle wrapper
-
-`Update Gradle Wrapper` is a tool which can create PR to upgrade our gradle.properties file.
-Review such PR is the same recipe than for PR from Dependabot
-
 ## Reviewing PR
 
 ### Who can review pull requests?
@@ -246,7 +221,6 @@ It is up to the person who has merged the PR to go to the (closed) issue(s) and 
 ### Merge conflict
 
 It's up to the submitter to handle merge conflict. Sometimes, they can be fixed directly from GitHub, sometimes this is not possible. The branch can be rebased on `develop`, or the `develop` branch can be merged on the branch, it's up to the submitter to decide what is best.
-Keep in mind that Github Actions are not run in case of conflict.
 
 ### When and who can merge PR
 

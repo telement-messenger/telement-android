@@ -14,7 +14,6 @@
 
 - Screenshot tests are tests which record the content of a rendered screen and verify subsequent runs to check if the screen renders differently.
 - Element X uses [Paparazzi](https://github.com/cashapp/paparazzi) to render, record and verify Composables. All internal/public Composable Preview will be used for screenshot tests, thanks to the usage of [ComposablePreviewScanner](https://github.com/sergio-sastre/ComposablePreviewScanner).
-- The screenshot verification occurs on every pull request as part of the `tests.yml` workflow.
 
 ## Setup
 
@@ -29,12 +28,6 @@ git lfs install --local
 If installed correctly, `git push` and `git pull` will now include LFS content.
 
 ## Recording
-
-Recording of screenshots is done by triggering the GitHub action [Record screenshots](https://github.com/element-hq/element-x-android/actions/workflows/recordScreenshots.yml), to avoid differences of generated binary files (png images) depending on developers' environment.
-
-So basically, you will create a branch, do some commits with your work on it, then push your branch, trigger the GitHub action to record the screenshots (only if you think preview may have changed), and finally create a pull request. The GitHub action will record the screenshots and commit the changes to the branch.
-
-You can still record the screenshots locally, but please do not commit the changes.
 
 To record the screenshot locally, run the following command:
 
@@ -64,4 +57,4 @@ In the case of failure, Paparazzi will generate images in `:tests:uitests/build/
 
 - Creating Previewable Composable will automatically creates new screenshot tests.
 - After creating the new test, record and commit the newly rendered screens.
-- `./tools/git/validate_lfs.sh` can be run to ensure everything is working correctly with Git LFS, the CI also runs this check.
+- `./tools/git/validate_lfs.sh` can be run to ensure everything is working correctly with Git LFS. <!-- Telement: no CI runs this check -->

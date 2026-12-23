@@ -213,8 +213,8 @@ Priority: P1
       with Telement's own project (BUILDING.md). Its gateway `https://matrix.org/_matrix/push/v1/notify` stays until
       Telement's gateway replaces it (TL-NTF-016);
     - Firebase App Distribution, to which nightly builds are uploaded (`app/build.gradle.kts`), and Diawi
-      (`i.diawi.com`), to which upstream's `.github/workflows/build.yml` uploads pull request builds through
-      `tools/diawi/`; delete both, and keep upstream's GitHub workflows from running;
+      (`i.diawi.com`), to which upstream's GitHub workflows upload pull request builds through `tools/diawi/`; delete
+      both, and those workflows;
     - PostHog (`posthog.element.io`, `posthog.element.dev`), rageshake upload (`rageshakes.element.io`) and Sentry,
       with the build's R8 mapping upload to `https://sentry.tools.element.io` (TL-FND-015 to TL-FND-017);
     - the Element Pro probe of `<server>/.well-known/element/element.json`, from the server picker and from sign-in QR

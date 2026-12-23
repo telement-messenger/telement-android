@@ -8,7 +8,6 @@ To setup, please refer at [https://maestro.mobile.dev](https://maestro.mobile.de
 * [Run test](#run-test)
   * [Output](#output)
 * [Write test](#write-test)
-* [CI](#ci)
 * [iOS](#ios)
 * [Future](#future)
 
@@ -62,19 +61,6 @@ Some tips to write robust tests:
 - Text selectors are regexes, so escape special characters such as `?`.
 - Prefer ids (test tags, see `TestTags.kt`) to texts when available, for instance `dialog-positive` for the positive button of a dialog.
 - When asserting that some content has been sent, use a unique value (see `output.runId` in `timeline.yaml`), so that some content sent by a previous run cannot satisfy the assertion.
-
-## CI
-
-The CI is running the Maestro test suite using the workflow `.github/workflows/maestro-local.yml`, on each pull request opened from the main repository and on demand. The workflow:
-
-- builds the `gplayDebug` APK;
-- starts an Android emulator, installs the APK and runs `.maestro/allTests.yaml` using the script `.github/workflows/scripts/maestro/maestro-local-with-screen-recording.sh`, which also records the screen and the logcat of the Rust SDK;
-- ends all the remaining sessions of the test account using `tools/mas/delete_all_sessions.py`;
-- uploads the Maestro logs and screenshots, the screen recordings and the logcat as the `test-results` artifact. In case of failure, the end of the Maestro log is also added to the summary of the run.
-
-Only one run can happen at a time, since all the runs use the same test accounts.
-
-The test account is `@maestroelement:matrix.org`. It contains a room `MyRoom` to be able to run the Maestro test suite. The GitHub secrets `MATRIX_MAESTRO_ACCOUNT_PASSWORD` and `MATRIX_MAESTRO_ACCOUNT_RECOVERY_KEY` contain its password and its recovery key. The invitees are `@maestroelement2:matrix.org` and `@maestroelement3:matrix.org`.
 
 ## iOS
 

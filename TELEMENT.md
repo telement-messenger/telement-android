@@ -67,6 +67,8 @@ git fetch upstream --tags
 git switch main
 git merge-tree --write-tree --name-only main vX.Y.Z   # preview conflicting files; changes nothing
 git merge --no-ff -S299E9A450132A28C -m "Merge upstream vX.Y.Z" vX.Y.Z
+git rm -rf --ignore-unmatch .github CODEOWNERS docs/continuous_integration.md docs/installing_from_ci.md \
+    tools/compose tools/dependencies/checkDependencies.py tools/mas tools/sas tools/test
 ```
 
 Then build and test as [BUILDING.md](./BUILDING.md) describes: `:app:assembleGplayDebug`, `:tests:konsist:test`
@@ -76,7 +78,9 @@ and the unit tests of the modules Telement changed.
 - Take upstream's version of every `localazy.xml`, and the screenshot baselines of screens Telement doesn't change.
 - Keep Telement's `README.md`, and Telement's icons (run `telement/branding/generate-icons.sh` again).
 - Files Telement deleted stay deleted (see [Removed from upstream](#removed-from-upstream)); delete them again if the
-  merge brings them back, and drop new upstream code that uses them.
+  merge brings them back, and drop new upstream code that uses them. New files in a deleted folder come back without a
+  conflict. The `git rm` above deletes those of Element's CI, conflicts included. If the merge had no conflicts, it is
+  already committed: then run `git commit --amend -S299E9A450132A28C` after it.
 - Add an entry to the [upstream merge log](#upstream-merge-log) with how the conflicts were resolved and anything
   surprising.
 
@@ -93,6 +97,9 @@ Paparazzi baselines (`tests/uitests/src/test/snapshots/images`), Compound's scre
 assets are in Git LFS (`.gitattributes`). The Telement server holds only the current tree's LFS objects, not those of
 upstream's older history, which this clone doesn't have either. `.lfsconfig` sets `lfs.allowincompletepush`, so a push
 of commits whose history references LFS objects missing locally doesn't fail.
+
+Before a commit that adds LFS files goes to git.hloth.dev, run `git lfs push` to the GitHub mirror with the owner's
+login. The mirror's SSH key can't carry LFS files, and GitHub refuses a push whose LFS files it lacks.
 
 ## Commits, tags and upstream contributions
 
@@ -154,8 +161,9 @@ of commits whose history references LFS objects missing locally doesn't fail.
   even an empty one. `.forgejo/workflows/.gitkeep` keeps that directory present, so upstream's GitHub workflows (with
   Element's secrets, Codecov, Sentry, Firebase App Distribution and Localazy) never run on git.hloth.dev
   ([TL-FND-014](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-014-ci-on-forgejo)).
-  `.github/` stays as upstream has it, except for `dependabot.yml`, which GitHub would run on the mirror even with
-  Actions turned off.
+  Element's `.github/` is deleted, as the GitHub mirror would run it. A merge can bring new files into it without a
+  conflict; `TelementModulesTest` fails until they are deleted.
+- The GitHub mirror is `telement-messenger/telement-android`, a standalone repository with Actions off for now.
 - Telement has no workflows yet; add them (`*.yml`) next to the `.gitkeep`. Every run costs money, so build and test
   locally before pushing.
 
@@ -468,8 +476,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   to the English ones (owner, 2026-12-19), which Element's CI generated after each Localazy sync. Deleted: `screenshots/`
   with its `.gitattributes` entry, `tools/test/generateAllScreenshots.py`, `tools/test/generateWorldScreenshots.py`
   (which only ran it) and the Element X Android Gallery section of `CONTRIBUTING.md`.
-- TL-FND-014: Element's Dependabot settings, with which GitHub would push branches to the mirror. Deleted file:
-  `.github/dependabot.yml`.
+- TL-FND-014: Element's GitHub files, which the GitHub mirror would run, Dependabot's settings even with Actions turned
+  off, and what only Element's CI and Renovate used: ktlint's Checkstyle report, the `composeCompilerReports` and
+  `composeCompilerMetrics` Gradle properties, the `ktlint-cli` version catalog entry, and what `AGENTS.md`,
+  `CONTRIBUTING.md`, `.maestro/README.md` and `docs/` say about them. Deleted: `.github/`, `CODEOWNERS`,
+  `docs/continuous_integration.md`, `docs/installing_from_ci.md`, `tools/compose/`,
+  `tools/dependencies/checkDependencies.py`, `tools/mas/`, `tools/sas/`, `tools/test/`.
 
 ## Known gaps
 
