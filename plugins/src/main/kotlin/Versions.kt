@@ -61,7 +61,6 @@ object Versions {
 
     /**
      * Compile SDK version. Must be updated when a new Android version is released.
-     * When updating COMPILE_SDK, please also update BUILD_TOOLS_VERSION.
      */
     const val COMPILE_SDK = 37
 
@@ -69,13 +68,6 @@ object Versions {
      * Compile SDK minor version. Some AndroidX libraries require a minimum minor API level.
      */
     const val COMPILE_SDK_MINOR = 1
-
-    /**
-     * Build tools version. Must be kept in sync with COMPILE_SDK.
-     * The value is used by the release script.
-     */
-    @Suppress("unused")
-    private const val BUILD_TOOLS_VERSION = "37.0.0"
 
     /**
      * Target SDK version. Should be kept up to date with COMPILE_SDK.
@@ -101,6 +93,5 @@ object Versions {
         require(versionMonth in 1..12) { "versionMonth must be in [1,12]" }
         require(versionReleaseNumber in 0..99) { "versionReleaseNumber must be in [0,99]" }
         require(TelementVersion.RELEASE_NUMBER in 1..99) { "TelementVersion.RELEASE_NUMBER must be in [1,99]" }
-        require(BUILD_TOOLS_VERSION.startsWith(COMPILE_SDK.toString())) { "When updating COMPILE_SDK, please also update BUILD_TOOLS_VERSION" }
     }
 }

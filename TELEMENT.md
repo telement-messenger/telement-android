@@ -67,8 +67,9 @@ git fetch upstream --tags
 git switch main
 git merge-tree --write-tree --name-only main vX.Y.Z   # preview conflicting files; changes nothing
 git merge --no-ff -S299E9A450132A28C -m "Merge upstream vX.Y.Z" vX.Y.Z
-git rm -rf --ignore-unmatch .github CODEOWNERS docs/continuous_integration.md docs/installing_from_ci.md \
-    tools/compose tools/dependencies/checkDependencies.py tools/mas tools/sas tools/test
+git rm -rf --ignore-unmatch .github CODEOWNERS docs/continuous_integration.md docs/install_from_github_release.md \
+    docs/installing_from_ci.md tools/compose tools/dependencies/checkDependencies.py tools/github tools/manifest \
+    tools/mas tools/release tools/sas tools/test
 ```
 
 Then build and test as [BUILDING.md](./BUILDING.md) describes: `:app:assembleGplayDebug`, `:tests:konsist:test`
@@ -79,8 +80,8 @@ and the unit tests of the modules Telement changed.
 - Keep Telement's `README.md`, and Telement's icons (run `telement/branding/generate-icons.sh` again).
 - Files Telement deleted stay deleted (see [Removed from upstream](#removed-from-upstream)); delete them again if the
   merge brings them back, and drop new upstream code that uses them. New files in a deleted folder come back without a
-  conflict. The `git rm` above deletes those of Element's CI, conflicts included. If the merge had no conflicts, it is
-  already committed: then run `git commit --amend -S299E9A450132A28C` after it.
+  conflict. The `git rm` above deletes those of Element's CI and release scripts, conflicts included. If the merge had
+  no conflicts, it is already committed: then run `git commit --amend -S299E9A450132A28C` after it.
 - Add an entry to the [upstream merge log](#upstream-merge-log) with how the conflicts were resolved and anything
   surprising.
 
@@ -152,8 +153,6 @@ login. The mirror's SSH key can't carry LFS files, and GitHub refuses a push who
   for example `git tag -s -u 299E9A450132A28C -m "Telement Android v26.12.3-1" telement-android-v26.12.3-1`.
 - Plain `vX.Y.Z` names belong to upstream: `git fetch upstream` puts its tags in the same local namespace. Push tags by
   name; `git push --tags` would also push every upstream tag to origin.
-- Element's release scripts (`tools/release/release.sh`, `releaseV2.sh`, `gplay_release.sh`) publish to Element's Play
-  listing and write Element's fastlane changelogs. Don't run them.
 
 ## CI
 
@@ -482,6 +481,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `CONTRIBUTING.md`, `.maestro/README.md` and `docs/` say about them. Deleted: `.github/`, `CODEOWNERS`,
   `docs/continuous_integration.md`, `docs/installing_from_ci.md`, `tools/compose/`,
   `tools/dependencies/checkDependencies.py`, `tools/mas/`, `tools/sas/`, `tools/test/`.
+- TL-FND-012: Element's release scripts, which publish to Element's Play listing and write its fastlane changelogs, with
+  the dump of its release APK's manifest and `Versions.BUILD_TOOLS_VERSION`, which only they read, and the page on
+  installing its GitHub releases. Deleted: `tools/release/`, `tools/github/`, `tools/manifest/`,
+  `docs/install_from_github_release.md`.
 
 ## Known gaps
 
@@ -504,8 +507,6 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   and `screen_onboarding_welcome_back`, which TL-FND-005 says to delete.
 - OAuth login hasn't been tried against a server yet. The consent page shows `https://telement.hloth.dev/logo.png`,
   which must be served, and links to the site's root (TL-SEC-001).
-- `tools/manifest/gplay/release/aaptDump.txt` still describes Element X's release APK. Only upstream's GitHub workflow
-  and Element's release scripts read it; regenerate it with `tools/manifest/aaptDump.sh` from a Telement release build.
 - Open source licenses shows each library's license name and link, not its text, and lists no works that aren't Maven
   dependencies: the Rust crates in `libmatrix_sdk_ffi.so` and the rich text editor, Element Call's web bundle and
   libopus. TL-FND-013 asks for every text and notice; the Rust and Element Call notices wait for the first release.
