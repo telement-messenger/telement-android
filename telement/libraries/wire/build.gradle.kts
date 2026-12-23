@@ -15,6 +15,7 @@ android {
 
 dependencies {
     api(libs.serialization.json)
+    implementation(libs.sigpwned.emoji4j)
 
     testImplementation(libs.test.junit)
     testImplementation(libs.test.truth)

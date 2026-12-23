@@ -10,16 +10,18 @@ package io.element.android.libraries.matrix.api.timeline.item.event.telement
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * What Telement reads from an `m.sticker` that the Rust SDK doesn't (TL-DAT-007, TL-DAT-008).
+ * What Telement reads from an `m.sticker` that the Rust SDK doesn't (TL-DAT-006 to TL-DAT-008).
  * @property isAnimated whether the sticker's info says it moves: MSC4230's stable flag, else the unstable one; null
  * when neither says.
  * @property packReference the pack the sticker names as its source (MSC4459).
  * @property packLink the `http` or `https` link to a bridged sticker's pack elsewhere, such as Telegram's.
+ * @property emoji the sticker's emoji, fully qualified and at most 20, the first of which names it.
  */
 data class TelementStickerData(
     val isAnimated: Boolean?,
     val packReference: PackReference?,
     val packLink: String?,
+    val emoji: ImmutableList<String>,
 ) {
     /**
      * The pack a sticker names as its source (MSC4459), as the sticker names it: the room ID isn't checked.

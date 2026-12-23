@@ -265,7 +265,7 @@ class RawMessageContentTest {
     )
 
     @Test
-    fun `a sticker carries its animated flags and pack reference`() {
+    fun `a sticker carries its emoji, animated flags and pack reference`() {
         val sticker = """
             {
                 "body": "😁",
@@ -302,12 +302,13 @@ class RawMessageContentTest {
                     snapshotUrl = "mxc://example.org/snapshot-7",
                 ),
                 packLink = null,
+                emoji = persistentListOf("😁"),
             )
         )
     }
 
     @Test
-    fun `a bridged sticker carries MSC4230's unstable flag and its pack link`() {
+    fun `a bridged sticker carries its emoji, MSC4230's unstable flag and its pack link`() {
         val sticker = """
             {
                 "body": "👍",
@@ -321,7 +322,12 @@ class RawMessageContentTest {
         """.trimIndent()
         val content = mapSticker(latestJson = { aSticker(sticker) })
         assertThat(content.telement).isEqualTo(
-            TelementStickerData(isAnimated = true, packReference = null, packLink = "https://t.me/addstickers/Cats")
+            TelementStickerData(
+                isAnimated = true,
+                packReference = null,
+                packLink = "https://t.me/addstickers/Cats",
+                emoji = persistentListOf("👍"),
+            )
         )
     }
 

@@ -11,6 +11,7 @@ import dev.hloth.telement.libraries.wire.AnimatedFlags
 import dev.hloth.telement.libraries.wire.EventJson
 import dev.hloth.telement.libraries.wire.SharedLocation
 import dev.hloth.telement.libraries.wire.StickerContentReader
+import dev.hloth.telement.libraries.wire.StickerEmoji
 import dev.hloth.telement.libraries.wire.StickerPackReference
 import dev.hloth.telement.libraries.wire.VideoNote
 import dev.hloth.telement.libraries.wire.VoiceAudio
@@ -98,6 +99,7 @@ internal object RawMessageContent {
         isAnimated = (get("info") as? JsonObject)?.let(AnimatedFlags::readAnimatedFlag),
         packReference = StickerContentReader.readPackReference(this)?.toPackReference(),
         packLink = StickerContentReader.readPackLink(this),
+        emoji = StickerEmoji.read(this).toImmutableList(),
     )
 
     private fun StickerPackReference.toPackReference() = TelementStickerData.PackReference(

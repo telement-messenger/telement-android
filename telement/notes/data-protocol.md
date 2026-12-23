@@ -64,10 +64,10 @@ Priority: P1
 Priority: P0
 
 - matrix-rust-sdk's FFI `ImagePackImage` has no field for this list; read it from raw state JSON (TL-DAT-001).
-- Find emoji with the platform's Unicode data rather than a hand-made regex, grouping by grapheme cluster:
-  `android.icu.lang.UCharacter.hasBinaryProperty` with the `UProperty` emoji properties on Android (check the API
-  level each needs; Element X Android's minimum is 24), `Unicode.Scalar.Properties.isEmoji` and
-  `isEmojiPresentation` on iOS.
+- Find emoji with Unicode data rather than a hand-made regex, grouping by grapheme cluster. Android reads them with
+  emoji4j (`StickerEmoji` in `:telement:libraries:wire`), which Element X already ships: a match of type `EMOJI` has the
+  fully qualified form in its coordinates, and one of type `PICTOGRAPHIC` is an emoji only if it is one with U+FE0F.
+  On iOS: `Unicode.Scalar.Properties.isEmoji` and `isEmojiPresentation`.
 - Telegram for iOS and Android suggest stickers above the keyboard when a single emoji is typed (TL-CMP-014), from the
   same per-sticker emoji.
 

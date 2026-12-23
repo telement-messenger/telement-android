@@ -54,8 +54,14 @@ object WireKeys {
     /** A shared pack's snapshot in the media repository, named in an MSC4459 reference by its `mxc://` URL (TL-DAT-004). */
     const val PACK_SNAPSHOT = "dev.hloth.telement.snapshot"
 
+    /** Telement's list of a sticker's emoji in its image's info, the only one it writes (TL-DAT-006). */
+    const val STICKER_EMOJI = "dev.hloth.telement.emoji"
+
     /** What mautrix bridges say in an image's info about a sticker bridged from another network, read only (TL-DAT-006). */
     const val BRIDGED_STICKER = "fi.mau.bridged_sticker"
+
+    /** What maunium's importer says about a sticker from Telegram, in its content or its info, read only (TL-DAT-006). */
+    const val TELEGRAM_STICKER = "net.maunium.telegram.sticker"
 
     /** MSC4476's type of a room that holds image packs, the only one Telement writes (TL-LST-023). */
     const val IMAGE_PACK_ROOM_TYPE_UNSTABLE = "com.beeper.image_pack"

@@ -34,5 +34,8 @@ internal fun JsonElement?.numberOrNull(): Double? = (this as? JsonPrimitive)?.ta
 /** The value as a JSON boolean, if it is one. */
 internal fun JsonElement?.booleanValueOrNull(): Boolean? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
 
+/** The value unless it is JSON's `null`, for a fallback to another field. */
+internal fun JsonElement?.orNullIfJsonNull(): JsonElement? = takeIf { it != JsonNull }
+
 /** The strings of a JSON list, or none when the value isn't a list. */
 internal fun JsonElement?.stringList(): List<String> = (this as? JsonArray)?.mapNotNull { it.stringOrNull() }.orEmpty()
