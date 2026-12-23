@@ -123,7 +123,8 @@ class FakeTimeline(
         eventOrTransactionId: EventOrTransactionId,
         caption: String?,
         formattedCaption: String?,
-    ) -> Result<Unit> = { _, _, _ ->
+        intentionalMentions: List<IntentionalMention>,
+    ) -> Result<Unit> = { _, _, _, _ ->
         lambdaError()
     }
 
@@ -131,10 +132,12 @@ class FakeTimeline(
         eventOrTransactionId: EventOrTransactionId,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
     ): Result<Unit> = editCaptionLambda(
         eventOrTransactionId,
         caption,
         formattedCaption,
+        intentionalMentions,
     )
 
     var replyMessageLambda: (

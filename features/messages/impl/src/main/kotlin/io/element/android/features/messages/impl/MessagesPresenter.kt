@@ -468,6 +468,7 @@ class MessagesPresenter(
                 eventOrTransactionId = targetEvent.eventOrTransactionId,
                 caption = null,
                 formattedCaption = null,
+                intentionalMentions = emptyList(),
             )
         }
     }

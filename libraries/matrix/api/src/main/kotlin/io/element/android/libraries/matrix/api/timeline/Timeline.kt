@@ -155,11 +155,13 @@ interface Timeline : AutoCloseable {
      * @param eventOrTransactionId the media event to edit, identified by its event id or by its transaction id while still local.
      * @param caption the new caption, or `null` to remove it.
      * @param formattedCaption the new caption as HTML, or `null` to send it unformatted.
+     * @param intentionalMentions the users and rooms the new caption deliberately mentions.
      */
     suspend fun editCaption(
         eventOrTransactionId: EventOrTransactionId,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
     ): Result<Unit>
 
     /**

@@ -12,6 +12,8 @@ package io.element.android.features.messages.impl.messagecomposer
 
 import android.net.Uri
 import androidx.compose.runtime.remember
+import androidx.core.text.buildSpannedString
+import androidx.core.text.inSpans
 import app.cash.molecule.RecompositionMode
 import app.cash.molecule.moleculeFlow
 import app.cash.turbine.ReceiveTurbine
@@ -100,8 +102,10 @@ import io.element.android.libraries.push.test.notifications.conversations.FakeNo
 import io.element.android.libraries.slashcommands.api.SlashCommand
 import io.element.android.libraries.slashcommands.api.SlashCommandService
 import io.element.android.libraries.slashcommands.test.FakeSlashCommandService
+import io.element.android.libraries.textcomposer.mentions.MentionSpan
 import io.element.android.libraries.textcomposer.mentions.MentionSpanProvider
 import io.element.android.libraries.textcomposer.mentions.MentionSpanTheme
+import io.element.android.libraries.textcomposer.mentions.MentionType
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
@@ -120,6 +124,7 @@ import io.element.android.tests.testutils.waitForPredicate
 import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -286,7 +291,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
 
     @Test
     fun `present - change mode to edit caption and send the caption`() = runTest {
-        val editCaptionLambda = lambdaRecorder { _: EventOrTransactionId, _: String?, _: String? ->
+        val editCaptionLambda = lambdaRecorder { _: EventOrTransactionId, _: String?, _: String?, _: List<IntentionalMention> ->
             Result.success(Unit)
         }
         val timeline = FakeTimeline().apply {
@@ -322,7 +327,38 @@ class MessageComposerPresenterTest : RobolectricTest() {
             }
             assert(editCaptionLambda)
                 .isCalledOnce()
-                .with(value(AN_EVENT_ID.toEventOrTransactionId()), value(A_CAPTION), value(null))
+                .with(value(AN_EVENT_ID.toEventOrTransactionId()), value(A_CAPTION), value(null), value(emptyList<IntentionalMention>()))
+        }
+    }
+
+    @Test
+    fun `present - an edited caption is sent with the people it mentions`() = runTest {
+        val sentMentions = CompletableDeferred<List<IntentionalMention>>()
+        val presenter = createPresenter(
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    editCaptionLambda = { _, _, _, intentionalMentions ->
+                        sentMentions.complete(intentionalMentions)
+                        Result.success(Unit)
+                    }
+                },
+                typingNoticeResult = { Result.success(Unit) }
+            ),
+            mentionLinkBuilder = FakeMentionLinkBuilder(forUserLambda = { userId -> Result.success("https://matrix.to/#/${userId.value}") }),
+            isRichTextEditorEnabled = false,
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.SetMode(anEditCaptionMode(caption = A_CAPTION)))
+            val state = awaitItem()
+            val captionWithPill = buildSpannedString {
+                append("Look, ")
+                inSpans(MentionSpan(MentionType.User(A_USER_ID))) { append("@") }
+            }
+            (state.textEditorState as TextEditorState.Markdown).state.text.update(captionWithPill, true)
+            state.eventSink(MessageComposerEvent.SendMessage)
+            assertThat(sentMentions.await()).containsExactly(IntentionalMention.User(A_USER_ID))
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

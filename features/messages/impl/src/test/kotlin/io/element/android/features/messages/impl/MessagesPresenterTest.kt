@@ -72,6 +72,7 @@ import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.permalink.ShareableLinkBuilder
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.MessageEventType
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
@@ -1227,7 +1228,7 @@ class MessagesPresenterTest {
                 caption = A_CAPTION,
             )
         )
-        val editCaptionLambda = lambdaRecorder { _: EventOrTransactionId, _: String?, _: String? -> Result.success(Unit) }
+        val editCaptionLambda = lambdaRecorder { _: EventOrTransactionId, _: String?, _: String?, _: List<IntentionalMention> -> Result.success(Unit) }
         val timeline = FakeTimeline().apply {
             this.editCaptionLambda = editCaptionLambda
         }
@@ -1246,7 +1247,8 @@ class MessagesPresenterTest {
             skipItems(1)
             val initialState = awaitItem()
             initialState.eventSink(MessagesEvent.HandleAction(TimelineItemAction.RemoveCaption, messageEvent))
-            editCaptionLambda.assertions().isCalledOnce().with(value(AN_EVENT_ID.toEventOrTransactionId()), value(null), value(null))
+            editCaptionLambda.assertions().isCalledOnce()
+                .with(value(AN_EVENT_ID.toEventOrTransactionId()), value(null), value(null), value(emptyList<IntentionalMention>()))
         }
     }
 

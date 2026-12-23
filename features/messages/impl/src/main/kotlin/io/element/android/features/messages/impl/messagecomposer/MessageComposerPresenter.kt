@@ -589,7 +589,8 @@ class MessageComposerPresenter(
                     editCaption(
                         capturedMode.eventOrTransactionId,
                         caption = message.markdown,
-                        formattedCaption = message.html
+                        formattedCaption = message.html,
+                        intentionalMentions = message.intentionalMentions,
                     )
                 }
             }

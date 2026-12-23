@@ -365,6 +365,7 @@ class RustTimeline(
         eventOrTransactionId: EventOrTransactionId,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
     ): Result<Unit> = withContext(dispatcher) {
         runCatchingExceptions<Unit> {
             val editedContent = createCaptionEdit(
@@ -372,7 +373,7 @@ class RustTimeline(
                 formattedCaption = formattedCaption?.let {
                     FormattedBody(body = it, format = MessageFormat.Html)
                 },
-                mentions = null,
+                mentions = intentionalMentions.map(),
             )
             withContext(dispatcher) {
                 inner.edit(
