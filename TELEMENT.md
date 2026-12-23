@@ -585,6 +585,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   location's position as a pin.
 - Polls are read and counted only under the unstable names `org.matrix.msc3381.poll.*`; the Rust SDK shows a poll under
   the stable `m.poll.*` as an unknown event (TL-ROM-021, TL-TML-037). No client writes those yet.
+- The event that ends a poll has its text only in `org.matrix.msc1767.text`, without `body` and `msgtype`, as the Rust
+  SDK writes it (TL-ROM-021).
+- That text names the top answer only when the poll is ended in the chat itself while the app is connected; votes still
+  arriving right after a reconnect may be missing. In a thread, in a part of the chat opened from a link, a pin or a
+  quote, and offline, it is "The poll has ended.", as votes may be missing and the Rust SDK doesn't say when it has
+  counted what it loads. Desktop loads all votes first (TL-ROM-021).
 - Voice messages are sent without `org.matrix.msc1767.file` (TL-DAT-010), as the Rust SDK takes extra fields only before
   the upload, when the file has no URL yet. Element, and so Desktop, plays them from `url` or `file`.
 - An edited reply keeps the quoted sender in its mentions (TL-TML-030, TL-TML-034), except when the chat hasn't loaded

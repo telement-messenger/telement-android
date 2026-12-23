@@ -33,9 +33,13 @@ dependencies {
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.dateformatter.api)
     implementation(projects.libraries.uiStrings)
+    // Telement: the text that ends a poll (TL-ROM-021)
+    implementation(projects.services.toolbox.api)
+    implementation(projects.telement.libraries.uiStrings)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.dateformatter.test)
     testImplementation(projects.features.poll.test)
+    testImplementation(projects.services.toolbox.impl)
 }

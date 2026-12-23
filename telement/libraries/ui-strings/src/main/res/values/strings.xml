@@ -10,6 +10,9 @@
     <string name="telement_notification_channel_silent_calls">Silent calls</string>
     <string name="telement_notification_location_shared">Shared their location</string>
     <string name="telement_notification_spoiler">[Spoiler]</string>
+    <string name="telement_poll_end_message">The poll has ended. Top answer: %1$s</string>
+    <string name="telement_poll_end_message_no_votes">The poll has ended. No votes were cast.</string>
+    <string name="telement_poll_end_message_votes_unknown">The poll has ended.</string>
     <string name="telement_push_service_action_required">%1$s isn\'t ready. Open it, finish its setup or sign in, then choose it again in the notification settings.</string>
     <string name="telement_push_service_failed">%1$s couldn\'t set up notifications for Telement. Check it, then choose it again in the notification settings.</string>
     <string name="telement_push_service_no_network">%1$s has no network connection. When it\'s back online, choose it again in the notification settings.</string>
