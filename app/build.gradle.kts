@@ -37,6 +37,13 @@ plugins {
 android {
     namespace = "io.element.android.x"
 
+    // Google's list of the app's libraries is encrypted with new randomness in every signed APK, and in the bundle it
+    // names the server that each library was downloaded from
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     defaultConfig {
         applicationId = BuildTimeConfig.APPLICATION_ID
         targetSdk = Versions.TARGET_SDK
@@ -119,7 +126,6 @@ android {
                 "login_redirect_scheme",
                 oAuthRedirectSchemeBase,
             )
-            signingConfig = signingConfigs.getByName("debug")
 
             optimization {
                 enable = true
@@ -174,6 +180,8 @@ android {
 
         jniLibs {
             useLegacyPackaging = project.findProperty("useLegacyPackaging")?.toString()?.toBoolean()
+            // Stripping them would depend on the installed NDK
+            keepDebugSymbols += "**/*.so"
         }
     }
 }
@@ -320,6 +328,7 @@ fun Project.configureLicensesTasks(reportingExtension: ReportingExtension) {
 
 configurations.all {
     resolutionStrategy {
+        failOnNonReproducibleResolution()
         dependencySubstitution {
             val tink = libs.google.tink.get()
             substitute(module("com.google.crypto.tink:tink")).using(module("${tink.group}:${tink.name}:${tink.version}"))
