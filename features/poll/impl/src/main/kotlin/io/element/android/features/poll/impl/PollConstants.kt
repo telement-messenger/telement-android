@@ -11,6 +11,7 @@ package io.element.android.features.poll.impl
 internal object PollConstants {
     const val MIN_ANSWERS = 2
     const val MAX_ANSWERS = 20
-    const val MAX_ANSWER_LENGTH = 240
+    const val MAX_QUESTION_LENGTH = 340 // Telement: as long as on Desktop (TL-ROM-021)
+    const val MAX_ANSWER_LENGTH = 340
     const val DEFAULT_MAX_SELECTIONS = 1
 }

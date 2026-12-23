@@ -42,6 +42,33 @@ class CreatePollViewTest : RobolectricTest() {
         assertThat(state.answers[1].text.text.toString()).isEqualTo("Answer 2")
     }
 
+    // Telement: a question has a limit too (TL-ROM-021)
+    @Test
+    fun `a question with more than the max length is truncated`() = runAndroidComposeUiTest {
+        val state = aCreatePollState()
+        setCreatePollView(state)
+        onAllNodes(hasSetTextAction())[0].performTextInput("A".repeat(341))
+        assertThat(state.question.text.toString()).isEqualTo("A".repeat(340))
+    }
+
+    @Test
+    fun `an emoji that doesn't fit whole is left out`() = runAndroidComposeUiTest {
+        val state = aCreatePollState()
+        setCreatePollView(state)
+        onAllNodes(hasSetTextAction())[0].performTextInput("A".repeat(339) + EMOJI)
+        onAllNodes(hasSetTextAction())[1].performTextInput("A".repeat(339) + EMOJI)
+        assertThat(state.question.text.toString()).isEqualTo("A".repeat(339))
+        assertThat(state.answers[0].text.text.toString()).isEqualTo("A".repeat(339))
+    }
+
+    @Test
+    fun `an emoji that just fits stays whole`() = runAndroidComposeUiTest {
+        val state = aCreatePollState()
+        setCreatePollView(state)
+        onAllNodes(hasSetTextAction())[0].performTextInput("A".repeat(338) + EMOJI)
+        assertThat(state.question.text.toString()).isEqualTo("A".repeat(338) + EMOJI)
+    }
+
     @Test
     fun `an answer with more than the max length is truncated`() = runAndroidComposeUiTest {
         val state = aCreatePollState()
@@ -50,6 +77,8 @@ class CreatePollViewTest : RobolectricTest() {
         assertThat(state.answers[0].text.text.toString()).isEqualTo("A".repeat(PollConstants.MAX_ANSWER_LENGTH))
     }
 }
+
+private const val EMOJI = "\uD83D\uDE00"
 
 private fun aCreatePollState() = CreatePollState(
     mode = CreatePollState.Mode.New,

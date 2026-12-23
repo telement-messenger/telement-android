@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -36,6 +35,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.poll.impl.PollConstants
 import io.element.android.features.poll.impl.R
+import io.element.android.features.poll.impl.telement.create.trimToLength
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.components.dialogs.SaveChangesDialog
@@ -113,6 +113,8 @@ fun CreatePollView(
                             TextField(
                                 label = stringResource(id = R.string.screen_create_poll_question_desc),
                                 state = state.question,
+                                // Telement: questions are as long as options at most, as on Desktop (TL-ROM-021)
+                                inputTransformation = InputTransformation.trimToLength(PollConstants.MAX_QUESTION_LENGTH),
                                 modifier = Modifier
                                     .focusRequester(questionFocusRequester)
                                     .fillMaxWidth(),
@@ -132,7 +134,7 @@ fun CreatePollView(
                     content = {
                         TextField(
                             state = answer.text,
-                            inputTransformation = InputTransformation.maxLengthTrim(PollConstants.MAX_ANSWER_LENGTH),
+                            inputTransformation = InputTransformation.trimToLength(PollConstants.MAX_ANSWER_LENGTH),
                             modifier = Modifier
                                 .then(if (isLastItem) Modifier.focusRequester(answerFocusRequester) else Modifier)
                                 .fillMaxWidth(),
