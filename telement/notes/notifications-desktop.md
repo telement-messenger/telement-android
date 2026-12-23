@@ -7,6 +7,9 @@ Priority: P1
 - Build the text where the push lands: the iOS Notification Service Extension and the Android push receiver, with the
   SDK's notification client giving the decrypted event. Apply the same title and body rules there, including the
   circle flag: ruma reads only `org.interferolog.circle`, so also read `m.circle` from the raw JSON (research §2).
+- Android: `NotificationData.rawEvent` is the event's JSON as it arrived, decrypted (`NotificationItem.raw_event`), from
+  which `NotificationText` names stickers, round video messages and verification requests. Upstream showed no
+  notification for a sticker at all.
 - iOS: `UNMutableNotificationContent` with `threadIdentifier` set to the room ID so each chat's notifications group,
   and a communication notification (donate an `INSendMessageIntent` in the extension) to show the sender's avatar as
   Desktop's icon does. Android: `NotificationCompat.MessagingStyle` with a `Person` per sender (avatar as its icon),

@@ -25,6 +25,18 @@ object EventJson {
         return if (relation?.get("rel_type").stringOrNull() == "m.replace" && newContent != null) newContent else content
     }
 
+    /**
+     * An event's type and own content, for a notification, which shows the event as it arrived (TL-DAT-009): an edit's is
+     * its fallback, not its `m.new_content`. Null when the JSON isn't an event.
+     */
+    fun ownContent(eventJson: String): TypedContent? {
+        val event = parse(eventJson) as? JsonObject ?: return null
+        return TypedContent(
+            type = event["type"].stringOrNull() ?: return null,
+            content = event["content"] as? JsonObject ?: return null,
+        )
+    }
+
     internal fun parse(json: String): JsonElement? {
         return try {
             Json.parseToJsonElement(json)
@@ -33,3 +45,9 @@ object EventJson {
         }
     }
 }
+
+/** An event's type and content. */
+data class TypedContent(
+    val type: String,
+    val content: JsonObject,
+)

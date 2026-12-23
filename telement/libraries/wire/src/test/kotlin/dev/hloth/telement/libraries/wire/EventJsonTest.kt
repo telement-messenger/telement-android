@@ -48,6 +48,25 @@ class EventJsonTest {
     }
 
     @Test
+    fun `an edit's own content is its fallback`() {
+        val event = EventJson.ownContent(
+            """{"type": "m.room.message", "content": {"body": "* b", "m.new_content": {"body": "b"}, "m.relates_to": {"rel_type": "m.replace"}}}"""
+        )
+        assertThat(event?.type).isEqualTo("m.room.message")
+        assertThat(event?.content).isEqualTo(
+            jsonObject("""{"body": "* b", "m.new_content": {"body": "b"}, "m.relates_to": {"rel_type": "m.replace"}}""")
+        )
+    }
+
+    @Test
+    fun `JSON that is not an event has no own content`() {
+        assertThat(EventJson.ownContent("""{"content": {}}""")).isNull()
+        assertThat(EventJson.ownContent("""{"type": 1, "content": {}}""")).isNull()
+        assertThat(EventJson.ownContent("""{"type": "m.sticker"}""")).isNull()
+        assertThat(EventJson.ownContent("")).isNull()
+    }
+
+    @Test
     fun `JSON that is not an event has no content`() {
         assertThat(EventJson.latestContent("""{"type": "m.room.message"}""")).isNull()
         assertThat(EventJson.latestContent("""{"content": []}""")).isNull()

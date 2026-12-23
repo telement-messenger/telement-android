@@ -32,6 +32,7 @@ fun aNotificationData(
     roomJoinRule: JoinRule? = null,
     isNoisy: Boolean = false,
     canSendMessage: Boolean = true,
+    rawEvent: String? = null, // Telement: for what the SDK doesn't read (TL-NTF-001)
 ): NotificationData {
     return NotificationData(
         sessionId = A_SESSION_ID,
@@ -53,5 +54,6 @@ fun aNotificationData(
         hasMention = hasMention,
         roomJoinRule = roomJoinRule,
         canSendMessage = canSendMessage,
+        rawEvent = rawEvent,
     )
 }

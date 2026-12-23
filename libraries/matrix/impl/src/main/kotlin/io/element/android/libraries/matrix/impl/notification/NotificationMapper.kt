@@ -8,6 +8,8 @@
 
 package io.element.android.libraries.matrix.impl.notification
 
+import dev.hloth.telement.libraries.wire.EventJson
+import dev.hloth.telement.libraries.wire.MessageContentReader
 import io.element.android.libraries.core.bool.orFalse
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.EventId
@@ -40,7 +42,7 @@ class NotificationMapper(
                 NotificationData(
                     sessionId = sessionId,
                     eventId = eventId,
-                    threadId = item.threadId?.let(::ThreadId),
+                    threadId = (item.threadId ?: item.threadRootOfRawEvent())?.let(::ThreadId),
                     roomId = roomId,
                     senderAvatarUrl = item.senderInfo.avatarUrl,
                     senderDisplayName = item.senderInfo.displayName,
@@ -57,6 +59,7 @@ class NotificationMapper(
                     hasMention = item.hasMention.orFalse(),
                     roomJoinRule = item.roomInfo.joinRule?.map(),
                     canSendMessage = item.roomInfo.canSendMessage,
+                    rawEvent = item.rawEvent, // Telement: for what the SDK doesn't read (TL-NTF-001)
                 )
             }
         }
@@ -76,6 +79,9 @@ class NotificationContentMapper {
             )
         }
 }
+
+/** The SDK names the thread of an `m.room.message` only, not of a sticker or a poll. */
+private fun NotificationItem.threadRootOfRawEvent(): String? = EventJson.ownContent(rawEvent)?.content?.let(MessageContentReader::threadRoot)
 
 private fun NotificationItem.timestamp(): Long? {
     return (this.event as? NotificationEvent.Timeline)?.event?.timestamp()?.toLong()

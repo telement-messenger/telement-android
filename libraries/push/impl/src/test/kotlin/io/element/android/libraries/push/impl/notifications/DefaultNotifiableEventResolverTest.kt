@@ -10,8 +10,10 @@ package io.element.android.libraries.push.impl.notifications
 
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.eventnames.EventShortName
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.exception.NotificationResolverException
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.notification.CallIntent
@@ -28,6 +30,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
@@ -40,6 +43,7 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_NAME
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SPACE_NAME
+import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.A_TIMESTAMP
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_NAME_2
@@ -56,6 +60,7 @@ import io.element.android.libraries.push.impl.notifications.model.FallbackNotifi
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEvent
+import io.element.android.libraries.push.impl.telement.NotificationText
 import io.element.android.services.toolbox.impl.strings.AndroidStringProvider
 import io.element.android.services.toolbox.test.systemclock.A_FAKE_TIMESTAMP
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
@@ -916,6 +921,114 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         assertThat(result.getEvent(request)?.exceptionOrNull()).isEqualTo(NotificationResolverException.EventFilteredOut)
     }
 
+    // Telement: these events are named as the chat list names them, from the event as it arrived (TL-NTF-001)
+    @Test
+    fun `a sticker is named by its first emoji`() = runTest {
+        val event = resolveMessage(
+            content = NotificationContent.MessageLike.Sticker(A_USER_ID_2),
+            rawEvent = """{"type": "m.sticker", "content": {"body": "a waving cat", "info": {"dev.hloth.telement.emoji": ["😺", "👋"]}}}""",
+        )
+        assertThat(event).isEqualTo(aNotifiableMessageEvent(body = "😺 Sticker"))
+    }
+
+    @Test
+    fun `a sticker without emoji, or whose JSON can't be read, is a Sticker`() = runTest {
+        val content = NotificationContent.MessageLike.Sticker(A_USER_ID_2)
+        assertThat(resolveMessage(content, rawEvent = """{"type": "m.sticker", "content": {"body": "a waving cat"}}""").body).isEqualTo("Sticker")
+        assertThat(resolveMessage(content, rawEvent = "not JSON").body).isEqualTo("Sticker")
+        assertThat(resolveMessage(content, rawEvent = null).body).isEqualTo("Sticker")
+    }
+
+    @Test
+    fun `a sticker in a thread keeps its thread, sound and mention`() = runTest {
+        val event = resolveMessage(
+            content = NotificationContent.MessageLike.Sticker(A_USER_ID_2),
+            rawEvent = """{"type": "m.sticker", "content": {"body": "🥶"}}""",
+            threadId = A_THREAD_ID,
+            isNoisy = true,
+            hasMention = true,
+        )
+        assertThat(event).isEqualTo(
+            aNotifiableMessageEvent(body = "🥶 Sticker", threadId = A_THREAD_ID, noisy = true, hasMentionOrReply = true)
+        )
+    }
+
+    @Test
+    fun `a round video message is a Video message under either name of its flag`() = runTest {
+        for (flag in listOf("org.interferolog.circle", "m.circle")) {
+            assertThat(resolveVideo("""{"msgtype": "m.video", "body": "Video message.mp4", "$flag": true}""").body).isEqualTo("Video message")
+        }
+    }
+
+    @Test
+    fun `a video whose flag isn't true keeps its file name`() = runTest {
+        val content = """{"msgtype": "m.video", "body": "Video message.mp4", "org.interferolog.circle": false}"""
+        assertThat(resolveVideo(content).body).isEqualTo("Video message.mp4")
+    }
+
+    @Test
+    fun `an edit is judged as it arrived, not by its new content`() = runTest {
+        val event = resolveVideo(
+            $$"""
+            {
+                "msgtype": "m.video",
+                "body": "Video message.mp4",
+                "m.new_content": {"msgtype": "m.video", "body": "Video message.mp4", "org.interferolog.circle": true},
+                "m.relates_to": {"rel_type": "m.replace", "event_id": "$video"}
+            }
+            """.trimIndent()
+        )
+        assertThat(event.body).isEqualTo("Video message.mp4")
+    }
+
+    @Test
+    fun `a verification request is named as such`() = runTest {
+        val event = resolveMessage(
+            content = NotificationContent.MessageLike.RoomMessage(
+                senderId = A_USER_ID_2,
+                messageType = OtherMessageType("m.key.verification.request", "Alice is requesting to verify your key"),
+            ),
+            rawEvent = """{"type": "m.room.message", "content": {"msgtype": "m.key.verification.request", "body": "Alice is requesting to verify your key"}}""",
+        )
+        assertThat(event.body).isEqualTo("Verification request")
+    }
+
+    @Test
+    fun `a message whose JSON can't be read keeps its body`() = runTest {
+        val content = NotificationContent.MessageLike.RoomMessage(A_USER_ID_2, TextMessageType(body = "Hello", formatted = null))
+        assertThat(resolveMessage(content, rawEvent = "").body).isEqualTo("Hello")
+    }
+
+    private suspend fun resolveVideo(content: String): NotifiableMessageEvent = resolveMessage(
+        content = NotificationContent.MessageLike.RoomMessage(
+            senderId = A_USER_ID_2,
+            messageType = VideoMessageType("Video message.mp4", null, null, MediaSource("url"), null),
+        ),
+        rawEvent = """{"type": "m.room.message", "content": $content}""",
+    )
+
+    private suspend fun resolveMessage(
+        content: NotificationContent,
+        rawEvent: String?,
+        threadId: ThreadId? = null,
+        isNoisy: Boolean = false,
+        hasMention: Boolean = false,
+    ): NotifiableMessageEvent {
+        val notificationData = aNotificationData(
+            content = content,
+            rawEvent = rawEvent,
+            threadId = threadId,
+            isNoisy = isNoisy,
+            hasMention = hasMention,
+        )
+        val sut = createDefaultNotifiableEventResolver(
+            notificationResult = Result.success(mapOf(AN_EVENT_ID to Result.success(notificationData)))
+        )
+        val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
+        val event = sut.resolveEvents(A_SESSION_ID, listOf(request)).getEvent(request)?.getOrThrow() as ResolvedPushEvent.Event
+        return event.notifiableEvent as NotifiableMessageEvent
+    }
+
     @Test
     fun `resolve null cases`() {
         testNoResults(NotificationContent.MessageLike.CallAnswer)
@@ -929,7 +1042,6 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         testNoResults(NotificationContent.MessageLike.KeyVerificationMac)
         testNoResults(NotificationContent.MessageLike.KeyVerificationDone)
         testNoResults(NotificationContent.MessageLike.ReactionContent(relatedEventId = AN_EVENT_ID_2.value))
-        testNoResults(NotificationContent.MessageLike.Sticker)
         testNoResults(NotificationContent.MessageLike.Beacon)
         testNoResults(NotificationContent.StateEvent.PolicyRuleRoom)
         testNoResults(NotificationContent.StateEvent.PolicyRuleServer)
@@ -997,6 +1109,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
                 clock = FakeSystemClock(),
             ),
             featureFlagService = FakeFeatureFlagService(),
+            notificationText = NotificationText(EventShortName(AndroidStringProvider(context.resources))),
         )
     }
 }

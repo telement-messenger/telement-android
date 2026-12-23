@@ -28,6 +28,7 @@ import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
@@ -122,6 +123,26 @@ class RustNotificationServiceTest {
         )
         val exception = sut.getNotifications(mapOf(A_ROOM_ID to listOf(AN_EVENT_ID))).getOrThrow()[AN_EVENT_ID]!!.exceptionOrNull()
         assertThat(exception).isInstanceOf(NotificationResolverException::class.java)
+    }
+
+    @Test
+    fun `the event's JSON is kept and names a sticker's thread, as the SDK reads neither`() = runTest {
+        val rawEvent = """
+            {"type": "m.sticker", "content": {"body": "cat", "m.relates_to": {"rel_type": "m.thread", "event_id": "${A_THREAD_ID.value}"}}}
+        """.trimIndent()
+        val notificationClient = FakeFfiNotificationClient(
+            notificationItemResult = mapOf(
+                AN_EVENT_ID.value to aRustBatchNotificationResultOk(
+                    notificationStatus = NotificationStatus.Event(aRustNotificationItem(rawEvent = rawEvent))
+                ),
+            ),
+        )
+        val sut = createRustNotificationService(
+            notificationClient = notificationClient,
+        )
+        val result = sut.getNotifications(mapOf(A_ROOM_ID to listOf(AN_EVENT_ID))).getOrThrow()[AN_EVENT_ID]!!.getOrThrow()
+        assertThat(result.rawEvent).isEqualTo(rawEvent)
+        assertThat(result.threadId).isEqualTo(A_THREAD_ID)
     }
 
     // Telement: nothing in an image pack room notifies or rings (TL-LST-023)

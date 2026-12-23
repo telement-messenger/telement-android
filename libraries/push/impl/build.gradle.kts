@@ -95,6 +95,8 @@ dependencies {
 
     implementation(projects.services.appnavstate.api)
     implementation(projects.services.toolbox.api)
+    implementation(projects.telement.libraries.eventnames)
+    implementation(projects.telement.libraries.wire)
 
     testCommonDependencies(libs)
     testImplementation(libs.coil.test)

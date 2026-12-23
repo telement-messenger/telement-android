@@ -57,6 +57,7 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEvent
+import io.element.android.libraries.push.impl.telement.NotificationText
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
 import timber.log.Timber
@@ -95,6 +96,7 @@ class DefaultNotifiableEventResolver(
     private val callNotificationEventResolver: CallNotificationEventResolver,
     private val fallbackNotificationFactory: FallbackNotificationFactory,
     private val featureFlagService: FeatureFlagService,
+    private val notificationText: NotificationText, // Telement: some events are named as the chat list names them (TL-NTF-001)
 ) : NotifiableEventResolver {
     override suspend fun resolveEvents(
         sessionId: SessionId,
@@ -159,7 +161,7 @@ class DefaultNotifiableEventResolver(
                         .w("No image uri returned for message with an image and previews enabled. Something went wrong.")
                 }
 
-                val messageBody = descriptionFromMessageContent(
+                val messageBody = notificationText.shortName(rawEvent) ?: descriptionFromMessageContent(
                     content = content,
                     senderDisambiguatedDisplayName = senderDisambiguatedDisplayName,
                     hasImageUri = imageUriString != null,
@@ -298,9 +300,25 @@ class DefaultNotifiableEventResolver(
                     )
                 }
             }
-            NotificationContent.MessageLike.Sticker -> {
-                Timber.tag(loggerTag.value).d("Ignoring notification for sticker")
-                throw NotificationResolverException.EventFilteredOut
+            is NotificationContent.MessageLike.Sticker -> {
+                val notifiableMessageEvent = buildNotifiableMessageEvent(
+                    sessionId = userId,
+                    senderId = content.senderId,
+                    roomId = roomId,
+                    eventId = eventId,
+                    threadId = threadId,
+                    noisy = isNoisy,
+                    timestamp = this.timestamp,
+                    senderDisambiguatedDisplayName = getDisambiguatedDisplayName(content.senderId),
+                    body = notificationText.ofSticker(rawEvent),
+                    roomName = roomDisplayName,
+                    roomIsDm = isDm,
+                    canSendMessage = canSendMessage,
+                    roomAvatarPath = roomAvatarUrl,
+                    senderAvatarPath = senderAvatarUrl,
+                    hasMentionOrReply = hasMention,
+                )
+                ResolvedPushEvent.Event(notifiableMessageEvent)
             }
             is NotificationContent.StateEvent.RoomMemberContent -> {
                 // MSC4506: the homeserver pushes knocks to users who can act on them.

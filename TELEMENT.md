@@ -509,9 +509,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - An invite to an image pack room still notifies when the homeserver leaves the room's create event out of the invite,
   as nothing else tells its type (TL-LST-023).
 - `m.circle` (TL-DAT-009), legacy MSC2516 voice messages (TL-DAT-010) and the stable `m.location` and `m.asset` of
-  shared locations (TL-ROM-022) are read in the timeline only. The Rust SDK gives reply quotes and the chat list's latest
-  message without their JSON, so there a video note flagged only with `m.circle` is an ordinary video, a legacy voice
-  message an audio file, and a location with only stable names the sender's position, until ruma reads those names.
+  shared locations (TL-ROM-022) are read in the timeline, and `m.circle` in notifications too. The Rust SDK gives
+  reply quotes and the chat list's latest message without their JSON, so there a video note flagged only with
+  `m.circle` is an ordinary video, a legacy voice message an audio file, and a location with only stable names the
+  sender's position, until ruma reads those names.
 - WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:
   the look, the speed and the behavior of the phones' own decoders are unchecked. `MediaCodecVp9DecoderTest` in
   `:telement:libraries:webmsticker` checks the decoders of a connected phone and is run by hand.

@@ -40,6 +40,8 @@ data class NotificationData(
     val roomJoinRule: JoinRule?,
     // true if the current user is allowed to send messages in the room
     val canSendMessage: Boolean,
+    // Telement: the event's JSON as it arrived, decrypted, for what the SDK doesn't read (TL-NTF-001). Never log it.
+    val rawEvent: String?,
 ) {
     fun getDisambiguatedDisplayName(userId: UserId): String = when {
         senderDisplayName.isNullOrBlank() -> userId.value
@@ -86,7 +88,10 @@ sealed interface NotificationContent {
             val reason: String?,
         ) : MessageLike
 
-        data object Sticker : MessageLike
+        data class Sticker(
+            val senderId: UserId,
+        ) : MessageLike
+
         data class Poll(
             val senderId: UserId,
             val question: String,
