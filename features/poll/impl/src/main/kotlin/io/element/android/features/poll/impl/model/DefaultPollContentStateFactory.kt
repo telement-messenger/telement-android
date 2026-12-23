@@ -43,21 +43,16 @@ class DefaultPollContentStateFactory(
                 ?.value
                 .orEmpty()
         }
-        val maxSelections = content.maxSelections.toInt()
-        // For single choice polls, selecting another answer replaces the current vote, so the limit does not apply.
-        val isSelectionLimitReached = maxSelections > 1 && myVotes.size >= maxSelections
 
         val answerItems = content.answers.map { answer ->
             val answerVoteCount = content.votes[answer.id]?.size ?: 0
             val isSelected = answer.id in myVotes
             val isWinner = answer.id in winnerIds
             val percentage = if (totalVoteCount > 0) answerVoteCount.toFloat() / totalVoteCount.toFloat() else 0f
-            // An answer is enabled if the poll hasn't ended and either the user can still select more answers or this answer is already selected
-            val isEnabled = !isPollEnded && (!isSelectionLimitReached || isSelected)
             PollAnswerItem(
                 answer = answer,
                 isSelected = isSelected,
-                isEnabled = isEnabled,
+                isEnabled = !isPollEnded, // Telement: another answer always replaces the vote (TL-ROM-021)
                 isWinner = isWinner,
                 showVotes = content.kind.isDisclosed || isPollEnded,
                 votesCount = answerVoteCount,
@@ -70,7 +65,6 @@ class DefaultPollContentStateFactory(
             question = content.question,
             answerItems = answerItems.toImmutableList(),
             pollKind = content.kind,
-            maxSelections = content.maxSelections,
             isPollEditable = isEditable,
             isPollEnded = isPollEnded,
             isMine = isOwn,

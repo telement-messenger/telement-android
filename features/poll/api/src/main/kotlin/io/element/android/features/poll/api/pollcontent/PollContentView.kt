@@ -51,8 +51,6 @@ fun PollContentView(
         question = state.question,
         answerItems = state.answerItems,
         pollKind = state.pollKind,
-        isMultipleSelection = state.isMultipleSelection,
-        maxSelections = state.maxSelections,
         isPollEditable = state.isPollEditable,
         isPollEnded = state.isPollEnded,
         isMine = state.isMine,
@@ -69,8 +67,6 @@ fun PollContentView(
     question: String,
     answerItems: ImmutableList<PollAnswerItem>,
     pollKind: PollKind,
-    isMultipleSelection: Boolean,
-    maxSelections: ULong,
     isPollEditable: Boolean,
     isPollEnded: Boolean,
     isMine: Boolean,
@@ -82,22 +78,10 @@ fun PollContentView(
     val votesCount = remember(answerItems) { answerItems.sumOf { it.votesCount } }
 
     fun onSelectAnswer(pollAnswer: PollAnswer) {
-        eventId?.let { pollEventId ->
-            if (isMultipleSelection) {
-                val newSelections = answerItems.map { item ->
-                    if (item.answer.id == pollAnswer.id) {
-                        item.copy(isSelected = !item.isSelected)
-                    } else {
-                        item
-                    }
-                }.filter { it.isSelected }.map { it.answer.id }
-                // Only send the response if the selection count is within the limit
-                if (newSelections.size <= maxSelections.toInt()) {
-                    onSendPollResponse(pollEventId, newSelections)
-                }
-            } else {
-                onSendPollResponse(pollEventId, listOf(pollAnswer.id))
-            }
+        // Telement: a vote has one answer in every poll, and a new one replaces it (TL-ROM-021)
+        val isOnlySelection = answerItems.filter { it.isSelected }.map { it.answer.id } == listOf(pollAnswer.id)
+        if (eventId != null && !isOnlySelection) {
+            onSendPollResponse(eventId, listOf(pollAnswer.id))
         }
     }
 
@@ -130,7 +114,6 @@ fun PollContentView(
 
         PollAnswers(
             answerItems = answerItems,
-            isMultipleSelection = isMultipleSelection,
             onSelectAnswer = ::onSelectAnswer,
         )
 
@@ -155,10 +138,8 @@ fun PollContentView(
 @Composable
 private fun PollAnswers(
     answerItems: ImmutableList<PollAnswerItem>,
-    isMultipleSelection: Boolean,
     onSelectAnswer: (PollAnswer) -> Unit,
 ) {
-    val role = if (isMultipleSelection) Role.Checkbox else Role.RadioButton
     Column(
         modifier = Modifier.selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -166,13 +147,12 @@ private fun PollAnswers(
         answerItems.forEach {
             PollAnswerView(
                 answerItem = it,
-                isMultipleSelection = isMultipleSelection,
                 modifier = Modifier
                     .selectable(
                         selected = it.isSelected,
                         enabled = it.isEnabled,
                         onClick = { onSelectAnswer(it.answer) },
-                        role = role,
+                        role = Role.RadioButton,
                     ),
             )
         }

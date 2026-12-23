@@ -68,27 +68,9 @@ class PollContentStateFactoryTest {
         assertThat(state).isEqualTo(expectedState)
     }
 
+    // Telement: a vote has one answer, whatever another client's poll allows (TL-ROM-021)
     @Test
-    fun `Multiple choice poll - not ended, limit not reached, all answers are enabled`() = runTest {
-        val votes = MY_USER_WINNING_VOTES.mapKeys { it.key.id }.toImmutableMap()
-        val state = factory.create(
-            eventTimelineItem,
-            aPollContent(votes = votes, maxSelections = 2UL)
-        )
-        val expectedState = aPollContentState(
-            answerItems = listOf(
-                aPollAnswerItem(answer = A_POLL_ANSWER_1, votesCount = 3, percentage = 0.3f),
-                aPollAnswerItem(answer = A_POLL_ANSWER_2, isSelected = true, votesCount = 6, percentage = 0.6f),
-                aPollAnswerItem(answer = A_POLL_ANSWER_3),
-                aPollAnswerItem(answer = A_POLL_ANSWER_4, votesCount = 1, percentage = 0.1f),
-            ),
-            maxSelections = 2UL,
-        )
-        assertThat(state).isEqualTo(expectedState)
-    }
-
-    @Test
-    fun `Multiple choice poll - not ended, limit reached, only selected answers are enabled`() = runTest {
+    fun `Multiple choice poll - not ended, all answers stay enabled whatever the user voted`() = runTest {
         val votes = persistentMapOf(
             A_POLL_ANSWER_1.id to persistentListOf(A_USER_ID, A_USER_ID_2),
             A_POLL_ANSWER_2.id to persistentListOf(A_USER_ID),
@@ -102,12 +84,24 @@ class PollContentStateFactoryTest {
             answerItems = listOf(
                 aPollAnswerItem(answer = A_POLL_ANSWER_1, isSelected = true, votesCount = 2, percentage = 0.5f),
                 aPollAnswerItem(answer = A_POLL_ANSWER_2, isSelected = true, votesCount = 1, percentage = 0.25f),
-                aPollAnswerItem(answer = A_POLL_ANSWER_3, isEnabled = false, votesCount = 1, percentage = 0.25f),
-                aPollAnswerItem(answer = A_POLL_ANSWER_4, isEnabled = false),
+                aPollAnswerItem(answer = A_POLL_ANSWER_3, votesCount = 1, percentage = 0.25f),
+                aPollAnswerItem(answer = A_POLL_ANSWER_4),
             ),
-            maxSelections = 2UL,
         )
         assertThat(state).isEqualTo(expectedState)
+    }
+
+    @Test
+    fun `Multiple choice poll - both answers of another user count`() = runTest {
+        val votes = persistentMapOf(
+            A_POLL_ANSWER_1.id to persistentListOf(A_USER_ID_2),
+            A_POLL_ANSWER_2.id to persistentListOf(A_USER_ID_2),
+        )
+        val state = factory.create(
+            eventTimelineItem,
+            aPollContent(votes = votes, maxSelections = 2UL)
+        )
+        assertThat(state.answerItems.map { it.votesCount }).containsExactly(1, 1, 0, 0).inOrder()
     }
 
     @Test
@@ -279,13 +273,11 @@ class PollContentStateFactoryTest {
         isMine: Boolean = false,
         isEditable: Boolean = false,
         question: String = A_POLL_QUESTION,
-        maxSelections: ULong = 1UL,
     ) = PollContentState(
         eventId = eventId,
         question = question,
         answerItems = answerItems.toImmutableList(),
         pollKind = pollKind,
-        maxSelections = maxSelections,
         isPollEditable = isEditable,
         isPollEnded = isEnded,
         isMine = isMine,

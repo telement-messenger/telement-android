@@ -8,7 +8,6 @@
 
 package io.element.android.features.poll.api.pollcontent
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +31,6 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.poll.api.R
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.theme.components.Checkbox
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.LinearProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.RadioButton
@@ -46,7 +44,6 @@ import io.element.android.libraries.ui.strings.CommonStrings
 @Composable
 internal fun PollAnswerView(
     answerItem: PollAnswerItem,
-    isMultipleSelection: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val nbVotesText = pluralStringResource(
@@ -80,7 +77,6 @@ internal fun PollAnswerView(
             },
     ) {
         PollAnswerSelectionIndicator(
-            isMultipleSelection = isMultipleSelection,
             isSelected = answerItem.isSelected,
             isEnabled = answerItem.isEnabled,
         )
@@ -138,30 +134,21 @@ internal fun PollAnswerView(
 }
 
 /**
- * Purely visual indicator: a checkbox for multiple choice polls, a radio button for single choice polls, so that the
- * user knows if selecting another answer will add a vote or replace the current one. The tap is handled by the whole row,
+ * Purely visual indicator. The tap is handled by the whole row,
  * and the minimum interactive size enforcement is disabled so that the indicator stays compact.
  */
 @Composable
 private fun PollAnswerSelectionIndicator(
-    isMultipleSelection: Boolean,
     isSelected: Boolean,
     isEnabled: Boolean,
 ) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        if (isMultipleSelection) {
-            Checkbox(
-                checked = isSelected,
-                onCheckedChange = null,
-                enabled = isEnabled,
-            )
-        } else {
-            RadioButton(
-                selected = isSelected,
-                onClick = null,
-                enabled = isEnabled,
-            )
-        }
+        // Telement: never a checkbox, as a vote has one answer (TL-ROM-021)
+        RadioButton(
+            selected = isSelected,
+            onClick = null,
+            enabled = isEnabled,
+        )
     }
 }
 
@@ -170,13 +157,5 @@ private fun PollAnswerSelectionIndicator(
 internal fun PollAnswerViewPreview(
     @PreviewParameter(PollAnswerItemPreviewParam::class) answerItem: PollAnswerItem,
 ) = ElementPreview {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PollAnswerView(answerItem = answerItem, isMultipleSelection = false)
-        PollAnswerView(
-            answerItem = answerItem.copy(
-                answer = answerItem.answer.copy(text = answerItem.answer.text + " - multi")
-            ),
-            isMultipleSelection = true,
-        )
-    }
+    PollAnswerView(answerItem = answerItem)
 }

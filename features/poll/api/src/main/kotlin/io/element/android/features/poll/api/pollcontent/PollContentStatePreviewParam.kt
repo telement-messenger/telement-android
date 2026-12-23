@@ -30,11 +30,6 @@ class PollContentStatePreviewParam : PreviewParameterProvider<PollContentState> 
                 question = "Disclosed poll, single choice, not voted",
                 hasMyVote = false,
             ),
-            aPollContentState(
-                question = "Disclosed poll, multiple choice (max 3), not voted",
-                maxSelections = 3u,
-                hasMyVote = false,
-            ),
             // Open, voted
             aPollContentState(
                 question = "Disclosed poll, single choice, voted",
@@ -45,15 +40,6 @@ class PollContentStatePreviewParam : PreviewParameterProvider<PollContentState> 
                 showVotes = false,
             ),
             aPollContentState(
-                question = "Disclosed poll, multiple choice (max 3), 1 answer selected",
-                maxSelections = 3u,
-            ),
-            aPollContentState(
-                question = "Disclosed poll, multiple choice (max 2), limit reached",
-                maxSelections = 2u,
-                answerItems = aMultipleChoiceAnswerItemList(isEnded = false),
-            ),
-            aPollContentState(
                 question = "My poll, not editable, voted",
                 isMine = true,
                 isPollEditable = false,
@@ -62,12 +48,6 @@ class PollContentStatePreviewParam : PreviewParameterProvider<PollContentState> 
             aPollContentState(
                 question = "Ended poll, single choice, voted",
                 isEnded = true,
-            ),
-            aPollContentState(
-                question = "Ended poll, multiple choice (max 2), voted",
-                maxSelections = 2u,
-                isEnded = true,
-                answerItems = aMultipleChoiceAnswerItemList(isEnded = true),
             ),
             aPollContentState(
                 question = "Ended poll, single choice, tie between 2 answers",
@@ -87,35 +67,6 @@ class PollContentStatePreviewParam : PreviewParameterProvider<PollContentState> 
             ),
         )
 }
-
-/**
- * 3 answers, with the first and the third ones selected.
- */
-private fun aMultipleChoiceAnswerItemList(
-    isEnded: Boolean,
-) = persistentListOf(
-    aPollAnswerItem(
-        answer = PollAnswer("option_1", "Italian 🇮🇹"),
-        isSelected = true,
-        isEnabled = !isEnded,
-        isWinner = isEnded,
-        votesCount = 3,
-        percentage = 0.5f,
-    ),
-    aPollAnswerItem(
-        answer = PollAnswer("option_2", "Chinese 🇨🇳"),
-        isEnabled = false,
-        votesCount = 1,
-        percentage = 0.17f,
-    ),
-    aPollAnswerItem(
-        answer = PollAnswer("option_3", "Brazilian 🇧🇷"),
-        isSelected = true,
-        isEnabled = !isEnded,
-        votesCount = 2,
-        percentage = 0.33f,
-    ),
-)
 
 /**
  * 3 answers of an ended poll, with the first two ones winning with the same number of votes, the second one selected.

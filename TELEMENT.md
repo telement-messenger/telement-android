@@ -476,8 +476,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   one message each; galleries from others still show. Deleted files:
   `libraries/matrix/api/…/media/GalleryItemInfo.kt`, `libraries/matrix/impl/…/media/GalleryItemInfoMapper.kt` and
   `GalleryMediaUploadHandlerImpl.kt`.
-- TL-ROM-021: the number of votes allowed per person when creating a poll. A vote has one answer, also in an older poll
-  that is edited.
+- TL-ROM-021: the number of votes allowed per person when creating a poll, and voting for several answers, with its
+  checkboxes. A vote has one answer whatever the poll allows, also in an older poll that is edited; other people's votes
+  with several answers still count.
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
@@ -661,6 +662,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-21 | Element's `LICENSE-COMMERCIAL` is removed from Android and Desktop; upstream's file headers are left as they are.                                                  | [License](#license); TL-FND-013                                   |
 | 2026-12-21 | Fields the Rust SDK doesn't read come from each sticker, video, audio and location item's latest JSON, read once; an edit counts by its `m.new_content`.           | TL-DAT-007 to TL-DAT-010, TL-ROM-022                              |
 | 2026-12-21 | Chat list previews and reply quotes drop plain text reply fallbacks (first line starting `> <@` or `> * <@`), reply or not, unless no text would be left.          | TL-TML-034                                                        |
+| 2026-12-21 | A vote in a poll has one answer and a new one replaces it, whatever another client's `max_selections` says.                                                        | TL-ROM-021                                                        |
 | 2026-12-22 | WebM stickers play through Telement's own WebM reader and Android's VP9 decoder, not libvpx. Their alpha is decoded once and kept compressed in memory.            | TL-STK-013                                                        |
 | 2026-12-22 | A video sticker that isn't WebM shows its still, else a file. Transparent stickers lose Element X's white background and their blurhash once they show.            | TL-STK-013                                                        |
 | 2026-12-22 | A received WebM sticker over 1 MiB, 1024px or 600 frames doesn't play; its still shows, else its first picture where that is safe.                                 | TL-STK-013                                                        |
