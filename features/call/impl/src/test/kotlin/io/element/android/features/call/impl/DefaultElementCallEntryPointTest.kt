@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.call.api.CallData
 import io.element.android.features.call.impl.notifications.CallNotificationData
+import io.element.android.features.call.impl.notifications.aCallNotificationData
 import io.element.android.features.call.impl.ui.ElementCallActivity
 import io.element.android.features.call.impl.utils.FakeActiveCallManager
 import io.element.android.features.call.impl.utils.FakeNativeCallEntryPoint
@@ -87,11 +88,25 @@ class DefaultElementCallEntryPointTest : RobolectricTest() {
             expirationTimestamp = 0,
             notificationChannelId = "notificationChannelId",
             textContent = "textContent",
+            ring = false,
         )
 
         advanceTimeBy(1.seconds)
 
         registerIncomingCallLambda.assertions().isCalledOnce()
+            .with(
+                value(
+                    aCallNotificationData(
+                        roomName = "roomName",
+                        senderName = "senderName",
+                        avatarUrl = "avatarUrl",
+                        notificationChannelId = "notificationChannelId",
+                        expirationTimestamp = 0,
+                        textContent = "textContent",
+                        ring = false,
+                    )
+                )
+            )
     }
 
     private fun TestScope.createEntryPoint(

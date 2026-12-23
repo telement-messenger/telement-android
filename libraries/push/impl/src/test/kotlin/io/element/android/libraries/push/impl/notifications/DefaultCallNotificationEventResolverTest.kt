@@ -28,6 +28,7 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableMess
 import io.element.android.libraries.push.impl.notifications.model.NotifiableRingingCallEvent
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
+import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -163,13 +164,33 @@ class DefaultCallNotificationEventResolverTest {
         assertThat(result.getOrNull()).isEqualTo(expectedResult)
     }
 
+    // Telement: a silenced device shows a call that still rings (TL-NTF-001)
+    @Test
+    fun `resolve CallNotify - a message stands for a live call only while it rings`() = runTest {
+        val resolver = createDefaultNotifiableEventResolver(
+            clientProvider = FakeMatrixClientProvider(getClient = { Result.failure(IllegalStateException("The room isn't synced")) }),
+            systemClock = FakeSystemClock(epochMillisResult = 1_000),
+        )
+        suspend fun isLiveRing(type: RtcNotificationType, expiresAt: Long, forceNotify: Boolean = false): Boolean {
+            val content = NotificationContent.MessageLike.RtcNotification(A_USER_ID_2, type, CallIntent.VIDEO, expiresAt)
+            val event = resolver.resolveEvent(A_SESSION_ID, aNotificationData(content = content), forceNotify).getOrThrow()
+            return (event as NotifiableMessageEvent).isLiveRing
+        }
+        assertThat(isLiveRing(RtcNotificationType.RING, expiresAt = 1_001)).isTrue()
+        assertThat(isLiveRing(RtcNotificationType.RING, expiresAt = 1_000)).isFalse()
+        assertThat(isLiveRing(RtcNotificationType.RING, expiresAt = 1_001, forceNotify = true)).isFalse()
+        assertThat(isLiveRing(RtcNotificationType.NOTIFY, expiresAt = 1_001)).isFalse()
+    }
+
     private fun createDefaultNotifiableEventResolver(
         stringProvider: FakeStringProvider = FakeStringProvider(defaultResult = "\uD83D\uDCF9 Incoming call"),
         appForegroundStateService: FakeAppForegroundStateService = FakeAppForegroundStateService(),
         clientProvider: FakeMatrixClientProvider = FakeMatrixClientProvider(),
+        systemClock: FakeSystemClock = FakeSystemClock(),
     ) = DefaultCallNotificationEventResolver(
         stringProvider = stringProvider,
         appForegroundStateService = appForegroundStateService,
         clientProvider = clientProvider,
+        systemClock = systemClock,
     )
 }

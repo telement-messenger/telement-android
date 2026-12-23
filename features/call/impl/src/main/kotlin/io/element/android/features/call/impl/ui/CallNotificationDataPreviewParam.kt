@@ -43,6 +43,7 @@ internal fun aCallNotificationData(
         timestamp = 0L,
         textContent = null,
         expirationTimestamp = 1000L,
-        audioOnly = audioOnly
+        audioOnly = audioOnly,
+        ring = true, // Telement: a silenced device never rings (TL-NTF-001)
     )
 }

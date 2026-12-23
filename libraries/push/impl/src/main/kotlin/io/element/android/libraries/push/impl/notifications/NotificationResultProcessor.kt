@@ -31,12 +31,12 @@ import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEv
 import io.element.android.libraries.push.impl.push.MutableBatteryOptimizationStore
 import io.element.android.libraries.push.impl.push.OnNotifiableEventReceived
 import io.element.android.libraries.push.impl.push.OnRedactedEventReceived
-import io.element.android.libraries.pushstore.api.UserPushStoreFactory
+import io.element.android.libraries.push.impl.telement.DeviceSilence
+import io.element.android.libraries.push.impl.telement.whenSilenced
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -62,7 +62,7 @@ class DefaultNotificationResultProcessor(
     private val pushHistoryService: PushHistoryService,
     private val batteryOptimizationStore: MutableBatteryOptimizationStore,
     private val fallbackNotificationFactory: FallbackNotificationFactory,
-    private val userPushStoreFactory: UserPushStoreFactory,
+    private val deviceSilence: DeviceSilence, // Telement: another session can silence this device too (TL-NTF-001)
     private val onRedactedEventReceived: OnRedactedEventReceived,
     private val onNotifiableEventReceived: OnNotifiableEventReceived,
     private val elementCallEntryPoint: ElementCallEntryPoint,
@@ -183,6 +183,7 @@ class DefaultNotificationResultProcessor(
 
         val events = mutableListOf<NotifiableEvent>()
         val redactions = mutableListOf<ResolvedPushEvent.Redaction>()
+        val silencedSessions = mutableMapOf<SessionId, Boolean>()
 
         @Suppress("LoopWithTooManyJumpStatements")
         for ((request, result) in results) {
@@ -212,17 +213,14 @@ class DefaultNotificationResultProcessor(
                 }
             }.getOrNull() ?: continue
 
-            val userPushStore = userPushStoreFactory.getOrCreate(event.sessionId)
-            val areNotificationsEnabled = userPushStore.getNotificationEnabledForDevice().first()
-            // If notifications are disabled for this session and device, we don't want to show the notification
-            // But if it's a ringing call, we want to show it anyway
-            val isRingingCall = (event as? ResolvedPushEvent.Event)?.notifiableEvent is NotifiableRingingCallEvent
-            if (!areNotificationsEnabled && !isRingingCall) continue
-
             // We categorise each result into either a NotifiableEvent or a Redaction
             when (event) {
                 is ResolvedPushEvent.Event -> {
-                    events.add(event.notifiableEvent)
+                    // If this device is silenced for this session, we don't want to show the notification
+                    // But if it's an incoming call, we want to show it anyway, without ringing
+                    val isSilenced = silencedSessions.getOrPut(event.sessionId) { deviceSilence.isSilenced(event.sessionId) }
+                    val eventToShow = if (isSilenced) event.notifiableEvent.whenSilenced() else event.notifiableEvent
+                    eventToShow?.let { events.add(it) }
                 }
                 is ResolvedPushEvent.Redaction -> {
                     redactions.add(event)
@@ -239,7 +237,7 @@ class DefaultNotificationResultProcessor(
         val (ringingCallEvents, nonRingingCallEvents) = events.partition { it is NotifiableRingingCallEvent }
         for (ringingCallEvent in ringingCallEvents) {
             Timber.tag(TAG).d("Ringing call event: $ringingCallEvent")
-            handleRingingCallEvent(ringingCallEvent as NotifiableRingingCallEvent)
+            handleRingingCallEvent(ringingCallEvent as NotifiableRingingCallEvent, ring = silencedSessions[ringingCallEvent.sessionId] != true)
         }
 
         // Finally, process other notifications (messages, invites, generic notifications, etc.)
@@ -248,7 +246,7 @@ class DefaultNotificationResultProcessor(
         }
     }
 
-    private suspend fun handleRingingCallEvent(notifiableEvent: NotifiableRingingCallEvent) {
+    private suspend fun handleRingingCallEvent(notifiableEvent: NotifiableRingingCallEvent, ring: Boolean) {
         Timber.i("## handleInternal() : Incoming call.")
         elementCallEntryPoint.handleIncomingCall(
             callData = CallData(
@@ -263,7 +261,12 @@ class DefaultNotificationResultProcessor(
             avatarUrl = notifiableEvent.roomAvatarUrl,
             timestamp = notifiableEvent.timestamp,
             expirationTimestamp = notifiableEvent.expirationTimestamp,
-            notificationChannelId = notificationChannels.getChannelForIncomingCall(ring = true),
+            notificationChannelId = if (ring) {
+                notificationChannels.getChannelForIncomingCall(ring = true)
+            } else {
+                notificationChannels.getChannelForSilencedCall()
+            },
+            ring = ring,
             textContent = notifiableEvent.description,
         )
     }

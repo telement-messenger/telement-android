@@ -77,6 +77,7 @@ class RingingCallNotificationCreator(
         expirationTimestamp: Long,
         textContent: String?,
         audioOnly: Boolean,
+        ring: Boolean,
     ): Notification? {
         val matrixClient = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return null
         val imageLoader = imageLoaderHolder.get(matrixClient)
@@ -109,6 +110,7 @@ class RingingCallNotificationCreator(
             textContent = textContent,
             expirationTimestamp = expirationTimestamp,
             audioOnly = audioOnly,
+            ring = ring,
         )
 
         // Through IncomingCallActivity rather than straight to ElementCallActivity, so that
@@ -166,14 +168,18 @@ class RingingCallNotificationCreator(
             .setShowWhen(false)
             // If textContent is null, the content text is set by the style (will be "Incoming call")
             .setContentText(textContent)
-            .setSound(Settings.System.DEFAULT_RINGTONE_URI, AudioManager.STREAM_RING)
+            .apply {
+                // Telement: a silenced device never rings. Before Android 8 there is no channel, so the notification itself has to be silent.
+                // setSilent would also keep the system from showing the call over other apps (TL-NTF-001)
+                if (ring) setSound(Settings.System.DEFAULT_RINGTONE_URI, AudioManager.STREAM_RING)
+            }
             .setTimeoutAfter(ElementCallConfig.RINGING_CALL_DURATION_SECONDS.seconds.inWholeMilliseconds)
             .setContentIntent(answerIntent)
             .setDeleteIntent(declineIntent)
             .setFullScreenIntent(fullScreenIntent, true)
             .build()
             .apply {
-                flags = flags.or(Notification.FLAG_INSISTENT)
+                if (ring) flags = flags.or(Notification.FLAG_INSISTENT)
             }
     }
 }

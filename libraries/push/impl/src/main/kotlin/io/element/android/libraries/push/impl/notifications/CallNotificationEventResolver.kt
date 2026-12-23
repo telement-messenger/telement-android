@@ -24,6 +24,7 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableEven
 import io.element.android.libraries.push.impl.notifications.model.NotifiableRingingCallEvent
 import io.element.android.services.appnavstate.api.AppForegroundStateService
 import io.element.android.services.toolbox.api.strings.StringProvider
+import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -52,6 +53,7 @@ class DefaultCallNotificationEventResolver(
     private val stringProvider: StringProvider,
     private val appForegroundStateService: AppForegroundStateService,
     private val clientProvider: MatrixClientProvider,
+    private val systemClock: SystemClock, // Telement: whether the call still rings (TL-NTF-001)
 ) : CallNotificationEventResolver {
     override suspend fun resolveEvent(
         sessionId: SessionId,
@@ -140,6 +142,8 @@ class DefaultCallNotificationEventResolver(
                     roomAvatarPath = roomAvatarUrl,
                     senderAvatarPath = senderAvatarUrl,
                     type = EventType.RTC_NOTIFICATION,
+                ).copy(
+                    isLiveRing = content.type == RtcNotificationType.RING && !forceNotify && content.expirationTimestampMillis > systemClock.epochMillis(),
                 )
             }
         }

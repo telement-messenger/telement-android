@@ -27,6 +27,9 @@ class FakeElementCallEntryPoint(
         String?,
     ) -> Unit = { _, _, _, _, _, _, _, _ -> lambdaError() }
 ) : ElementCallEntryPoint {
+    /** Whether each incoming call rings. */
+    val incomingCallRings = mutableListOf<Boolean>() // Telement: a silenced device never rings (TL-NTF-001)
+
     override fun startCall(callData: CallData) {
         startCallResult(callData)
     }
@@ -42,7 +45,9 @@ class FakeElementCallEntryPoint(
         expirationTimestamp: Long,
         notificationChannelId: String,
         textContent: String?,
+        ring: Boolean,
     ) {
+        incomingCallRings.add(ring)
         handleIncomingCallResult(
             callData,
             eventId,

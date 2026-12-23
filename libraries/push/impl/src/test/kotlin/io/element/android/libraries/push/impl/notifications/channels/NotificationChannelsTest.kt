@@ -21,7 +21,9 @@ import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.robolectric.RobolectricTest
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -53,6 +55,23 @@ class NotificationChannelsTest : RobolectricTest() {
 
         val normalChannel = notificationChannels.getChannelForIncomingCall(ring = false)
         assertThat(normalChannel).isEqualTo(CALL_NOTIFICATION_CHANNEL_ID)
+    }
+
+    // A silenced device never rings (TL-NTF-001)
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun `getChannelForSilencedCall - returns a channel that shows calls without sound or vibration`() {
+        val createdChannels = mutableListOf<NotificationChannelCompat>()
+        val notificationManager = mockk<NotificationManagerCompat>(relaxed = true) {
+            every { notificationChannels } returns emptyList()
+            every { createNotificationChannel(capture(createdChannels)) } just Runs
+        }
+        val notificationChannels = createNotificationChannels(notificationManager = notificationManager)
+
+        val channel = createdChannels.single { it.id == notificationChannels.getChannelForSilencedCall() }
+        assertThat(channel.sound).isNull()
+        assertThat(channel.shouldVibrate()).isFalse()
+        assertThat(channel.importance).isEqualTo(NotificationManagerCompat.IMPORTANCE_HIGH)
     }
 
     @Test

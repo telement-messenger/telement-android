@@ -66,6 +66,7 @@ class DefaultElementCallEntryPoint(
         expirationTimestamp: Long,
         notificationChannelId: String,
         textContent: String?,
+        ring: Boolean,
     ) {
         val incomingCallNotificationData = CallNotificationData(
             sessionId = callData.sessionId,
@@ -80,6 +81,7 @@ class DefaultElementCallEntryPoint(
             notificationChannelId = notificationChannelId,
             textContent = textContent,
             audioOnly = callData.isAudioCall,
+            ring = ring, // Telement: a silenced device never rings (TL-NTF-001)
         )
         activeCallManager.registerIncomingCall(notificationData = incomingCallNotificationData)
     }

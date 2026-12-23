@@ -63,6 +63,12 @@ object WireKeys {
     /** What maunium's importer says about a sticker from Telegram, in its content or its info, read only (TL-DAT-006). */
     const val TELEGRAM_STICKER = "net.maunium.telegram.sticker"
 
+    /**
+     * MSC3890's account data with a device's notification settings, before the device's ID. Element, and so Desktop, reads and
+     * writes only this name, not the stable `m.local_notification_settings` (TL-NTF-001).
+     */
+    const val LOCAL_NOTIFICATION_SETTINGS_PREFIX = "org.matrix.msc3890.local_notification_settings."
+
     /** MSC4476's type of a room that holds image packs, the only one Telement writes (TL-LST-023). */
     const val IMAGE_PACK_ROOM_TYPE_UNSTABLE = "com.beeper.image_pack"
 

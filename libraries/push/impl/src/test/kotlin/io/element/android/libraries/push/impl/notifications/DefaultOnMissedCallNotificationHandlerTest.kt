@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.push.impl.notifications
 
+import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
@@ -18,18 +19,35 @@ import io.element.android.libraries.matrix.test.notification.FakeNotificationSer
 import io.element.android.libraries.matrix.test.notification.aNotificationData
 import io.element.android.libraries.push.impl.notifications.fake.FakeNotificationDataFactory
 import io.element.android.libraries.push.impl.notifications.fixtures.aNotifiableMessageEvent
+import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
+import io.element.android.libraries.push.impl.telement.DeviceSilence
+import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
+import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaRecorder
+import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 // Telement: needs Android's classes, for the messages the drawer manager takes out of notifications (TL-NTF-001)
 class DefaultOnMissedCallNotificationHandlerTest : RobolectricTest() {
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `addMissedCallNotification - should add missed call notification`() = runTest {
+        val missedCall = aNotifiableMessageEvent(type = EventType.RTC_NOTIFICATION, noisy = true)
+        testMissedCall(missedCall, isSilenced = false, expectedEvent = missedCall)
+    }
+
+    @Test
+    fun `addMissedCallNotification - should add it without a sound on a silenced device`() = runTest {
+        val missedCall = aNotifiableMessageEvent(type = EventType.RTC_NOTIFICATION, noisy = true)
+        testMissedCall(missedCall, isSilenced = true, expectedEvent = missedCall.copy(noisy = false))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun TestScope.testMissedCall(missedCall: NotifiableMessageEvent, isSilenced: Boolean, expectedEvent: NotifiableMessageEvent) {
         val dataFactory = FakeNotificationDataFactory(
             messageEventToNotificationsResult = lambdaRecorder { _, _, _ -> emptyList() }
         )
@@ -49,9 +67,8 @@ class DefaultOnMissedCallNotificationHandlerTest : RobolectricTest() {
                     notificationDataFactory = dataFactory,
                 ),
             ),
-            callNotificationEventResolver = FakeCallNotificationEventResolver(resolveEventLambda = { _, _, _ ->
-                Result.success(aNotifiableMessageEvent())
-            }),
+            callNotificationEventResolver = FakeCallNotificationEventResolver(resolveEventLambda = { _, _, _ -> Result.success(missedCall) }),
+            deviceSilence = aDeviceSilence(isSilenced),
         )
 
         defaultOnMissedCallNotificationHandler.addMissedCallNotification(
@@ -62,6 +79,13 @@ class DefaultOnMissedCallNotificationHandlerTest : RobolectricTest() {
 
         runCurrent()
 
-        dataFactory.messageEventToNotificationsResult.assertions().isCalledOnce()
+        dataFactory.messageEventToNotificationsResult.assertions().isCalledOnce().with(value(listOf(expectedEvent)), any(), any())
     }
+
+    private fun aDeviceSilence(isSilenced: Boolean) = DeviceSilence(
+        userPushStoreFactory = FakeUserPushStoreFactory(),
+        matrixClientProvider = FakeMatrixClientProvider(
+            getClient = { Result.success(FakeMatrixClient(getAccountDataLambda = { Result.success("""{"is_silenced": $isSilenced}""") })) }
+        ),
+    )
 }

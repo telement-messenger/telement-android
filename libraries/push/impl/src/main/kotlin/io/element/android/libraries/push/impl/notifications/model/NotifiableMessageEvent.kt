@@ -46,6 +46,8 @@ data class NotifiableMessageEvent(
     override val isUpdated: Boolean = false,
     val type: String = EventType.MESSAGE,
     val hasMentionOrReply: Boolean = false,
+    // Telement: a call that rings now, shown as a message as its room isn't synced yet, which a silenced device shows too (TL-NTF-001)
+    val isLiveRing: Boolean = false,
 ) : NotifiableEvent {
     override val description: String = body.orEmpty()
 

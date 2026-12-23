@@ -39,8 +39,6 @@ import io.element.android.libraries.push.impl.workmanager.SyncPendingNotificatio
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
-import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
-import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.libraries.pushstore.test.userpushstore.clientsecret.FakePushClientSecret
 import io.element.android.libraries.workmanager.api.WorkManagerRequestBuilder
 import io.element.android.libraries.workmanager.test.FakeWorkManagerScheduler
@@ -115,50 +113,6 @@ class DefaultPushHandlerTest : RobolectricTest() {
         incrementPushCounterResult.assertions()
             .isCalledOnce()
     }
-
-    @Test
-    fun `when classical PushData is received, but notifications are disabled, nothing happen`() =
-        runTest {
-            val incrementPushCounterResult = lambdaRecorder<Unit> {}
-            val aPushData = PushData(
-                eventId = AN_EVENT_ID,
-                roomId = A_ROOM_ID,
-                unread = 0,
-                clientSecret = A_SECRET,
-            )
-            val onPushReceivedResult = lambdaRecorder<String, EventId?, RoomId?, SessionId?, Boolean, Boolean, String?, Unit> { _, _, _, _, _, _, _ -> }
-            val enqueuePushRequestResult = lambdaRecorder<PushRequest, Result<Unit>> { Result.success(Unit) }
-            val pushHistoryService = FakePushHistoryService(
-                onPushReceivedResult = onPushReceivedResult,
-                enqueuePushRequest = enqueuePushRequestResult,
-            )
-            val submitWorkLambda = lambdaRecorder<WorkManagerRequestBuilder, Unit> {}
-            val workManagerScheduler = FakeWorkManagerScheduler(submitLambda = submitWorkLambda)
-
-            val defaultPushHandler = createDefaultPushHandler(
-                pushClientSecret = FakePushClientSecret(
-                    getUserIdFromSecretResult = { A_USER_ID }
-                ),
-                userPushStore = FakeUserPushStore().apply {
-                    setNotificationEnabledForDevice(false)
-                },
-                incrementPushCounterResult = incrementPushCounterResult,
-                pushHistoryService = pushHistoryService,
-                workManagerScheduler = workManagerScheduler,
-            )
-            defaultPushHandler.handle(aPushData, A_PUSHER_INFO)
-
-            advanceTimeBy(300.milliseconds)
-
-            submitWorkLambda.assertions()
-                .isNeverCalled()
-            enqueuePushRequestResult.assertions()
-                .isNeverCalled()
-            incrementPushCounterResult.assertions()
-                .isCalledOnce()
-            onPushReceivedResult.assertions()
-                .isNeverCalled()
-        }
 
     @Test
     fun `when PushData is received, but client secret is not known, nothing happen`() = runTest {
@@ -256,7 +210,6 @@ class DefaultPushHandlerTest : RobolectricTest() {
 
     private fun TestScope.createDefaultPushHandler(
         incrementPushCounterResult: () -> Unit = { lambdaError() },
-        userPushStore: FakeUserPushStore = FakeUserPushStore(),
         pushClientSecret: PushClientSecret = FakePushClientSecret(),
         buildMeta: BuildMeta = aBuildMeta(),
         diagnosticPushHandler: DiagnosticPushHandler = DiagnosticPushHandler(),
@@ -277,7 +230,6 @@ class DefaultPushHandlerTest : RobolectricTest() {
                     incrementPushCounterResult()
                 }
             },
-            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
             pushClientSecret = pushClientSecret,
             buildMeta = buildMeta,
             diagnosticPushHandler = diagnosticPushHandler,

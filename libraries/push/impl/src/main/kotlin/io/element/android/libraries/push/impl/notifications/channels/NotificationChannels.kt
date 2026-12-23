@@ -21,6 +21,7 @@ import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -45,6 +46,7 @@ import timber.log.Timber
 internal const val SILENT_NOTIFICATION_CHANNEL_ID = "DEFAULT_SILENT_NOTIFICATION_CHANNEL_ID_V2"
 internal const val NOISY_NOTIFICATION_CHANNEL_ID_BASE = "DEFAULT_NOISY_NOTIFICATION_CHANNEL_ID_V2"
 internal const val CALL_NOTIFICATION_CHANNEL_ID = "CALL_NOTIFICATION_CHANNEL_ID_V3"
+internal const val SILENCED_CALL_NOTIFICATION_CHANNEL_ID = "SILENCED_CALL_NOTIFICATION_CHANNEL_ID"
 internal const val RINGING_CALL_NOTIFICATION_CHANNEL_ID_BASE = "RINGING_CALL_NOTIFICATION_CHANNEL_ID"
 
 private fun versionedChannelId(base: String, version: Int): String =
@@ -68,6 +70,12 @@ interface NotificationChannels : NotificationSoundUpdater {
      * @param ring true if the device should ring when receiving the call.
      */
     fun getChannelForIncomingCall(ring: Boolean): String
+
+    /**
+     * Get the channel for incoming and missed calls on a silenced device, which show without sound or vibration: [getChannelForIncomingCall] vibrates and makes
+     * a sound even without ringing.
+     */
+    fun getChannelForSilencedCall(): String
 
     /**
      * Get the channel for messages.
@@ -202,6 +210,21 @@ class DefaultNotificationChannels(
                 .build()
         )
 
+        // Register a channel for incoming and missed calls on a silenced device. Its importance lets the call show over other apps and on the lock screen.
+        notificationManager.createNotificationChannel(
+            NotificationChannelCompat.Builder(
+                SILENCED_CALL_NOTIFICATION_CHANNEL_ID,
+                NotificationManagerCompat.IMPORTANCE_HIGH
+            )
+                .setName(stringProvider.getString(TelementStrings.telement_notification_channel_silent_calls).ifEmpty { "Silent calls" })
+                .setDescription(stringProvider.getString(TelementStrings.telement_notification_channel_silent_calls))
+                .setSound(null, null)
+                .setVibrationEnabled(false)
+                .setLightsEnabled(true)
+                .setLightColor(accentColor)
+                .build()
+        )
+
         // Register a channel for incoming call notifications which will ring the device when received
         val ringingSoundUri = resolveRingingSoundUri(config.callRingtone)
         grantSoundUriToSystem(ringingSoundUri)
@@ -318,6 +341,8 @@ class DefaultNotificationChannels(
     override fun getChannelForIncomingCall(ring: Boolean): String {
         return if (ring) currentRingingCallChannelId else CALL_NOTIFICATION_CHANNEL_ID
     }
+
+    override fun getChannelForSilencedCall(): String = SILENCED_CALL_NOTIFICATION_CHANNEL_ID
 
     override fun getChannelIdForMessage(sessionId: SessionId, noisy: Boolean): String {
         return if (noisy) {

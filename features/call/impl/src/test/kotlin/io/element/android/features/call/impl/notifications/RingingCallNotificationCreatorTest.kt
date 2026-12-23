@@ -8,6 +8,10 @@
 
 package io.element.android.features.call.impl.notifications
 
+import android.app.Notification
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import coil3.ImageLoader
@@ -27,6 +31,7 @@ import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 class RingingCallNotificationCreatorTest : RobolectricTest() {
     @Test
@@ -119,7 +124,42 @@ class RingingCallNotificationCreatorTest : RobolectricTest() {
         assertThat(contentIntent.getBooleanExtra(IncomingCallActivity.EXTRA_ANSWER_IMMEDIATELY, false)).isTrue()
     }
 
-    private suspend fun RingingCallNotificationCreator.createTestNotification(audioOnly: Boolean = false) = createNotification(
+    // Telement: a silenced device never rings (TL-NTF-001)
+    @Test
+    fun `createNotification - a call that doesn't ring still shows over the lock screen, and its sound isn't repeated`() = runTest {
+        val notificationCreator = createRingingCallNotificationCreator(
+            matrixClientProvider = FakeMatrixClientProvider(getClient = { Result.success(FakeMatrixClient()) }),
+        )
+
+        val ringing = checkNotNull(notificationCreator.createTestNotification(ring = true))
+        assertThat(ringing.flags and Notification.FLAG_INSISTENT).isNotEqualTo(0)
+
+        val silent = checkNotNull(notificationCreator.createTestNotification(ring = false))
+        assertThat(silent.flags and Notification.FLAG_INSISTENT).isEqualTo(0)
+        assertThat(silent.fullScreenIntent).isNotNull()
+        // The system neither pops up nor shows full screen a notification silenced by its group
+        assertThat(NotificationCompat.getGroupAlertBehavior(silent)).isEqualTo(NotificationCompat.GROUP_ALERT_ALL)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.N])
+    fun `createNotification - on Android 7, which has no channels, a call that doesn't ring has no sound or vibration`() = runTest {
+        val notificationCreator = createRingingCallNotificationCreator(
+            matrixClientProvider = FakeMatrixClientProvider(getClient = { Result.success(FakeMatrixClient()) }),
+        )
+
+        val ringing = checkNotNull(notificationCreator.createTestNotification(ring = true))
+        assertThat(ringing.sound).isEqualTo(Settings.System.DEFAULT_RINGTONE_URI)
+
+        val silent = checkNotNull(notificationCreator.createTestNotification(ring = false))
+        assertThat(silent.sound).isNull()
+        assertThat(silent.vibrate).isNull()
+        assertThat(silent.defaults and (Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)).isEqualTo(0)
+        assertThat(silent.fullScreenIntent).isNotNull()
+    }
+
+    private suspend fun RingingCallNotificationCreator.createTestNotification(audioOnly: Boolean = false, ring: Boolean = true) = createNotification(
         sessionId = A_SESSION_ID,
         roomId = A_ROOM_ID,
         eventId = AN_EVENT_ID,
@@ -131,7 +171,8 @@ class RingingCallNotificationCreatorTest : RobolectricTest() {
         timestamp = 0L,
         expirationTimestamp = 20L,
         textContent = "textContent",
-        audioOnly = audioOnly
+        audioOnly = audioOnly,
+        ring = ring,
     )
 
     private fun createRingingCallNotificationCreator(

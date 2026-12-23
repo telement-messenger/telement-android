@@ -19,6 +19,7 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.A_COLOR_INT
@@ -59,6 +60,7 @@ import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 class DefaultNotificationCreatorTest : RobolectricTest() {
     @Test
@@ -587,6 +589,37 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
         assertThat(sut.createRoomNotification(events = listOf(silent), existingNotification = noisyNotification).channelId).isEqualTo("noisy")
         val another = silent.copy(eventId = EventId("\$another"))
         assertThat(sut.createRoomNotification(events = listOf(another), existingNotification = noisyNotification).channelId).isEqualTo("silent")
+    }
+
+    // Only a silenced device has a call without a sound (TL-NTF-001)
+    @Test
+    fun `a call without a sound takes the silent call channel, also in a notification that was noisy`() = runTest {
+        val sut = createNotificationCreator(
+            notificationChannels = FakeNotificationChannels(
+                channelForIncomingCall = { "call" },
+                channelForSilencedCall = { "silencedCall" },
+                channelIdForMessage = { _, noisy -> if (noisy) "noisy" else "silent" },
+            ),
+        )
+        val noisyCall = aNotifiableMessageEvent(eventId = AN_EVENT_ID_2, type = EventType.RTC_NOTIFICATION, noisy = true)
+        val silentCall = noisyCall.copy(noisy = false)
+        assertThat(sut.createRoomNotification(events = listOf(noisyCall)).channelId).isEqualTo("call")
+        assertThat(sut.createRoomNotification(events = listOf(silentCall)).channelId).isEqualTo("silencedCall")
+        val existingNotification = sut.createRoomNotification(events = listOf(aNotifiableMessageEvent(noisy = true)))
+        assertThat(existingNotification.channelId).isEqualTo("noisy")
+        val result = sut.createRoomNotification(events = listOf(silentCall), existingNotification = existingNotification)
+        assertThat(result.channelId).isEqualTo("silencedCall")
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.N])
+    fun `on Android 7, which has no channels, a call without a sound has no sound or vibration of its own`() = runTest {
+        val silentCall = aNotifiableMessageEvent(type = EventType.RTC_NOTIFICATION, noisy = false)
+        val result = createNotificationCreator().createRoomNotification(events = listOf(silentCall))
+        assertThat(result.sound).isNull()
+        assertThat(result.vibrate).isNull()
+        assertThat(result.defaults and (Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)).isEqualTo(0)
     }
 
     private suspend fun NotificationCreator.createRoomNotification(

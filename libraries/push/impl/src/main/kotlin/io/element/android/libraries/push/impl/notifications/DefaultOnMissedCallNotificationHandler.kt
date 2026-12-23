@@ -15,12 +15,15 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.push.api.notifications.OnMissedCallNotificationHandler
+import io.element.android.libraries.push.impl.telement.DeviceSilence
+import io.element.android.libraries.push.impl.telement.withoutSound
 
 @ContributesBinding(AppScope::class)
 class DefaultOnMissedCallNotificationHandler(
     private val matrixClientProvider: MatrixClientProvider,
     private val defaultNotificationDrawerManager: DefaultNotificationDrawerManager,
     private val callNotificationEventResolver: CallNotificationEventResolver,
+    private val deviceSilence: DeviceSilence,
 ) : OnMissedCallNotificationHandler {
     override suspend fun addMissedCallNotification(
         sessionId: SessionId,
@@ -42,6 +45,9 @@ class DefaultOnMissedCallNotificationHandler(
             // Make sure the notifiable event is not a ringing one
             forceNotify = true,
         ).getOrNull()
-        notifiableEvent?.let { defaultNotificationDrawerManager.onNotifiableEventReceived(it) }
+        notifiableEvent?.let {
+            // Telement: a silenced device shows a missed call too, without sound or vibration (TL-NTF-001)
+            defaultNotificationDrawerManager.onNotifiableEventReceived(if (deviceSilence.isSilenced(sessionId)) it.withoutSound() else it)
+        }
     }
 }

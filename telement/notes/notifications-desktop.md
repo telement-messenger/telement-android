@@ -21,6 +21,16 @@ Priority: P1
   time, unread notifications or mentions in the room keep its messages, as a bridge can deliver old ones late. An
   invite's notification closes when the room is joined; any other membership may be from before the invite, unless this
   device has synced since it was shown.
+- Android decides in one place whether the device is silenced (`DeviceSilence`): MSC3890's account data, by which
+  another session silences it, or its own switch. With its own switch off the pusher is removed (TL-NTF-016), so that
+  part only covers a push that was already on its way, or a pusher that couldn't be removed.
+  `NotificationResultProcessor` drops all but incoming calls, and a missed call leaves a silent notification
+  (`DefaultOnMissedCallNotificationHandler`), where Desktop shows nothing. Element X's channel for calls that don't ring
+  vibrates and makes the default sound, so these calls have their own (`getChannelForSilencedCall`), of high importance,
+  or the system wouldn't show an incoming call over other apps. Android 7 has no channels: there
+  `RingingCallNotificationCreator` leaves out the sound. `setSilent` isn't used, as it also stops the system from
+  popping up the notification. When the room's call state takes more than 3 seconds to sync, Element X shows a message,
+  "Incoming call", instead of the call; a silenced device shows it silently.
 - Android: a chat's threads share its notification, so each message in it carries its thread's ID
   (`DefaultNotificationCreator.MESSAGE_THREAD_ID`). `ShownMessages` takes out the ones that were read or deleted, and
   `ChatNotificationTarget` sets again what a tap, a reply and Mark as read act on. Notifications are read from the

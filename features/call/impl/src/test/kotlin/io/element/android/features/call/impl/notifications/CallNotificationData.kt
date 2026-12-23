@@ -33,6 +33,7 @@ fun aCallNotificationData(
     expirationTimestamp: Long = 30_000L,
     textContent: String? = null,
     audioOnly: Boolean = false,
+    ring: Boolean = true, // Telement: a silenced device never rings (TL-NTF-001)
 ): CallNotificationData = CallNotificationData(
     sessionId = sessionId,
     roomId = roomId,
@@ -45,5 +46,6 @@ fun aCallNotificationData(
     timestamp = timestamp,
     expirationTimestamp = expirationTimestamp,
     textContent = textContent,
-    audioOnly = audioOnly
+    audioOnly = audioOnly,
+    ring = ring,
 )

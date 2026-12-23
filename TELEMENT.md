@@ -514,6 +514,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   chat list opens, and a chat's messages leave it when that chat opens, those in its threads too.
 - Android lists a notification only a moment after it is posted. When another one closes or loses a message in that
   moment, a message that was just added can go with it (TL-NTF-001).
+- A silence set by another session reaches this device with the sync (TL-NTF-001), so one set while the app is closed
+  can miss the first notification or call after it.
+- A missed call on a silenced device leaves a silent notification, where Desktop shows nothing, on purpose (TL-NTF-001).
 - The app's badge is what the launcher makes of the notifications on the screen, as Android has no API for a number:
   each chat's notification counts as one. Unsent messages and chats whose notification was dismissed aren't in it
   (TL-NTF-002).
@@ -603,6 +606,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-22 | WebM stickers play through Telement's own WebM reader and Android's VP9 decoder, not libvpx. Their alpha is decoded once and kept compressed in memory.            | TL-STK-013                                                        |
 | 2026-12-22 | A video sticker that isn't WebM shows its still, else a file. Transparent stickers lose Element X's white background and their blurhash once they show.            | TL-STK-013                                                        |
 | 2026-12-22 | A received WebM sticker over 1 MiB, 1024px or 600 frames doesn't play; its still shows, else its first picture where that is safe.                                 | TL-STK-013                                                        |
+| 2026-12-22 | A device silenced by another session never rings; incoming and missed calls still show there, without sound or vibration (owner).                                  | TL-NTF-001                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

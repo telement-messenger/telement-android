@@ -14,6 +14,7 @@ import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeNotificationChannels(
     var channelForIncomingCall: (ring: Boolean) -> String = { _ -> "" },
+    var channelForSilencedCall: () -> String = { "" }, // Telement: a silenced device never rings (TL-NTF-001)
     var channelIdForMessage: (sessionId: SessionId, noisy: Boolean) -> String = { _, _ -> "" },
     var channelIdForTest: () -> String = { "" },
     // Side-effecting recreates default to lambdaError (matching FakeNotificationSoundUpdater) so a
@@ -25,6 +26,10 @@ class FakeNotificationChannels(
 ) : NotificationChannels {
     override fun getChannelForIncomingCall(ring: Boolean): String {
         return channelForIncomingCall(ring)
+    }
+
+    override fun getChannelForSilencedCall(): String {
+        return channelForSilencedCall()
     }
 
     override fun getChannelIdForMessage(sessionId: SessionId, noisy: Boolean): String {

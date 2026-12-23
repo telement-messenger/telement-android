@@ -141,7 +141,10 @@ class DefaultNotificationCreator(
         events: List<NotifiableMessageEvent>,
     ): Notification {
         val containsMissedCall = events.any { it.type == EventType.RTC_NOTIFICATION }
-        val channelId = if (containsMissedCall) {
+        val channelId = if (containsMissedCall && !roomInfo.shouldBing) {
+            // Only a silenced device has a call without a sound, and the other channel makes one (TL-NTF-001)
+            notificationChannels.getChannelForSilencedCall()
+        } else if (containsMissedCall) {
             notificationChannels.getChannelForIncomingCall(false)
         } else {
             notificationChannels.getChannelIdForMessage(

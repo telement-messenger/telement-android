@@ -7,6 +7,7 @@
   -->
 <resources>
     <string name="telement_about_source_code">Source code</string>
+    <string name="telement_notification_channel_silent_calls">Silent calls</string>
     <string name="telement_notification_location_shared">Shared their location</string>
     <string name="telement_notification_spoiler">[Spoiler]</string>
     <string name="telement_room_list_verification_request_preview">Verification request</string>

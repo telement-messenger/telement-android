@@ -18,9 +18,12 @@ import io.element.android.libraries.matrix.api.exception.NotificationResolverExc
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.FakePushHistoryService
 import io.element.android.libraries.push.impl.notifications.channels.FakeNotificationChannels
@@ -33,6 +36,8 @@ import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEv
 import io.element.android.libraries.push.impl.push.FakeMutableBatteryOptimizationStore
 import io.element.android.libraries.push.impl.push.FakeOnNotifiableEventReceived
 import io.element.android.libraries.push.impl.push.FakeOnRedactedEventReceived
+import io.element.android.libraries.push.impl.telement.DeviceSilence
+import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.any
@@ -345,6 +350,131 @@ class DefaultNotificationResultProcessorTest {
         onNotifiableEventsReceived.assertions().isCalledOnce()
     }
 
+    // Telement: a device silenced here or by another session notifies of nothing but incoming calls, which don't ring (TL-NTF-001)
+    @Test
+    fun `on a silenced device, messages and fallbacks are skipped`() = runTest {
+        for (isSilencedHere in listOf(true, false)) {
+            val onNotifiableEventsReceived = lambdaRecorder<List<NotifiableEvent>, Unit> {}
+            val processor = createDefaultNotificationResultProcessor(
+                pushHistoryService = FakePushHistoryService(onPushReceivedResult = { _, _, _, _, _, _, _ -> }),
+                onNotifiableEventsReceived = onNotifiableEventsReceived,
+                userPushStore = aUserPushStore(areNotificationsEnabled = !isSilencedHere),
+                deviceSettings = """{"is_silenced": true}""".takeIf { !isSilencedHere },
+            )
+            runningProcessor(processor) {
+                emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Event(aNotifiableMessageEvent()))))
+                emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Event(aFallbackNotifiableEvent()))))
+            }
+            onNotifiableEventsReceived.assertions().isNeverCalled()
+        }
+    }
+
+    @Test
+    fun `on a silenced device, an incoming call shows without ringing`() = runTest {
+        assertThat(ringOfIncomingCall(areNotificationsEnabled = true, deviceSettings = """{"is_silenced": true}"""))
+            .isEqualTo("silencedCallChannel" to false)
+        assertThat(ringOfIncomingCall(areNotificationsEnabled = false, deviceSettings = null))
+            .isEqualTo("silencedCallChannel" to false)
+        assertThat(ringOfIncomingCall(areNotificationsEnabled = false, deviceSettings = """{"is_silenced": false}"""))
+            .isEqualTo("silencedCallChannel" to false)
+    }
+
+    @Test
+    fun `on a silenced device, a message shows without a sound when it stands for a call that rings now`() = runTest {
+        val shown = mutableListOf<NotifiableEvent>()
+        val processor = createDefaultNotificationResultProcessor(
+            pushHistoryService = FakePushHistoryService(onPushReceivedResult = { _, _, _, _, _, _, _ -> }),
+            onNotifiableEventsReceived = { shown.addAll(it) },
+            deviceSettings = """{"is_silenced": true}""",
+        )
+        val call = aNotifiableMessageEvent(type = EventType.RTC_NOTIFICATION, noisy = true)
+        runningProcessor(processor) {
+            emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Event(call))))
+            emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Event(call.copy(isLiveRing = true)))))
+        }
+        assertThat(shown).containsExactly(call.copy(isLiveRing = true, noisy = false))
+    }
+
+    @Test
+    fun `on a device that isn't silenced, an incoming call rings`() = runTest {
+        for (deviceSettings in listOf(null, """{"is_silenced": false}""", """{"is_silenced": "true"}""", "not JSON")) {
+            assertThat(ringOfIncomingCall(areNotificationsEnabled = true, deviceSettings = deviceSettings)).isEqualTo("callChannel ring=true" to true)
+        }
+    }
+
+    @Test
+    fun `on a silenced device, a deleted message still leaves its notification`() = runTest {
+        val onRedactedEventReceived = lambdaRecorder<List<ResolvedPushEvent.Redaction>, Unit> { }
+        val processor = createDefaultNotificationResultProcessor(
+            pushHistoryService = FakePushHistoryService(onPushReceivedResult = { _, _, _, _, _, _, _ -> }),
+            onRedactedEventReceived = onRedactedEventReceived,
+            userPushStore = aUserPushStore(areNotificationsEnabled = false),
+        )
+        runningProcessor(processor) {
+            emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Redaction(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID_2, reason = null))))
+        }
+        onRedactedEventReceived.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `when it can't be read whether the device is silenced, messages notify`() = runTest {
+        val matrixClientProviders = listOf(
+            FakeMatrixClientProvider(getClient = { Result.failure(IllegalStateException("No client")) }),
+            FakeMatrixClientProvider(getClient = { Result.success(FakeMatrixClient(getAccountDataLambda = { Result.failure(IllegalStateException()) })) }),
+        )
+        for (matrixClientProvider in matrixClientProviders) {
+            val onNotifiableEventsReceived = lambdaRecorder<List<NotifiableEvent>, Unit> {}
+            val processor = createDefaultNotificationResultProcessor(
+                pushHistoryService = FakePushHistoryService(onPushReceivedResult = { _, _, _, _, _, _, _ -> }),
+                onNotifiableEventsReceived = onNotifiableEventsReceived,
+                matrixClientProvider = matrixClientProvider,
+            )
+            runningProcessor(processor) {
+                emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Event(aNotifiableMessageEvent()))))
+            }
+            onNotifiableEventsReceived.assertions().isCalledOnce()
+        }
+    }
+
+    /** The notification channel of an incoming call and whether it rings. */
+    private suspend fun TestScope.ringOfIncomingCall(areNotificationsEnabled: Boolean, deviceSettings: String?): Pair<String, Boolean> {
+        var channelId: String? = null
+        val elementCallEntryPoint = FakeElementCallEntryPoint(
+            handleIncomingCallResult = { _, _, _, _, _, _, notificationChannelId, _ -> channelId = notificationChannelId }
+        )
+        val processor = createDefaultNotificationResultProcessor(
+            pushHistoryService = FakePushHistoryService(onPushReceivedResult = { _, _, _, _, _, _, _ -> }),
+            elementCallEntryPoint = elementCallEntryPoint,
+            notificationChannels = FakeNotificationChannels(
+                channelForIncomingCall = { ring -> "callChannel ring=$ring" },
+                channelForSilencedCall = { "silencedCallChannel" },
+            ),
+            userPushStore = aUserPushStore(areNotificationsEnabled),
+            deviceSettings = deviceSettings,
+        )
+        runningProcessor(processor) {
+            emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Event(aNotifiableCallEvent()))))
+        }
+        return checkNotNull(channelId) to elementCallEntryPoint.incomingCallRings.single()
+    }
+
+    private suspend fun aUserPushStore(areNotificationsEnabled: Boolean) = FakeUserPushStore().apply {
+        setNotificationEnabledForDevice(areNotificationsEnabled)
+    }
+
+    private fun aMatrixClientProvider(deviceSettings: String?) = FakeMatrixClientProvider(
+        getClient = {
+            Result.success(
+                FakeMatrixClient(
+                    getAccountDataLambda = { eventType ->
+                        assertThat(eventType).isEqualTo("org.matrix.msc3890.local_notification_settings.$A_DEVICE_ID")
+                        Result.success(deviceSettings)
+                    }
+                )
+            )
+        }
+    )
+
     private suspend fun TestScope.runningProcessor(processor: NotificationResultProcessor, block: suspend NotificationResultProcessor.() -> Unit) {
         processor.start()
 
@@ -362,7 +492,9 @@ class DefaultNotificationResultProcessorTest {
         pushHistoryService: FakePushHistoryService = FakePushHistoryService(),
         mutableBatteryOptimizationStore: FakeMutableBatteryOptimizationStore = FakeMutableBatteryOptimizationStore(),
         fallbackNotificationFactory: FallbackNotificationFactory = FallbackNotificationFactory(systemClock),
-        userPushStoreFactory: FakeUserPushStoreFactory = FakeUserPushStoreFactory(),
+        userPushStore: FakeUserPushStore = FakeUserPushStore(),
+        deviceSettings: String? = null,
+        matrixClientProvider: FakeMatrixClientProvider = aMatrixClientProvider(deviceSettings),
         onRedactedEventReceived: (List<ResolvedPushEvent.Redaction>) -> Unit = {},
         onNotifiableEventsReceived: (List<NotifiableEvent>) -> Unit = {},
         elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
@@ -372,7 +504,10 @@ class DefaultNotificationResultProcessorTest {
         pushHistoryService = pushHistoryService,
         batteryOptimizationStore = mutableBatteryOptimizationStore,
         fallbackNotificationFactory = fallbackNotificationFactory,
-        userPushStoreFactory = userPushStoreFactory,
+        deviceSilence = DeviceSilence(
+            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
+            matrixClientProvider = matrixClientProvider,
+        ),
         onRedactedEventReceived = FakeOnRedactedEventReceived(onRedactedEventReceived),
         onNotifiableEventReceived = FakeOnNotifiableEventReceived(onNotifiableEventsReceived),
         elementCallEntryPoint = elementCallEntryPoint,

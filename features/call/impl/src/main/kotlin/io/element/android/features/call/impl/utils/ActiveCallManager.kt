@@ -287,6 +287,7 @@ class DefaultActiveCallManager(
             textContent = notificationData.textContent,
             expirationTimestamp = notificationData.expirationTimestamp,
             audioOnly = notificationData.audioOnly,
+            ring = notificationData.ring, // Telement: a silenced device never rings (TL-NTF-001)
         ) ?: return
         runCatchingExceptions {
             notificationManagerCompat.notify(

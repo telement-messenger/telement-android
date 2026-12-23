@@ -33,6 +33,7 @@ interface ElementCallEntryPoint {
      * @param expirationTimestamp The timestamp at which the call should stop ringing.
      * @param notificationChannelId The id of the notification channel to use for the call notification.
      * @param textContent The text content of the notification. If null the default content from the system will be used.
+     * @param ring false to show the call without sound or vibration.
      */
     suspend fun handleIncomingCall(
         callData: CallData,
@@ -45,5 +46,6 @@ interface ElementCallEntryPoint {
         expirationTimestamp: Long,
         notificationChannelId: String,
         textContent: String?,
+        ring: Boolean, // Telement: a silenced device never rings (TL-NTF-001)
     )
 }
