@@ -58,15 +58,6 @@ class NotificationRenderer(
             notificationAccountParams = notificationAccountParams,
         )
 
-        // Remove summary first to avoid briefly displaying it after dismissing the last notification
-        if (summaryNotification == SummaryNotification.Removed) {
-            Timber.tag(loggerTag.value).d("Removing summary notification")
-            notificationDisplayer.cancelNotification(
-                tag = null,
-                id = NotificationIdProvider.getSummaryNotificationId(currentUser.userId)
-            )
-        }
-
         roomNotifications.forEach { notificationData ->
             val tag = NotificationCreator.messageTag(
                 roomId = notificationData.roomId,

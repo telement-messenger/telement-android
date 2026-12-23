@@ -277,6 +277,8 @@ class DefaultNotificationCreator(
                 )
             )
             .apply {
+                // With an app PIN, the general notification takes the invite over (TL-NTF-001)
+                extras.putString(MESSAGE_EVENT_ID, inviteNotifiableEvent.eventId.value)
                 if (inviteNotifiableEvent.noisy) {
                     // Compat
                     priority = NotificationCompat.PRIORITY_DEFAULT
@@ -360,6 +362,8 @@ class DefaultNotificationCreator(
             .setAutoCancel(true)
             .setWhen(fallbackNotifiableEvent.timestamp)
             .setContentIntent(pendingIntentFactory.createOpenSessionPendingIntent(fallbackNotifiableEvent.sessionId))
+            // The account's summary stays beside it, and goes with the last notification
+            .setDeleteIntent(pendingIntentFactory.createDismissSummaryPendingIntent(fallbackNotifiableEvent.sessionId))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }

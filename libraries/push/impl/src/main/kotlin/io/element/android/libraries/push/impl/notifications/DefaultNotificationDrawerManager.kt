@@ -29,6 +29,7 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableEven
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableRingingCallEvent
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
+import io.element.android.libraries.push.impl.telement.eventsHiddenByPin
 import io.element.android.libraries.sessionstorage.api.observer.SessionListener
 import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
 import io.element.android.services.appnavstate.api.AppNavigationState
@@ -250,14 +251,18 @@ class DefaultNotificationDrawerManager(
             if (isAppLocked) {
                 // When the app is locked, show a single fallback notification with event count
                 // instead of per-room notifications with message content/sender info.
-                clearAllMessagesEvents(sessionId)
-                val fallbackEvents = notifiableEvents.mapNotNull { it.toFallbackNotifiableEvent() }
+                // The ones from before the PIN was set show what it hides, so this one takes them over (TL-NTF-001)
+                val shownBefore = activeNotificationsProvider.getNotificationsForSession(sessionId)
+                    .associateWith { it.eventsHiddenByPin(sessionId) }
+                    .filterValues { it.isNotEmpty() }
+                val fallbackEvents = notifiableEvents.mapNotNull { it.toFallbackNotifiableEvent() } + shownBefore.values.flatten()
                 notificationRenderer.render(
                     currentUser = currentUser,
                     useCompleteNotificationFormat = false,
                     eventsToProcess = fallbackEvents,
                     imageLoader = imageLoader,
                 )
+                shownBefore.keys.forEach { notificationDisplayer.cancelNotification(it.tag, it.id) }
             } else {
                 notificationRenderer.render(
                     currentUser = currentUser,

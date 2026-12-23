@@ -829,7 +829,7 @@ fun TestScope.createDefaultNotificationDrawerManager(
     appNavigationStateService: AppNavigationStateService = FakeAppNavigationStateService(),
     roomGroupMessageCreator: RoomGroupMessageCreator = FakeRoomGroupMessageCreator(),
     summaryGroupMessageCreator: SummaryGroupMessageCreator = FakeSummaryGroupMessageCreator(),
-    activeNotificationsProvider: FakeActiveNotificationsProvider = FakeActiveNotificationsProvider(),
+    activeNotificationsProvider: ActiveNotificationsProvider = FakeActiveNotificationsProvider(),
     matrixClientProvider: FakeMatrixClientProvider = FakeMatrixClientProvider(),
     sessionStore: SessionStore = InMemorySessionStore(),
     sessionObserver: SessionObserver = FakeSessionObserver(),

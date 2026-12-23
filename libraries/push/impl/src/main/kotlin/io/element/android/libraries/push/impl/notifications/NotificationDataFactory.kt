@@ -163,7 +163,7 @@ class DefaultNotificationDataFactory(
         notificationAccountParams: NotificationAccountParams,
     ): SummaryNotification {
         return when {
-            roomNotifications.isEmpty() && invitationNotifications.isEmpty() && simpleNotifications.isEmpty() -> SummaryNotification.Removed
+            roomNotifications.isEmpty() && invitationNotifications.isEmpty() && simpleNotifications.isEmpty() -> SummaryNotification.Unchanged
             else -> SummaryNotification.Update(
                 summaryGroupMessageCreator.createSummaryNotification(
                     roomNotifications = roomNotifications,
@@ -206,6 +206,7 @@ data class OneShotNotification(
 )
 
 sealed interface SummaryNotification {
-    data object Removed : SummaryNotification
+    // Telement: never cancelled for what one batch lacks, as Android closes the whole group with its summary (TL-NTF-001)
+    data object Unchanged : SummaryNotification
     data class Update(val notification: Notification) : SummaryNotification
 }

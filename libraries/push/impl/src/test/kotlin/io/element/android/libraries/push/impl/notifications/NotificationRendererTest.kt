@@ -61,10 +61,11 @@ class NotificationRendererTest : RobolectricTest() {
     )
 
     @Test
-    fun `given no notifications when rendering then cancels summary notification`() = runTest {
+    fun `given no notifications when rendering then leaves the summary notification alone`() = runTest {
         renderEventsAsNotifications(emptyList())
 
-        notificationDisplayer.verifySummaryCancelled()
+        // Telement: Android closes the whole group with its summary (TL-NTF-001)
+        notificationDisplayer.cancelNotificationResult.assertions().isNeverCalled()
     }
 
     @Test

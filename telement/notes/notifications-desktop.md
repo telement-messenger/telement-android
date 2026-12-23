@@ -17,6 +17,10 @@ Priority: P1
   and a communication notification (donate an `INSendMessageIntent` in the extension) to show the sender's avatar as
   Desktop's icon does. Android: `NotificationCompat.MessagingStyle` with a `Person` per sender (avatar as its icon),
   one notification per room, a group summary, and conversation shortcuts so chats show in the conversations section.
+- Android: a group's summary closes all of its notifications when it is cancelled, so it is only ever cancelled once it
+  is alone. Element X cancelled it whenever a push brought nothing but an event that can't be shown. With an app PIN
+  that also hid what was shown before the PIN was set; the general notification takes those messages and invites over
+  now.
 - "Show message" off: keep only the title, as Desktop does. Lock-screen privacy comes on top: iOS
   `hiddenPreviewsBodyPlaceholder`, Android `VISIBILITY_PRIVATE` with a public version.
 - Permission: Android 13+ needs the `POST_NOTIFICATIONS` runtime permission and iOS `requestAuthorization` with
