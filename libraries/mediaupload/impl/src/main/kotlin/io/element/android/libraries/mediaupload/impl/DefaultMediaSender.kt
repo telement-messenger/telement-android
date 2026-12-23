@@ -21,6 +21,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
@@ -107,6 +108,7 @@ class DefaultMediaSender(
         mediaUploadInfo: MediaUploadInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<Unit> {
         val mediaLogId = mediaId(mediaUploadInfo.file)
@@ -116,6 +118,7 @@ class DefaultMediaSender(
                 uploadInfo = mediaUploadInfo,
                 caption = caption,
                 formattedCaption = formattedCaption,
+                intentionalMentions = intentionalMentions,
                 inReplyToEventId = inReplyToEventId,
             )
         }
@@ -127,6 +130,7 @@ class DefaultMediaSender(
         mimeType: String,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
         mediaOptimizationConfig: MediaOptimizationConfig,
     ): Result<Unit> {
@@ -144,6 +148,7 @@ class DefaultMediaSender(
                         uploadInfo = info,
                         caption = caption,
                         formattedCaption = formattedCaption,
+                        intentionalMentions = intentionalMentions,
                         inReplyToEventId = inReplyToEventId,
                     )
                 }
@@ -177,6 +182,8 @@ class DefaultMediaSender(
                         uploadInfo = newInfo,
                         caption = null,
                         formattedCaption = null,
+                        // Telement: the caption's mentions; a voice message has neither (TL-TML-034)
+                        intentionalMentions = emptyList(),
                         inReplyToEventId = inReplyToEventId,
                     )
                 }
@@ -215,6 +222,7 @@ class DefaultMediaSender(
         uploadInfo: MediaUploadInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<Unit> {
         val handler = when (uploadInfo) {
@@ -225,6 +233,7 @@ class DefaultMediaSender(
                     imageInfo = uploadInfo.imageInfo,
                     caption = caption,
                     formattedCaption = formattedCaption,
+                    intentionalMentions = intentionalMentions,
                     inReplyToEventId = inReplyToEventId,
                 )
             }
@@ -235,6 +244,7 @@ class DefaultMediaSender(
                     videoInfo = uploadInfo.videoInfo,
                     caption = caption,
                     formattedCaption = formattedCaption,
+                    intentionalMentions = intentionalMentions,
                     inReplyToEventId = inReplyToEventId,
                 )
             }
@@ -244,6 +254,7 @@ class DefaultMediaSender(
                     audioInfo = uploadInfo.audioInfo,
                     caption = caption,
                     formattedCaption = formattedCaption,
+                    intentionalMentions = intentionalMentions,
                     inReplyToEventId = inReplyToEventId,
                 )
             }
@@ -261,6 +272,7 @@ class DefaultMediaSender(
                     fileInfo = uploadInfo.fileInfo,
                     caption = caption,
                     formattedCaption = formattedCaption,
+                    intentionalMentions = intentionalMentions,
                     inReplyToEventId = inReplyToEventId,
                 )
             }

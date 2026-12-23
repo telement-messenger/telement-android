@@ -12,6 +12,7 @@ import android.net.Uri
 import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 
@@ -74,12 +75,14 @@ interface MediaSender {
      * @param mediaUploadInfo the result of the pre-processing step.
      * @param caption the text shown along with the media, or `null` for none.
      * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
+     * @param intentionalMentions the users and rooms the caption deliberately mentions, so that they are notified.
      * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
      */
     suspend fun sendPreProcessedMedia(
         mediaUploadInfo: MediaUploadInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>, // Telement: every message says who it mentions (TL-TML-034)
         inReplyToEventId: EventId?,
     ): Result<Unit>
 
@@ -90,6 +93,7 @@ interface MediaSender {
      * @param mimeType the MIME type of that media.
      * @param caption the text shown along with the media, or `null` for none.
      * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
+     * @param intentionalMentions the users and rooms the caption deliberately mentions, so that they are notified.
      * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
      * @param mediaOptimizationConfig how aggressively the media should be compressed.
      */
@@ -98,6 +102,7 @@ interface MediaSender {
         mimeType: String,
         caption: String? = null,
         formattedCaption: String? = null,
+        intentionalMentions: List<IntentionalMention> = emptyList(),
         inReplyToEventId: EventId? = null,
         mediaOptimizationConfig: MediaOptimizationConfig,
     ): Result<Unit>

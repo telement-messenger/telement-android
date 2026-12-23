@@ -13,6 +13,8 @@ package io.element.android.features.messages.impl.attachments
 import android.net.Uri
 import androidx.compose.runtime.remember
 import androidx.core.net.toUri
+import androidx.core.text.buildSpannedString
+import androidx.core.text.inSpans
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.attachments.preview.AttachmentsPreviewEvent
 import io.element.android.features.messages.impl.attachments.preview.AttachmentsPreviewPresenter
@@ -40,10 +42,12 @@ import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_CAPTION
+import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.permalink.FakeMentionLinkBuilder
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
@@ -62,6 +66,9 @@ import io.element.android.libraries.mediaviewer.api.anImageMediaInfo
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.mediaviewer.test.viewer.aLocalMedia
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
+import io.element.android.libraries.textcomposer.mentions.MentionSpan
+import io.element.android.libraries.textcomposer.mentions.MentionType
+import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -113,7 +120,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     @Test
     fun `present - send media success scenario`() = runTest {
         val sendFileResult =
-            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
+            lambdaRecorder<File, FileInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _, _ ->
                 Result.success(FakeMediaUploadHandler())
             }
         val room = FakeJoinedRoom(
@@ -146,7 +153,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     @Test
     fun `present - send media after pre-processing success scenario`() = runTest {
         val sendFileResult =
-            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
+            lambdaRecorder<File, FileInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _, _ ->
                 Result.success(FakeMediaUploadHandler())
             }
         val room = FakeJoinedRoom(
@@ -182,7 +189,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     @Test
     fun `present - send media before pre-processing success scenario`() = runTest {
         val sendFileResult =
-            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
+            lambdaRecorder<File, FileInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _, _ ->
                 Result.success(FakeMediaUploadHandler())
             }
         val room = FakeJoinedRoom(
@@ -294,7 +301,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         val presenter = createAttachmentsPreviewPresenter(
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
+                    sendFileLambda = { _, _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
                 }
             ),
             mediaPreProcessor = FakeMediaPreProcessor(),
@@ -366,7 +373,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         val presenter = createAttachmentsPreviewPresenter(
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         Result.success(
                             object : MediaUploadHandler {
                                 override suspend fun await(): Result<Unit> {
@@ -485,7 +492,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             ),
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
+                    sendFileLambda = { _, _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
                 }
             ),
             onDoneListener = { },
@@ -509,7 +516,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { file, _, caption, _, inReplyToEventId ->
+                    sendFileLambda = { file, _, caption, _, _, inReplyToEventId ->
                         sent += Triple(file, caption, inReplyToEventId)
                         Result.success(FakeMediaUploadHandler())
                     }
@@ -534,6 +541,36 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - a pill in the caption mentions its user in the message that has the caption`() = runTest {
+        val sentMentions = mutableListOf<List<IntentionalMention>>()
+        val presenter = createAttachmentsPreviewPresenter(
+            attachments = List(2) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendFileLambda = { _, _, _, _, intentionalMentions, _ ->
+                        sentMentions.add(intentionalMentions)
+                        Result.success(FakeMediaUploadHandler())
+                    }
+                }
+            ),
+            mentionLinkBuilder = FakeMentionLinkBuilder(forUserLambda = { userId -> Result.success("https://matrix.to/#/${userId.value}") }),
+            onDoneListener = { },
+        )
+        presenter.test {
+            val readyState = consumeItemsUntilPredicate { it.sendActionState is SendActionState.Sending.ReadyToUpload }.last()
+            val captionWithPill = buildSpannedString {
+                append("Look, ")
+                inSpans(MentionSpan(MentionType.User(A_USER_ID))) { append("@") }
+            }
+            (readyState.textEditorState as TextEditorState.Markdown).state.text.update(captionWithPill, true)
+            readyState.eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+
+            assertThat(sentMentions).containsExactly(listOf(IntentionalMention.User(A_USER_ID)), emptyList<IntentionalMention>()).inOrder()
+        }
+    }
+
+    @Test
     fun `present - trying again after a failure sends only the files that are left`() = runTest {
         val captions = mutableListOf<String?>()
         val results = ArrayDeque<Result<MediaUploadHandler>>(
@@ -549,7 +586,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, caption, _, _ ->
+                    sendFileLambda = { _, _, caption, _, _, _ ->
                         captions += caption
                         results.removeFirst()
                     }
@@ -580,7 +617,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         sendCount++
                         Result.success(anUploadHandler(finishUpload))
                     }
@@ -609,7 +646,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { file, _, _, _, _ ->
+                    sendFileLambda = { file, _, _, _, _, _ ->
                         sent += file
                         Result.success(anUploadHandler(finishUpload))
                     }
@@ -641,7 +678,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         sendCount++
                         Result.success(anUploadHandler(finishUpload))
                     }
@@ -683,7 +720,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(2) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         sendCount++
                         Result.success(if (sendCount == 1) anUploadHandler(finishFirstUpload) else FakeMediaUploadHandler())
                     }
@@ -715,7 +752,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         val presenter = createAttachmentsPreviewPresenter(
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ -> Result.success(anUploadHandler(finishUpload)) }
+                    sendFileLambda = { _, _, _, _, _, _ -> Result.success(anUploadHandler(finishUpload)) }
                 }
             ),
             onDoneListener = { onDoneListener() },
@@ -740,7 +777,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(2) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ -> results.removeFirst() }
+                    sendFileLambda = { _, _, _, _, _, _ -> results.removeFirst() }
                 }
             ),
         )
@@ -765,7 +802,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         val presenter = createAttachmentsPreviewPresenter(
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         sendCount++
                         Result.success(FakeMediaUploadHandler())
                     }
@@ -816,7 +853,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = List(3) { aMediaAttachment(aLocalMedia(uri = mockMediaUrl)) },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, caption, _, _ ->
+                    sendFileLambda = { _, _, caption, _, _, _ ->
                         captions += caption
                         results.removeFirst()
                     }
@@ -861,7 +898,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     @Test
     fun `present - send image with caption success scenario`() = runTest {
         val sendImageResult =
-            lambdaRecorder { _: File, _: File?, _: ImageInfo, _: String?, _: String?, _: EventId? ->
+            lambdaRecorder { _: File, _: File?, _: ImageInfo, _: String?, _: String?, _: List<IntentionalMention>, _: EventId? ->
                 Result.success(FakeMediaUploadHandler())
             }
         val mediaPreProcessor = FakeMediaPreProcessor().apply {
@@ -895,6 +932,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
                 value(A_CAPTION),
                 any(),
                 any(),
+                any(),
             )
             onDoneListener.assertions().isCalledOnce()
         }
@@ -903,7 +941,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     @Test
     fun `present - send video with caption success scenario`() = runTest {
         val sendVideoResult =
-            lambdaRecorder { _: File, _: File?, _: VideoInfo, _: String?, _: String?, _: EventId? ->
+            lambdaRecorder { _: File, _: File?, _: VideoInfo, _: String?, _: String?, _: List<IntentionalMention>, _: EventId? ->
                 Result.success(FakeMediaUploadHandler())
             }
         val mediaPreProcessor = FakeMediaPreProcessor().apply {
@@ -937,6 +975,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
                 value(A_CAPTION),
                 any(),
                 any(),
+                any(),
             )
             onDoneListener.assertions().isCalledOnce()
         }
@@ -945,7 +984,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     @Test
     fun `present - send audio with caption success scenario`() = runTest {
         val sendAudioResult =
-            lambdaRecorder<File, AudioInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
+            lambdaRecorder<File, AudioInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _, _ ->
                 Result.success(FakeMediaUploadHandler())
             }
         val mediaPreProcessor = FakeMediaPreProcessor().apply {
@@ -978,6 +1017,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
                 value(A_CAPTION),
                 any(),
                 any(),
+                any(),
             )
             onDoneListener.assertions().isCalledOnce()
         }
@@ -987,7 +1027,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     fun `present - send media failure scenario`() = runTest {
         val failure = MediaPreProcessor.Failure(null)
         val sendFileResult =
-            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
+            lambdaRecorder<File, FileInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _, _ ->
                 Result.failure(failure)
             }
         val onDoneListenerResult = lambdaRecorder<Unit> {}
@@ -1020,7 +1060,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         val presenter = createAttachmentsPreviewPresenter(
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         Result.success(FakeMediaUploadHandler())
                     }
                 }
@@ -1053,7 +1093,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = listOf(Attachment.Media(localMedia)),
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         Result.success(FakeMediaUploadHandler())
                     }
                 }
@@ -1093,7 +1133,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             attachments = listOf(Attachment.Media(localMedia)),
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         Result.success(FakeMediaUploadHandler())
                     }
                 }
@@ -1330,7 +1370,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             writeText("edited-media")
         }
         val sendFileResult =
-            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { file, _, _, _, _ ->
+            lambdaRecorder<File, FileInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { file, _, _, _, _, _ ->
                 assertThat(file.exists()).isTrue()
                 Result.success(FakeMediaUploadHandler())
             }
@@ -1494,7 +1534,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
     @Test
     fun `present - sending several files after image edits restarts preprocessing`() = runTest {
         val sendFileResult =
-            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
+            lambdaRecorder<File, FileInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _, _ ->
                 Result.success(FakeMediaUploadHandler())
             }
         val firstLocalMedia = aLocalMedia(uri = Uri.parse("file:///tmp/original-1.jpeg"))

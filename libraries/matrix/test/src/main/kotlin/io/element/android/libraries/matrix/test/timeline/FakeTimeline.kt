@@ -170,8 +170,9 @@ class FakeTimeline(
         imageInfo: ImageInfo,
         body: String?,
         formattedBody: String?,
+        intentionalMentions: List<IntentionalMention>, // Telement: every message says who it mentions (TL-TML-034)
         inReplyToEventId: EventId?,
-    ) -> Result<MediaUploadHandler> = { _, _, _, _, _, _ ->
+    ) -> Result<MediaUploadHandler> = { _, _, _, _, _, _, _ ->
         Result.success(FakeMediaUploadHandler())
     }
 
@@ -181,6 +182,7 @@ class FakeTimeline(
         imageInfo: ImageInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> = simulateLongTask {
         sendImageLambda(
@@ -189,6 +191,7 @@ class FakeTimeline(
             imageInfo,
             caption,
             formattedCaption,
+            intentionalMentions,
             inReplyToEventId,
         )
     }
@@ -199,8 +202,9 @@ class FakeTimeline(
         videoInfo: VideoInfo,
         body: String?,
         formattedBody: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
-    ) -> Result<MediaUploadHandler> = { _, _, _, _, _, _ ->
+    ) -> Result<MediaUploadHandler> = { _, _, _, _, _, _, _ ->
         Result.success(FakeMediaUploadHandler())
     }
 
@@ -210,6 +214,7 @@ class FakeTimeline(
         videoInfo: VideoInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> = simulateLongTask {
         sendVideoLambda(
@@ -218,6 +223,7 @@ class FakeTimeline(
             videoInfo,
             caption,
             formattedCaption,
+            intentionalMentions,
             inReplyToEventId,
         )
     }
@@ -227,8 +233,9 @@ class FakeTimeline(
         audioInfo: AudioInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
-    ) -> Result<MediaUploadHandler> = { _, _, _, _, _ ->
+    ) -> Result<MediaUploadHandler> = { _, _, _, _, _, _ ->
         Result.success(FakeMediaUploadHandler())
     }
 
@@ -237,6 +244,7 @@ class FakeTimeline(
         audioInfo: AudioInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> = simulateLongTask {
         sendAudioLambda(
@@ -244,6 +252,7 @@ class FakeTimeline(
             audioInfo,
             caption,
             formattedCaption,
+            intentionalMentions,
             inReplyToEventId,
         )
     }
@@ -253,8 +262,9 @@ class FakeTimeline(
         fileInfo: FileInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
-    ) -> Result<MediaUploadHandler> = { _, _, _, _, _ ->
+    ) -> Result<MediaUploadHandler> = { _, _, _, _, _, _ ->
         Result.success(FakeMediaUploadHandler())
     }
 
@@ -263,6 +273,7 @@ class FakeTimeline(
         fileInfo: FileInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> = simulateLongTask {
         sendFileLambda(
@@ -270,6 +281,7 @@ class FakeTimeline(
             fileInfo,
             caption,
             formattedCaption,
+            intentionalMentions,
             inReplyToEventId,
         )
     }

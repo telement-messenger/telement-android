@@ -9,13 +9,20 @@
 package io.element.android.libraries.matrix.impl.fixtures.fakes
 
 import io.element.android.tests.testutils.lambda.lambdaError
+import org.matrix.rustcomponents.sdk.AudioInfo
+import org.matrix.rustcomponents.sdk.FileInfo
+import org.matrix.rustcomponents.sdk.ImageInfo
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.PaginationStatusListener
 import org.matrix.rustcomponents.sdk.ReceiptType
+import org.matrix.rustcomponents.sdk.SendAttachmentJoinHandle
 import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.Timeline
 import org.matrix.rustcomponents.sdk.TimelineDiff
 import org.matrix.rustcomponents.sdk.TimelineListener
+import org.matrix.rustcomponents.sdk.UploadParameters
+import org.matrix.rustcomponents.sdk.UploadSource
+import org.matrix.rustcomponents.sdk.VideoInfo
 import uniffi.matrix_sdk.PaginationStatus
 
 class FakeFfiTimeline : Timeline(NoHandle) {
@@ -51,9 +58,16 @@ class FakeFfiTimeline : Timeline(NoHandle) {
 
     override suspend fun fetchMembers() = Unit
 
-    // Telement: a receipt of its own for the messages outside threads (TL-LST-014)
+    // Telement: a receipt of its own for the messages outside threads (TL-LST-014), and what media is sent with (TL-TML-034)
     var markAsReadResult: (ReceiptType) -> Unit = { lambdaError() }
     override suspend fun markAsRead(receiptType: ReceiptType) = markAsReadResult(receiptType)
+
+    var sendAttachmentResult: (UploadParameters) -> SendAttachmentJoinHandle = { lambdaError() }
+    override fun sendImage(params: UploadParameters, thumbnailSource: UploadSource?, imageInfo: ImageInfo) = sendAttachmentResult(params)
+    override fun sendVideo(params: UploadParameters, thumbnailSource: UploadSource?, videoInfo: VideoInfo) = sendAttachmentResult(params)
+    override fun sendAudio(params: UploadParameters, audioInfo: AudioInfo) = sendAttachmentResult(params)
+    override fun sendFile(params: UploadParameters, fileInfo: FileInfo) = sendAttachmentResult(params)
+    override fun sendVoiceMessage(params: UploadParameters, audioInfo: AudioInfo, waveform: List<Float>) = sendAttachmentResult(params)
 
     var isClosed = false
         private set

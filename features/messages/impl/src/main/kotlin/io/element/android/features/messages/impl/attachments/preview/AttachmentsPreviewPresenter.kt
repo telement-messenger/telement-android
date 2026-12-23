@@ -45,6 +45,7 @@ import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeVideo
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
@@ -299,6 +300,7 @@ class AttachmentsPreviewPresenter(
                         // Pre-processing is done, send the attachment
                         val caption = markdownTextEditorState.getMessageMarkdown(mentionLinkBuilder)
                             .takeIf { it.isNotEmpty() }
+                        val intentionalMentions = if (caption == null) emptyList() else markdownTextEditorState.getMentions()
 
                         // The originals, not editedAttachments: only these can be temporary sources.
                         val originalUris = attachments.filterIsInstance<Attachment.Media>().map { it.localMedia.uri }
@@ -308,6 +310,7 @@ class AttachmentsPreviewPresenter(
                             sendMedia(
                                 mediaUploadInfos = allMediaUploadInfos,
                                 caption = caption,
+                                intentionalMentions = intentionalMentions,
                                 sendActionState = sendActionState,
                                 inReplyToEventId = inReplyToEventId,
                                 onMediaSent = {
@@ -568,6 +571,7 @@ class AttachmentsPreviewPresenter(
     private suspend fun sendMedia(
         mediaUploadInfos: List<MediaUploadInfo>,
         caption: String?,
+        intentionalMentions: List<IntentionalMention>,
         sendActionState: MutableState<SendActionState>,
         inReplyToEventId: EventId?,
         onMediaSent: () -> Unit,
@@ -584,6 +588,7 @@ class AttachmentsPreviewPresenter(
                     mediaUploadInfo = mediaUploadInfo,
                     caption = caption.takeIf { index == 0 },
                     formattedCaption = null,
+                    intentionalMentions = intentionalMentions.takeIf { index == 0 }.orEmpty(),
                     inReplyToEventId = inReplyToEventId,
                 ).getOrThrow()
                 unsent = unsent.drop(1)

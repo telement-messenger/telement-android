@@ -11,6 +11,11 @@ package io.element.android.libraries.matrix.impl.timeline
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.media.AudioInfo
+import io.element.android.libraries.matrix.api.media.FileInfo
+import io.element.android.libraries.matrix.api.media.ImageInfo
+import io.element.android.libraries.matrix.api.media.VideoInfo
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.Timeline
@@ -19,7 +24,10 @@ import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListSe
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiTimeline
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiTimelineItem
 import io.element.android.libraries.matrix.impl.room.RoomContentForwarder
+import io.element.android.libraries.matrix.impl.telement.fixtures.FakeFfiSendAttachmentJoinHandle
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.A_CAPTION
+import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.services.toolbox.api.systemclock.SystemClock
@@ -35,7 +43,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.matrix.rustcomponents.sdk.Mentions
 import org.matrix.rustcomponents.sdk.TimelineDiff
+import org.matrix.rustcomponents.sdk.UploadParameters
+import java.io.File
 import org.matrix.rustcomponents.sdk.Timeline as InnerTimeline
 
 class RustTimelineTest {
@@ -117,6 +128,43 @@ class RustTimelineTest {
             paginationResult.complete(false)
             assertThat(awaitItem().forwardLoadingIndicatorTimestamp()).isEqualTo(A_FAKE_TIMESTAMP + 1)
         }
+    }
+
+    // Telement: every message has m.mentions, an empty one too (TL-TML-034)
+    @Test
+    fun `media is sent with the mentions of its caption`() = runTest {
+        val sent = mutableListOf<UploadParameters>()
+        val sut = createRustTimeline(inner = aFakeFfiTimelineSendingAttachments(sent))
+        val mentions = listOf(IntentionalMention.User(A_USER_ID), IntentionalMention.Room)
+        sut.sendImage(File("a"), null, AN_IMAGE_INFO, A_CAPTION, null, mentions, null)
+        sut.sendVideo(File("a"), null, A_VIDEO_INFO, A_CAPTION, null, mentions, null)
+        sut.sendAudio(File("a"), AN_AUDIO_INFO, A_CAPTION, null, mentions, null)
+        sut.sendFile(File("a"), A_FILE_INFO, A_CAPTION, null, mentions, null)
+        assertThat(sent.map { it.mentions }).containsExactlyElementsIn(List(4) { Mentions(listOf(A_USER_ID.value), true) })
+    }
+
+    @Test
+    fun `media that mentions nobody says so`() = runTest {
+        val sent = mutableListOf<UploadParameters>()
+        val sut = createRustTimeline(inner = aFakeFfiTimelineSendingAttachments(sent))
+        sut.sendImage(File("a"), null, AN_IMAGE_INFO, null, null, emptyList(), null)
+        sut.sendVideo(File("a"), null, A_VIDEO_INFO, null, null, emptyList(), null)
+        sut.sendAudio(File("a"), AN_AUDIO_INFO, null, null, emptyList(), null)
+        sut.sendFile(File("a"), A_FILE_INFO, null, null, emptyList(), null)
+        sut.sendVoiceMessage(File("a"), AN_AUDIO_INFO, listOf(0.5f), null)
+        assertThat(sent.map { it.mentions }).containsExactlyElementsIn(List(5) { Mentions(emptyList(), false) })
+    }
+}
+
+private val AN_IMAGE_INFO = ImageInfo(null, null, null, null, null, null, null)
+private val A_VIDEO_INFO = VideoInfo(null, null, null, null, null, null, null, null)
+private val AN_AUDIO_INFO = AudioInfo(null, null, null)
+private val A_FILE_INFO = FileInfo(null, null, null, null)
+
+private fun aFakeFfiTimelineSendingAttachments(sent: MutableList<UploadParameters>) = FakeFfiTimeline().apply {
+    sendAttachmentResult = { params ->
+        sent += params
+        FakeFfiSendAttachmentJoinHandle()
     }
 }
 

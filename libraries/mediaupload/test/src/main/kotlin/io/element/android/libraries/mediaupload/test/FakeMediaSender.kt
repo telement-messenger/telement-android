@@ -10,6 +10,7 @@ package io.element.android.libraries.mediaupload.test
 import android.net.Uri
 import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaSender
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
@@ -34,6 +35,7 @@ class FakeMediaSender(
         mediaUploadInfo: MediaUploadInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>, // Telement: every message says who it mentions (TL-TML-034)
         inReplyToEventId: EventId?,
     ): Result<Unit> {
         return sendPreProcessedMediaResult()
@@ -44,6 +46,7 @@ class FakeMediaSender(
         mimeType: String,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
         mediaOptimizationConfig: MediaOptimizationConfig,
     ): Result<Unit> {

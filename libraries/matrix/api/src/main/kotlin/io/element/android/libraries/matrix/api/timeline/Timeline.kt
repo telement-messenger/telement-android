@@ -189,6 +189,7 @@ interface Timeline : AutoCloseable {
      * @param imageInfo the dimensions, size and MIME type of the image.
      * @param caption the text shown along with the image, or `null` for none.
      * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
+     * @param intentionalMentions the users and rooms the caption deliberately mentions, so that they are notified.
      * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
      */
     suspend fun sendImage(
@@ -197,6 +198,7 @@ interface Timeline : AutoCloseable {
         imageInfo: ImageInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>, // Telement: every message says who it mentions (TL-TML-034)
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler>
 
@@ -208,6 +210,7 @@ interface Timeline : AutoCloseable {
      * @param videoInfo the duration, dimensions, size and MIME type of the video.
      * @param caption the text shown along with the video, or `null` for none.
      * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
+     * @param intentionalMentions the users and rooms the caption deliberately mentions, so that they are notified.
      * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
      */
     suspend fun sendVideo(
@@ -216,6 +219,7 @@ interface Timeline : AutoCloseable {
         videoInfo: VideoInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler>
 
@@ -226,6 +230,7 @@ interface Timeline : AutoCloseable {
      * @param audioInfo the duration, size and MIME type of the audio.
      * @param caption the text shown along with the audio, or `null` for none.
      * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
+     * @param intentionalMentions the users and rooms the caption deliberately mentions, so that they are notified.
      * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
      */
     suspend fun sendAudio(
@@ -233,6 +238,7 @@ interface Timeline : AutoCloseable {
         audioInfo: AudioInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler>
 
@@ -243,6 +249,7 @@ interface Timeline : AutoCloseable {
      * @param fileInfo the size and MIME type of the file.
      * @param caption the text shown along with the file, or `null` for none.
      * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
+     * @param intentionalMentions the users and rooms the caption deliberately mentions, so that they are notified.
      * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
      */
     suspend fun sendFile(
@@ -250,6 +257,7 @@ interface Timeline : AutoCloseable {
         fileInfo: FileInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler>
 

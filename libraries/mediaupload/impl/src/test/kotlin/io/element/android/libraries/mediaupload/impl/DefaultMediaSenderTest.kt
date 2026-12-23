@@ -16,9 +16,11 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
+import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.A_THREAD_ID
+import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
@@ -62,9 +64,10 @@ class DefaultMediaSenderTest : RobolectricTest() {
                         FileInfo,
                         String?,
                         String?,
+                        List<IntentionalMention>,
                         EventId?,
                         Result<FakeMediaUploadHandler>,
-                        > { _, _, _, _, _ ->
+                        > { _, _, _, _, _, _ ->
                         Result.success(FakeMediaUploadHandler())
                     }
                 },
@@ -80,7 +83,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
     @Test
     fun `given an attachment when sending it the Room will call sendMedia`() = runTest {
         val sendImageResult =
-            lambdaRecorder { _: File, _: File?, _: ImageInfo, _: String?, _: String?, _: EventId? ->
+            lambdaRecorder { _: File, _: File?, _: ImageInfo, _: String?, _: String?, _: List<IntentionalMention>, _: EventId? ->
                 Result.success(FakeMediaUploadHandler())
             }
         val room = FakeJoinedRoom(
@@ -113,7 +116,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
             givenImageResult()
         }
         val sendImageResult =
-            lambdaRecorder { _: File, _: File?, _: ImageInfo, _: String?, _: String?, _: EventId? ->
+            lambdaRecorder { _: File, _: File?, _: ImageInfo, _: String?, _: String?, _: List<IntentionalMention>, _: EventId? ->
                 Result.failure<FakeMediaUploadHandler>(Exception())
             }
         val room = FakeJoinedRoom(
@@ -136,7 +139,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
     @Test
     fun `given a cancellation in the media upload when sending the job is cancelled`() = runTest(StandardTestDispatcher()) {
         val sendFileResult =
-            lambdaRecorder<File, FileInfo, String?, String?, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _ ->
+            lambdaRecorder<File, FileInfo, String?, String?, List<IntentionalMention>, EventId?, Result<FakeMediaUploadHandler>> { _, _, _, _, _, _ ->
                 Result.success(FakeMediaUploadHandler())
             }
         val room = FakeJoinedRoom(
@@ -169,7 +172,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
     @Test
     fun `given a thread, the created timeline is closed once the media is sent`() = runTest {
         val threadedTimeline = FakeTimeline(mode = Timeline.Mode.Thread(A_THREAD_ID)).apply {
-            sendFileLambda = { _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
+            sendFileLambda = { _, _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
         }
         val liveTimeline = FakeTimeline()
         val room = FakeJoinedRoom(
@@ -192,7 +195,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
     @Test
     fun `given a live timeline, the timeline is not closed once the media is sent`() = runTest {
         val liveTimeline = FakeTimeline().apply {
-            sendFileLambda = { _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
+            sendFileLambda = { _, _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
         }
         val sender = createDefaultMediaSender(room = FakeJoinedRoom(liveTimeline = liveTimeline))
 
@@ -210,7 +213,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
             preProcessor = aFilePreProcessor { preparedFile = it },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         Result.success(FakeMediaUploadHandler(Result.failure(RuntimeException("upload failed"))))
                     }
                 },
@@ -232,7 +235,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
             preProcessor = aFilePreProcessor { preparedFile = it },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
+                    sendFileLambda = { _, _, _, _, _, _ ->
                         // uniffi resumes the continuation with the exception, it does not return a failure.
                         Result.success(
                             object : MediaUploadHandler {
@@ -258,7 +261,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
             preProcessor = aFilePreProcessor { preparedFile = it },
             room = FakeJoinedRoom(
                 liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
+                    sendFileLambda = { _, _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
                 },
             ),
         )
@@ -266,6 +269,44 @@ class DefaultMediaSenderTest : RobolectricTest() {
         sender.sendMedia(uri = Uri.parse("content://image.jpg"), mimeType = MimeTypes.Jpeg, mediaOptimizationConfig = mediaOptimizationConfig)
 
         assertThat(preparedFile?.exists()).isFalse()
+    }
+
+    // Telement: a caption mentions people like a message's text (TL-TML-034)
+    @Test
+    fun `the mentions of a caption reach the timeline with every kind of media`() = runTest {
+        val sent = mutableListOf<List<IntentionalMention>>()
+        fun record(intentionalMentions: List<IntentionalMention>): Result<MediaUploadHandler> {
+            sent.add(intentionalMentions)
+            return Result.success(FakeMediaUploadHandler())
+        }
+        val preProcessor = FakeMediaPreProcessor()
+        val sender = createDefaultMediaSender(
+            preProcessor = preProcessor,
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendImageLambda = { _, _, _, _, _, intentionalMentions, _ -> record(intentionalMentions) }
+                    sendVideoLambda = { _, _, _, _, _, intentionalMentions, _ -> record(intentionalMentions) }
+                    sendAudioLambda = { _, _, _, _, intentionalMentions, _ -> record(intentionalMentions) }
+                    sendFileLambda = { _, _, _, _, intentionalMentions, _ -> record(intentionalMentions) }
+                },
+            ),
+        )
+        val mentions = listOf(IntentionalMention.User(A_USER_ID))
+        suspend fun send() = sender.sendMedia(
+            uri = Uri.parse("content://media"),
+            mimeType = MimeTypes.Any,
+            intentionalMentions = mentions,
+            mediaOptimizationConfig = mediaOptimizationConfig,
+        )
+        send()
+        preProcessor.givenImageResult()
+        send()
+        preProcessor.givenVideoResult()
+        send()
+        preProcessor.givenAudioResult()
+        send()
+
+        assertThat(sent).containsExactly(mentions, mentions, mentions, mentions)
     }
 
     /** A pre-processor that writes a real file into the directory it is given. */

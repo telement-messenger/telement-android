@@ -36,6 +36,7 @@ import io.element.android.libraries.matrix.impl.media.map
 import io.element.android.libraries.matrix.impl.poll.toInner
 import io.element.android.libraries.matrix.impl.room.RoomContentForwarder
 import io.element.android.libraries.matrix.impl.room.location.into
+import io.element.android.libraries.matrix.impl.room.map
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelineItemMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
 import io.element.android.libraries.matrix.impl.timeline.item.virtual.VirtualTimelineItemMapper
@@ -71,6 +72,7 @@ import kotlinx.coroutines.withContext
 import org.matrix.rustcomponents.sdk.EditedContent
 import org.matrix.rustcomponents.sdk.FormattedBody
 import org.matrix.rustcomponents.sdk.FullyReadEventIdListener
+import org.matrix.rustcomponents.sdk.Mentions
 import org.matrix.rustcomponents.sdk.MessageFormat
 import org.matrix.rustcomponents.sdk.PollData
 import org.matrix.rustcomponents.sdk.SendAttachmentJoinHandle
@@ -409,6 +411,7 @@ class RustTimeline(
         imageInfo: ImageInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> {
         Timber.tag(loggerTag).d("Sending image ${file.path.hash()}")
@@ -420,7 +423,7 @@ class RustTimeline(
                     formattedCaption = formattedCaption?.let {
                         FormattedBody(body = it, format = MessageFormat.Html)
                     },
-                    mentions = null,
+                    mentions = intentionalMentions.map(),
                     inReplyTo = inReplyToEventId?.value,
                 ),
                 thumbnailSource = thumbnailFile?.path?.let(UploadSource::File),
@@ -435,6 +438,7 @@ class RustTimeline(
         videoInfo: VideoInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> {
         Timber.tag(loggerTag).d("Sending video ${file.path.hash()}")
@@ -446,7 +450,7 @@ class RustTimeline(
                     formattedCaption = formattedCaption?.let {
                         FormattedBody(body = it, format = MessageFormat.Html)
                     },
-                    mentions = null,
+                    mentions = intentionalMentions.map(),
                     inReplyTo = inReplyToEventId?.value,
                 ),
                 thumbnailSource = thumbnailFile?.path?.let(UploadSource::File),
@@ -460,6 +464,7 @@ class RustTimeline(
         audioInfo: AudioInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> {
         Timber.tag(loggerTag).d("Sending audio ${file.path.hash()}")
@@ -471,7 +476,7 @@ class RustTimeline(
                     formattedCaption = formattedCaption?.let {
                         FormattedBody(body = it, format = MessageFormat.Html)
                     },
-                    mentions = null,
+                    mentions = intentionalMentions.map(),
                     inReplyTo = inReplyToEventId?.value,
                 ),
                 audioInfo = audioInfo.map(),
@@ -484,6 +489,7 @@ class RustTimeline(
         fileInfo: FileInfo,
         caption: String?,
         formattedCaption: String?,
+        intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<MediaUploadHandler> {
         Timber.tag(loggerTag).d("Sending file ${file.path.hash()}")
@@ -495,7 +501,7 @@ class RustTimeline(
                     formattedCaption = formattedCaption?.let {
                         FormattedBody(body = it, format = MessageFormat.Html)
                     },
-                    mentions = null,
+                    mentions = intentionalMentions.map(),
                     inReplyTo = inReplyToEventId?.value,
                 ),
                 fileInfo = fileInfo.map(),
@@ -553,7 +559,8 @@ class RustTimeline(
                     // Maybe allow a caption in the future?
                     caption = null,
                     formattedCaption = null,
-                    mentions = null,
+                    // Telement: every message has m.mentions, so that nobody is notified for what its text says (TL-TML-034)
+                    mentions = Mentions(emptyList(), false),
                     inReplyTo = inReplyToEventId?.value,
                 ),
                 audioInfo = audioInfo.map(),
