@@ -233,6 +233,11 @@ Priority: P0 for the OAuth redirect scheme (a wrong one breaks login, TL-FND-004
 ### TL-NTF-016 Background push on mobile
 
 Priority: P0 (the pusher fields and the payload format are one contract between both ports and Telement's gateway,
+and a phone app without background notifications isn't usable)
+
+With "Enable notifications for this device" off, the pusher stays off: Element X registered it again at each launch and
+for each new push key. `DefaultPushService.ensurePusherIsRegistered` removes one that is still registered. Only a push
+raises an incoming call (`NotificationResultProcessor`), so with the switch off no call shows, even with the app open.
 
 A push with only the unread count has no `event_id` or `room_id` (`ReceivedPush.Counts`; upstream counted it as
 invalid). The push gateway API leaves out a count of zero, and ruma the counts with it, so a missing one means zero. It

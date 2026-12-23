@@ -25,6 +25,7 @@ import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.api.toUserList
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
@@ -54,6 +55,11 @@ class DefaultPusherSubscriber(
         gateway: String,
     ): Result<Unit> {
         val userDataStore = userPushStoreFactory.getOrCreate(matrixClient.sessionId)
+        // Telement: a new push key can arrive while notifications are off on this device (TL-NTF-016)
+        if (!userDataStore.getNotificationEnabledForDevice().first()) {
+            Timber.tag(loggerTag.value).d("Notifications are off on this device, not registering a pusher")
+            return Result.success(Unit)
+        }
         val isRegisteringAgain = userDataStore.getCurrentRegisteredPushKey() == pushKey
         if (isRegisteringAgain) {
             Timber.tag(loggerTag.value)

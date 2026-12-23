@@ -44,6 +44,7 @@ import io.element.android.libraries.pushstore.test.userpushstore.clientsecret.In
 import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
 import io.element.android.libraries.sessionstorage.test.observer.NoOpSessionObserver
 import io.element.android.tests.testutils.lambda.any
+import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import kotlinx.coroutines.flow.first
@@ -356,6 +357,45 @@ class DefaultPushServiceTest {
         )
         assertThat(result.exceptionOrNull()!!).isInstanceOf(PusherRegistrationFailure.AccountNotVerified::class.java)
     }
+
+    // Turning notifications off keeps the pusher off (TL-NTF-016)
+    @Test
+    fun `ensurePusher - nothing is registered while notifications are off on this device`() = runTest {
+        val pushService = createDefaultPushService(
+            userPushStoreFactory = aFactoryOf(FakeUserPushStore().apply { setNotificationEnabledForDevice(false) }),
+            pushProviders = setOf(
+                FakePushProvider(
+                    name = "aFakePushProvider",
+                    distributors = listOf(Distributor("aDistributorValue0", "aDistributorName0")),
+                    registerWithResult = { _, _ -> lambdaError() },
+                    unregisterWithResult = { lambdaError() },
+                )
+            ),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aFakePushProvider"),
+        )
+        // The account isn't verified, which doesn't matter without a pusher
+        assertThat(pushService.ensurePusherIsRegistered(FakeMatrixClient()).isSuccess).isTrue()
+    }
+
+    @Test
+    fun `ensurePusher - a pusher left while notifications are off on this device is removed`() = runTest {
+        for (unregisterResult in listOf(Result.success(Unit), Result.failure(AN_EXCEPTION))) {
+            val unregisterLambda = lambdaRecorder<MatrixClient, Result<Unit>> { unregisterResult }
+            val userPushStore = FakeUserPushStore().apply {
+                setNotificationEnabledForDevice(false)
+                setCurrentRegisteredPushKey("aPushKey")
+            }
+            val pushService = createDefaultPushService(
+                userPushStoreFactory = aFactoryOf(userPushStore),
+                pushProviders = setOf(FakePushProvider(name = "aFakePushProvider", unregisterWithResult = unregisterLambda)),
+                getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aFakePushProvider"),
+            )
+            assertThat(pushService.ensurePusherIsRegistered(FakeMatrixClient()).isSuccess).isTrue()
+            unregisterLambda.assertions().isCalledOnce()
+        }
+    }
+
+    private fun aFactoryOf(userPushStore: FakeUserPushStore) = FakeUserPushStoreFactory(userPushStore = { userPushStore })
 
     @Test
     fun `ensurePusher - case two push providers but first one does not have distributor - second one will be used`() = runTest {

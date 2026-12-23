@@ -517,6 +517,9 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - A silence set by another session reaches this device with the sync (TL-NTF-001), so one set while the app is closed
   can miss the first notification or call after it.
 - A missed call on a silenced device leaves a silent notification, where Desktop shows nothing, on purpose (TL-NTF-001).
+- With "Enable notifications for this device" off, an incoming call doesn't show at all, while it should show without
+  ringing as long as the app is open (TL-NTF-001, TL-NTF-016): the switch removes the pusher, and nothing on Android
+  raises a call without a push.
 - The app's badge is what the launcher makes of the notifications on the screen, as Android has no API for a number:
   each chat's notification counts as one. Unsent messages and chats whose notification was dismissed aren't in it
   (TL-NTF-002).

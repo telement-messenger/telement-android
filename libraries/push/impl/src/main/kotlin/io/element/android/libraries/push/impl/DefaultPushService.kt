@@ -89,6 +89,15 @@ class DefaultPushService(
     }
 
     override suspend fun ensurePusherIsRegistered(matrixClient: MatrixClient): Result<Unit> {
+        val userPushStore = userPushStoreFactory.getOrCreate(matrixClient.sessionId)
+        if (!userPushStore.getNotificationEnabledForDevice().first()) {
+            Timber.d("Notifications are off on this device, keep its pusher off")
+            if (userPushStore.getCurrentRegisteredPushKey() != null) {
+                getCurrentPushProvider(matrixClient.sessionId)?.unregister(matrixClient)
+                    ?.onFailure { Timber.w(it, "Failed to unregister the pusher") }
+            }
+            return Result.success(Unit)
+        }
         val verificationStatus = matrixClient.sessionVerificationService.sessionVerifiedStatus.first()
         if (verificationStatus != SessionVerifiedStatus.Verified) {
             return Result.failure<Unit>(PusherRegistrationFailure.AccountNotVerified())
