@@ -176,6 +176,19 @@ class DefaultPushHandlerTest : RobolectricTest() {
             .isCalledOnce()
     }
 
+    @Test
+    fun `a push gets its own work while another one runs`() = runTest {
+        val submitWorkLambda = lambdaRecorder<WorkManagerRequestBuilder, Unit> {}
+        val defaultPushHandler = createDefaultPushHandler(
+            pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { A_USER_ID }),
+            incrementPushCounterResult = {},
+            workManagerScheduler = FakeWorkManagerScheduler(submitLambda = submitWorkLambda, hasPendingWorkLambda = { _, _ -> true }),
+            pushHistoryService = FakePushHistoryService(enqueuePushRequest = { Result.success(Unit) }),
+        )
+        defaultPushHandler.handle(PushData(eventId = AN_EVENT_ID, roomId = A_ROOM_ID, unread = 0, clientSecret = A_SECRET), A_PUSHER_INFO)
+        submitWorkLambda.assertions().isCalledOnce()
+    }
+
     // Telement: a push may have only the unread count (TL-NTF-016)
     @Test
     fun `when only counts are received, the notifications read elsewhere are cleared in the background`() = runTest {

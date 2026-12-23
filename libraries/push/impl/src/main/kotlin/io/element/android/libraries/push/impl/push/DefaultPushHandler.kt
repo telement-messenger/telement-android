@@ -28,7 +28,6 @@ import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
-import io.element.android.libraries.workmanager.api.WorkManagerRequestType
 import io.element.android.libraries.workmanager.api.WorkManagerScheduler
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.CancellationException
@@ -142,10 +141,9 @@ class DefaultPushHandler(
             pushHistoryService.insertOrUpdatePushRequest(pushRequest)
             Timber.d("Queueing notification finished")
 
-            if (!workManagerScheduler.hasPendingWork(userId, WorkManagerRequestType.NOTIFICATION_SYNC)) {
-                Timber.d("No pending worker for push notifications found")
-                workManagerScheduler.submit(syncPendingNotificationsRequestFactory.create(userId))
-            }
+            // Work that is running has already read its list, so every push gets its own. Asking WorkManager for pending work blocked a thread
+            // that its answer can need, which froze the app after a burst of pushes.
+            workManagerScheduler.submit(syncPendingNotificationsRequestFactory.create(userId))
 
             return true
         } catch (e: CancellationException) {

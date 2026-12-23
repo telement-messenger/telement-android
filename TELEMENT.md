@@ -614,6 +614,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-22 | A video sticker that isn't WebM shows its still, else a file. Transparent stickers lose Element X's white background and their blurhash once they show.            | TL-STK-013                                                        |
 | 2026-12-22 | A received WebM sticker over 1 MiB, 1024px or 600 frames doesn't play; its still shows, else its first picture where that is safe.                                 | TL-STK-013                                                        |
 | 2026-12-22 | A device silenced by another session never rings; incoming and missed calls still show there, without sound or vibration (owner).                                  | TL-NTF-001                                                        |
+| 2026-12-23 | Every push gets fetch work of its own, appended. Never take `KEEP` for it (element-x-android#8424): it would drop pushes that arrive during a fetch.               | TL-NTF-016                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions
