@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.impl.timeline
 
+import dev.hloth.telement.libraries.wire.VoiceMessageFormat
 import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.EventId
@@ -576,6 +577,7 @@ class RustTimeline(
                     // Telement: every message has m.mentions, so that nobody is notified for what its text says (TL-TML-034)
                     mentions = Mentions(emptyList(), false),
                     inReplyTo = inReplyToEventId?.value,
+                    extraContentJson = VoiceMessageFormat.extraContentJson,
                 ),
                 audioInfo = audioInfo.map(),
                 waveform = waveform,

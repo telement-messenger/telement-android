@@ -111,8 +111,9 @@ Priority: P0
 Priority: P0
 
 Element X records and plays voice messages on both platforms (Android's `voicemessages` modules and
-`VoiceMessageConfig.kt`, iOS's `VoiceMessage` services). Check that what it sends has the fields above and a 0 to
-1024 waveform before reusing it; that wasn't verified for this spec. Telegram's phone apps record on a held
+`VoiceMessageConfig.kt`, iOS's `VoiceMessage` services). On Android the Rust SDK writes `info`, the audio part with a
+waveform from 0 to 1024 and MSC3245's mark. It takes the `body` from the file's name, so the media sender renames the
+recording, and MSC1767's text goes along as extra content (`VoiceMessageFormat`). Telegram's phone apps record on a held
 microphone button, as Telement does.
 
 ### TL-DAT-011 Account data list writes

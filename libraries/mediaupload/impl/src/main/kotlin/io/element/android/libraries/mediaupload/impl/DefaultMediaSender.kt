@@ -9,10 +9,12 @@
 package io.element.android.libraries.mediaupload.impl
 
 import android.net.Uri
+import dev.hloth.telement.libraries.wire.VoiceMessageFormat
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.androidutils.file.TempDirectory
+import io.element.android.libraries.androidutils.file.safeRenameTo
 import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.extensions.flatMapCatching
@@ -173,7 +175,7 @@ class DefaultMediaSender(
             .flatMapCatching { info ->
                 val audioInfo = (info as MediaUploadInfo.Audio).audioInfo
                 val newInfo = MediaUploadInfo.VoiceMessage(
-                    file = info.file,
+                    file = info.file.renamedTo(directory.newFileNamed(VoiceMessageFormat.FILE_NAME)),
                     audioInfo = audioInfo,
                     waveform = waveForm,
                 )
@@ -315,3 +317,9 @@ class DefaultMediaSender(
 
 private fun mediaId(uri: Uri?): String = uri?.path.orEmpty().hash()
 private fun mediaId(file: File): String = file.path.orEmpty().hash()
+
+/** The SDK sends a file's name in the message. The file keeps its old one when it can't be renamed. */
+private fun File.renamedTo(newFile: File): File {
+    safeRenameTo(newFile)
+    return newFile.takeIf { it.isFile } ?: this
+}

@@ -11,8 +11,10 @@ package io.element.android.libraries.mediaupload.impl
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.androidutils.file.OutgoingFiles
+import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
@@ -42,6 +44,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 
 class DefaultMediaSenderTest : RobolectricTest() {
     @get:Rule
@@ -308,6 +311,59 @@ class DefaultMediaSenderTest : RobolectricTest() {
 
         assertThat(sent).containsExactly(mentions, mentions, mentions, mentions)
     }
+
+    @Test
+    fun `a voice message is sent under Element's file name`() = runTest {
+        var sentFile: File? = null
+        var sentText: String? = null
+        val sender = createDefaultMediaSender(
+            preProcessor = anAudioPreProcessor(),
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendVoiceMessageLambda = { file, _, _, _ ->
+                        sentFile = file
+                        sentText = file.readText()
+                        Result.success(FakeMediaUploadHandler())
+                    }
+                },
+            ),
+        )
+
+        val result = sender.sendVoiceMessage(uri = Uri.parse("content://voice"), mimeType = MimeTypes.Ogg, waveForm = listOf(0.5f))
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(sentFile?.name).isEqualTo("Voice message.ogg")
+        assertThat(sentText).isEqualTo("bytes")
+    }
+
+    @Test
+    fun `a voice message that can't be renamed is sent as it is`() = runTest {
+        var sentText: String? = null
+        val sender = createDefaultMediaSender(
+            // A folder that isn't empty is in the way of the new name
+            preProcessor = anAudioPreProcessor { into -> File(into.newFileNamed("Voice message.ogg"), "folder").mkdirs() },
+            room = FakeJoinedRoom(
+                liveTimeline = FakeTimeline().apply {
+                    sendVoiceMessageLambda = { file, _, _, _ ->
+                        sentText = file.readText()
+                        Result.success(FakeMediaUploadHandler())
+                    }
+                },
+            ),
+        )
+
+        sender.sendVoiceMessage(uri = Uri.parse("content://voice"), mimeType = MimeTypes.Ogg, waveForm = listOf(0.5f))
+
+        assertThat(sentText).isEqualTo("bytes")
+    }
+
+    private fun anAudioPreProcessor(beforeProcessing: (TempDirectory) -> Unit = {}) = FakeMediaPreProcessor(
+        processLambda = { into ->
+            beforeProcessing(into)
+            val file = into.newFile("ogg").apply { writeText("bytes") }
+            Result.success(MediaUploadInfo.Audio(file, AudioInfo(duration = 1.seconds, size = file.length(), mimetype = MimeTypes.Ogg)))
+        },
+    )
 
     /** A pre-processor that writes a real file into the directory it is given. */
     private fun aFilePreProcessor(onFileCreated: (File) -> Unit) = FakeMediaPreProcessor(

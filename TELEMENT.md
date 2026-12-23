@@ -223,7 +223,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   ([TL-DAT-016](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/data-protocol.md#tl-dat-016-telement-wire-keys-index))
   and the readers of raw event JSON that use them, with no Matrix code. Upstream modules call them where the Rust SDK
   doesn't read a field: the timeline through `RawMessageContent` (`libraries/matrix/impl/…/telement/timeline/`), which
-  asks for an item's latest JSON once, and only for the kinds of items that need it.
+  asks for an item's latest JSON once, and only for the kinds of items that need it. It also builds the fields that
+  go out as the SDK's extra content (`VoiceMessageFormat`).
 - Upstream checks that list `io.element.android` packages also cover `dev.hloth.telement`: the screenshot tests' preview
   scan (`tests/uitests/…/ComposablePreviewProvider.kt`), and Kover's instrumented classes and Metro exclusions
   (`plugins/src/main/kotlin/extension/KoverExtension.kt`, which leaves out `:telement:appconfig` as it leaves out
@@ -579,6 +580,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   left again (TL-CMP-002).
 - Stickers and live locations can't be forwarded, as in Element X (TL-ROM-014). Desktop forwards a sticker, and a live
   location's position as a pin.
+- Voice messages are sent without `org.matrix.msc1767.file` (TL-DAT-010), as the Rust SDK takes extra fields only before
+  the upload, when the file has no URL yet. Element, and so Desktop, plays them from `url` or `file`.
 - An edited reply keeps the quoted sender in its mentions (TL-TML-030, TL-TML-034), except when the chat hasn't loaded
   the reply itself, as after restoring the draft of an edit, or when the quoted message isn't loaded and the reply has
   no `m.mentions`. They were notified by the reply itself.

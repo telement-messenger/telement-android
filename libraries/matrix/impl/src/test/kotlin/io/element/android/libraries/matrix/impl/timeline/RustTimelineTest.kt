@@ -154,6 +154,15 @@ class RustTimelineTest {
         sut.sendVoiceMessage(File("a"), AN_AUDIO_INFO, listOf(0.5f), null)
         assertThat(sent.map { it.mentions }).containsExactlyElementsIn(List(5) { Mentions(emptyList(), false) })
     }
+
+    @Test
+    fun `a voice message has MSC1767's text and no caption`() = runTest {
+        val sent = mutableListOf<UploadParameters>()
+        val sut = createRustTimeline(inner = aFakeFfiTimelineSendingAttachments(sent))
+        sut.sendVoiceMessage(File("a"), AN_AUDIO_INFO, listOf(0.5f), null)
+        assertThat(sent.single().extraContentJson).isEqualTo("""{"org.matrix.msc1767.text":"Voice message"}""")
+        assertThat(sent.single().caption).isNull()
+    }
 }
 
 private val AN_IMAGE_INFO = ImageInfo(null, null, null, null, null, null, null)

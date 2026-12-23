@@ -34,6 +34,7 @@ dependencies {
     implementation(projects.libraries.featureflag.api)
     implementation(projects.libraries.matrix.api)
     implementation(projects.services.toolbox.api)
+    implementation(projects.telement.libraries.wire) // Telement: how voice messages are named (TL-DAT-010)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
