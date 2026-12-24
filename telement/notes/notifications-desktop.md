@@ -40,7 +40,11 @@ Priority: P1
   started again, and turns the switch and the pusher on when another session did.
 - Android: a chat's threads share its notification, so each message in it carries its thread's ID
   (`DefaultNotificationCreator.MESSAGE_THREAD_ID`). `ShownMessages` takes out the ones that were read or deleted, and
-  `ChatNotificationTarget` sets again what a tap, a reply and Mark as read act on. Notifications are read from the
+  `ChatNotificationTarget` sets again what a tap, a reply and Mark as read act on. `Timeline.markAsRead` goes only up to
+  what the timeline has, and a push shows its message before the next sync, which comes at most once a minute. So Mark
+  as read also sends receipts on the newest and the last shown message of each timeline when they aren't loaded. Such a
+  message can also be older than what is loaded, or an edit, and some homeservers let a receipt go back, so all of them
+  go out in the order of the messages' times. Notifications are read from the
   system and posted again, so both ways of changing one run under the account's lock. A tap closes the notification only
   when it opens all its messages. `MessagingStyle` keeps 25 messages, so each timeline's newest is the last to go. An
   update moves the notification to the channel of the messages it adds, as Element X left a mention silent in a silent

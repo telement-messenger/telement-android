@@ -22,6 +22,8 @@ import io.element.android.libraries.push.impl.R
 import io.element.android.libraries.push.impl.notifications.NotificationActionIds
 import io.element.android.libraries.push.impl.notifications.NotificationBroadcastReceiver
 import io.element.android.libraries.push.impl.notifications.RoomEventGroupInfo
+import io.element.android.libraries.push.impl.telement.MessageToRead
+import io.element.android.libraries.push.impl.telement.putMessagesToRead
 import io.element.android.services.toolbox.api.strings.StringProvider
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 
@@ -33,7 +35,12 @@ class MarkAsReadActionFactory(
     private val clock: SystemClock,
 ) {
     // Telement: a chat's notification holds the messages of its threads too (TL-NTF-002)
-    fun create(roomInfo: RoomEventGroupInfo, threadIds: List<ThreadId>, showsMainTimeline: Boolean): NotificationCompat.Action? {
+    fun create(
+        roomInfo: RoomEventGroupInfo,
+        threadIds: List<ThreadId>,
+        showsMainTimeline: Boolean,
+        messages: List<MessageToRead>,
+    ): NotificationCompat.Action? {
         if (!NotificationConfig.SHOW_MARK_AS_READ_ACTION) return null
         val sessionId = roomInfo.sessionId.value
         val roomId = roomInfo.roomId.value
@@ -44,6 +51,7 @@ class MarkAsReadActionFactory(
         intent.putExtra(NotificationBroadcastReceiver.KEY_ROOM_ID, roomId)
         intent.putExtra(NotificationBroadcastReceiver.KEY_THREAD_IDS, threadIds.map { it.value }.toTypedArray())
         intent.putExtra(NotificationBroadcastReceiver.KEY_MAIN_TIMELINE, showsMainTimeline)
+        intent.putMessagesToRead(messages)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             clock.epochMillis().toInt(),

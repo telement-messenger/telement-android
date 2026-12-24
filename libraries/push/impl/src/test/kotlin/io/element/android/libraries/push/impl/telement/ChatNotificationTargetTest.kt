@@ -118,6 +118,30 @@ class ChatNotificationTargetTest : RobolectricTest() {
     }
 
     @Test
+    fun `marking as read covers the newest and the last shown message of each timeline, never the user's own reply`() {
+        val notification = aNotification(
+            aShownMessage("In the chat", OLDER, timestamp = 1),
+            aShownMessage("In a thread", AN_EVENT_ID, A_THREAD_ID, timestamp = 3),
+            aShownMessage("Delivered late in the thread", AN_EVENT_ID_2, A_THREAD_ID, timestamp = 2),
+            aShownMessage("Newer in the chat", NEWER, timestamp = 4),
+            aShownMessage("My reply", EventId("\$made-up"), isOwn = true, timestamp = 5),
+            newEventIds = emptySet(),
+        )
+        assertThat(notification.messagesToRead()).containsExactly(
+            MessageToRead(NEWER, threadId = null, timestamp = 4),
+            MessageToRead(AN_EVENT_ID, A_THREAD_ID, timestamp = 3),
+            MessageToRead(AN_EVENT_ID_2, A_THREAD_ID, timestamp = 2),
+        )
+    }
+
+    @Test
+    fun `with only the user's own reply left, marking as read names no message`() {
+        val ownReply = aNotification(aShownMessage("My reply", EventId("\$made-up"), A_THREAD_ID, isOwn = true), newEventIds = emptySet())
+        assertThat(ownReply.markedThreadIds()).containsExactly(A_THREAD_ID.value)
+        assertThat(ownReply.messagesToRead()).isEmpty()
+    }
+
+    @Test
     fun `without permission to write there is no reply action`() {
         val notification = aNotification(aShownMessage("In the chat", AN_EVENT_ID), newEventIds = setOf(AN_EVENT_ID), canReply = false)
         assertThat(notification.actionIntent(QUICK_REPLY_ACTION_TITLE)).isNull()
@@ -145,6 +169,8 @@ class ChatNotificationTargetTest : RobolectricTest() {
     private fun Notification.markedThreadIds(): List<String> {
         return actionIntent(MARK_AS_READ_ACTION_TITLE)?.getStringArrayExtra(NotificationBroadcastReceiver.KEY_THREAD_IDS).orEmpty().toList()
     }
+
+    private fun Notification.messagesToRead() = actionIntent(MARK_AS_READ_ACTION_TITLE)?.getMessagesToRead().orEmpty()
 
     private fun Notification.marksMainTimeline() =
         actionIntent(MARK_AS_READ_ACTION_TITLE)?.getBooleanExtra(NotificationBroadcastReceiver.KEY_MAIN_TIMELINE, true)

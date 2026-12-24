@@ -55,6 +55,8 @@ class ShownMessagesTest : RobolectricTest() {
         assertThat(notification.openedEventId()).isEqualTo(AN_EVENT_ID_2.value)
         assertThat(notification.threadIdsToMarkAsRead()).containsExactly(A_THREAD_ID.value)
         assertThat(notification.marksMainTimelineAsRead()).isFalse()
+        assertThat(notification.actionIntent(MARK_AS_READ_ACTION_TITLE)?.getMessagesToRead())
+            .containsExactly(MessageToRead(AN_EVENT_ID_2, A_THREAD_ID, inThread.timestamp))
         assertThat(notification.closesOnTap()).isTrue()
         assertThat(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE).isNotEqualTo(0)
     }

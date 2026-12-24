@@ -54,9 +54,21 @@ class ChatNotificationTarget(
             )
             .setAutoCancel(received.all { it.threadId == threadId })
             .clearActions()
-            .addAction(markAsReadActionFactory.create(roomInfo, threadIds, showsMainTimeline))
+            .addAction(markAsReadActionFactory.create(roomInfo, threadIds, showsMainTimeline, received.messagesToRead()))
         if (canReply) {
             builder.addAction(quickReplyActionFactory.create(roomInfo, targeted.lastOrNull(), threadId))
         }
+    }
+
+    /**
+     * Up to two messages from others for each timeline: the newest one and the last one shown. They differ when one was delivered or fetched
+     * late, or when a homeserver's clock is wrong, and then either can be the last one in the chat's order.
+     */
+    private fun List<MessagingStyle.Message>.messagesToRead(): List<MessageToRead> {
+        return filter { it.person != null }
+            .mapNotNull { message -> message.eventId?.let { MessageToRead(it, message.threadId, message.timestamp) } }
+            .groupBy { it.threadId }
+            .values
+            .flatMap { messages -> setOf(messages.sortedBy { it.timestamp }.last(), messages.last()) }
     }
 }

@@ -21,11 +21,14 @@ import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
+import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStoreFactory
 import io.element.android.libraries.push.api.notifications.NotificationCleaner
 import io.element.android.libraries.push.impl.R
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.push.OnNotifiableEventReceived
+import io.element.android.libraries.push.impl.telement.MessageToRead
+import io.element.android.libraries.push.impl.telement.getMessagesToRead
 import io.element.android.services.appnavstate.api.ActiveRoomsHolder
 import io.element.android.services.toolbox.api.strings.StringProvider
 import io.element.android.services.toolbox.api.systemclock.SystemClock
@@ -74,6 +77,7 @@ class NotificationBroadcastReceiverHandler(
                     roomId = roomId,
                     threadIds = intent.getStringArrayExtra(NotificationBroadcastReceiver.KEY_THREAD_IDS).orEmpty().map(::ThreadId),
                     includesMainTimeline = intent.getBooleanExtra(NotificationBroadcastReceiver.KEY_MAIN_TIMELINE, true),
+                    messages = intent.getMessagesToRead(),
                 )
             }
             actionIds.join -> if (roomId != null) {
@@ -103,6 +107,7 @@ class NotificationBroadcastReceiverHandler(
         roomId: RoomId,
         threadIds: List<ThreadId>,
         includesMainTimeline: Boolean,
+        messages: List<MessageToRead>,
     ) = appCoroutineScope.launch {
         val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return@launch
         val isSendPublicReadReceiptsEnabled = sessionPreferencesStore.get(
@@ -124,21 +129,41 @@ class NotificationBroadcastReceiverHandler(
         if (includesMainTimeline) {
             // With threads on, this timeline's receipt leaves out threads, so the SDK keeps the unread mark (TL-LST-014)
             room.setUnreadFlag(isUnread = false)
-            room.liveTimeline.markAsRead(receiptType)
-                .onSuccess { Timber.d("Marked room $roomId as read with receipt type $receiptType") }
-                .onFailure { Timber.e(it, "Fails to mark as read with receipt type $receiptType") }
+            room.markAsRead(room.liveTimeline, messages.filter { it.threadId == null }, receiptType, name = "room $roomId")
         }
         threadIds.forEach { threadId ->
             room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrNull()?.use { timeline ->
-                timeline.markAsRead(receiptType)
-                    .onSuccess { Timber.d("Marked thread $threadId in room $roomId as read with receipt type $receiptType") }
-                    .onFailure { Timber.e(it, "Fails to mark as read with receipt type $receiptType") }
+                room.markAsRead(timeline, messages.filter { it.threadId == threadId }, receiptType, name = "thread $threadId in room $roomId")
             }
         }
 
         if (needsDestroy) {
             room.destroy()
         }
+    }
+
+    /**
+     * The SDK marks what this device has synced, and a message is on the screen before that: its push brings it, and the sync comes at
+     * most once a minute. So [messages] that the timeline doesn't have get receipts of their own. Such a message can also be an edit, or
+     * older than what is loaded, and some homeservers let a receipt go back, so all receipts go out in the order of the messages' times.
+     */
+    private suspend fun JoinedRoom.markAsRead(timeline: Timeline, messages: List<MessageToRead>, receiptType: ReceiptType, name: String) {
+        // Asked before the first request, as the sync can bring the messages meanwhile
+        val missing = messages.filterNot { timeline.isEventLoaded(it.eventId) }.sortedBy { it.timestamp }
+        val latestEventId = if (missing.isEmpty()) null else timeline.getLatestEventId().getOrNull()
+        val latestTimestamp = latestEventId?.let { getEventTimestamp(it).getOrNull() }
+        val (older, newer) = missing.partition { latestTimestamp != null && it.timestamp < latestTimestamp }
+        older.forEach { timeline.sendReceipt(it.eventId, receiptType, name) }
+        timeline.markAsRead(receiptType)
+            .onSuccess { Timber.d("Marked $name as read with receipt type $receiptType") }
+            .onFailure { Timber.e(it, "Fails to mark $name as read with receipt type $receiptType") }
+        newer.forEach { timeline.sendReceipt(it.eventId, receiptType, name) }
+    }
+
+    private suspend fun Timeline.sendReceipt(eventId: EventId, receiptType: ReceiptType, name: String) {
+        sendReadReceipt(eventId, receiptType)
+            .onSuccess { Timber.d("Marked $eventId, which isn't loaded, as read in $name") }
+            .onFailure { Timber.e(it, "Fails to mark $eventId as read in $name") }
     }
 
     private fun handleSmartReply(

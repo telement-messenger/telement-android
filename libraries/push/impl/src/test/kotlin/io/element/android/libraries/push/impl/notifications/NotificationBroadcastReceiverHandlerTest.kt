@@ -21,6 +21,8 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.timeline.MsgType
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_3
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_ROOM_ID
@@ -44,6 +46,8 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableEven
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.push.FakeOnNotifiableEventReceived
 import io.element.android.libraries.push.impl.push.OnNotifiableEventReceived
+import io.element.android.libraries.push.impl.telement.MessageToRead
+import io.element.android.libraries.push.impl.telement.putMessagesToRead
 import io.element.android.libraries.push.test.notifications.FakeNotificationCleaner
 import io.element.android.services.appnavstate.api.ActiveRoomsHolder
 import io.element.android.services.appnavstate.impl.DefaultActiveRoomsHolder
@@ -468,6 +472,147 @@ class NotificationBroadcastReceiverHandlerTest : RobolectricTest() {
             assertThat(threadTimeline.closeCounter).isEqualTo(if (canCreateTimeline) 1 else 0)
             assertThat(shown.map { it.outGoingMessageFailed }).isEqualTo(if (canCreateTimeline) listOf(false) else listOf(false, true))
         }
+    }
+
+    @Test
+    fun `Test mark as read covers messages that aren't synced yet, each in its timeline`() {
+        val messages = listOf(
+            MessageToRead(AN_EVENT_ID, threadId = null, timestamp = 1),
+            MessageToRead(AN_EVENT_ID_2, A_THREAD_ID, timestamp = 1),
+            MessageToRead(AN_EVENT_ID_3, A_THREAD_ID_2, timestamp = 1),
+        )
+        assertThat(testReceipts(messages, loaded = { setOf(AN_EVENT_ID, AN_EVENT_ID_2) })).containsExactly(
+            "live marked with READ",
+            "$A_THREAD_ID marked with READ",
+            "$A_THREAD_ID_2 marked with READ",
+            "$A_THREAD_ID_2 receipt on $AN_EVENT_ID_3 with READ",
+        ).inOrder()
+        assertThat(testReceipts(messages, isPublic = false)).containsExactly(
+            "live marked with READ_PRIVATE",
+            "live receipt on $AN_EVENT_ID with READ_PRIVATE",
+            "$A_THREAD_ID marked with READ_PRIVATE",
+            "$A_THREAD_ID receipt on $AN_EVENT_ID_2 with READ_PRIVATE",
+            "$A_THREAD_ID_2 marked with READ_PRIVATE",
+            "$A_THREAD_ID_2 receipt on $AN_EVENT_ID_3 with READ_PRIVATE",
+        ).inOrder()
+    }
+
+    @Test
+    fun `Test mark as read sends receipts in the order of the messages' times`() {
+        val older = MessageToRead(AN_EVENT_ID, threadId = null, timestamp = 1)
+        val newer = MessageToRead(AN_EVENT_ID_2, threadId = null, timestamp = 3)
+        val receiptOnOlder = "live receipt on $AN_EVENT_ID with READ"
+        val receiptOnNewer = "live receipt on $AN_EVENT_ID_2 with READ"
+        val marked = "live marked with READ"
+        // An old mention that isn't loaded, or an edit, never takes the receipt back
+        assertThat(testReceipts(listOf(older), latestTimestamp = { Result.success(2) })).containsExactly(receiptOnOlder, marked).inOrder()
+        assertThat(testReceipts(listOf(newer), latestTimestamp = { Result.success(2) })).containsExactly(marked, receiptOnNewer).inOrder()
+        // Shown in another order than their times say
+        assertThat(testReceipts(listOf(newer, older), latestTimestamp = { Result.success(2) }))
+            .containsExactly(receiptOnOlder, marked, receiptOnNewer)
+            .inOrder()
+        // The clock of the synced one's homeserver is fast
+        assertThat(testReceipts(listOf(newer, older), loaded = { setOf(AN_EVENT_ID_2) }, latestTimestamp = { Result.success(3) }))
+            .containsExactly(receiptOnOlder, marked)
+            .inOrder()
+    }
+
+    @Test
+    fun `Test mark as read sends the receipt of a shown message last when the time of what is synced isn't known`() {
+        val message = MessageToRead(AN_EVENT_ID_2, A_THREAD_ID, timestamp = 1)
+        for (latestTimestamp in listOf(null, { Result.failure<Long>(AN_EXCEPTION) })) {
+            assertThat(testReceipts(listOf(message), latestTimestamp = latestTimestamp)).containsExactly(
+                "live marked with READ",
+                "$A_THREAD_ID marked with READ",
+                "$A_THREAD_ID receipt on $AN_EVENT_ID_2 with READ",
+            ).inOrder()
+        }
+    }
+
+    @Test
+    fun `Test mark as read covers a message that is synced during the request`() {
+        val loaded = mutableSetOf<EventId>()
+        val receipts = testReceipts(
+            messages = listOf(MessageToRead(AN_EVENT_ID, threadId = null, timestamp = 1)),
+            loaded = { loaded },
+            markAsReadResult = {
+                loaded += AN_EVENT_ID
+                Result.success(Unit)
+            },
+        )
+        assertThat(receipts).containsExactly("live marked with READ", "live receipt on $AN_EVENT_ID with READ").inOrder()
+    }
+
+    @Test
+    fun `Test mark as read goes on when a request fails`() {
+        val messages = listOf(
+            MessageToRead(AN_EVENT_ID, threadId = null, timestamp = 1),
+            MessageToRead(AN_EVENT_ID_2, threadId = null, timestamp = 3),
+        )
+        val receipts = testReceipts(
+            messages = messages,
+            latestTimestamp = { Result.success(2) },
+            markAsReadResult = { Result.failure(AN_EXCEPTION) },
+            sendReadReceiptResult = { Result.failure(AN_EXCEPTION) },
+        )
+        assertThat(receipts).hasSize(3)
+    }
+
+    @Test
+    fun `Test mark as read from a notification of an older version marks what is synced`() {
+        assertThat(testReceipts(messages = null)).containsExactly("live marked with READ")
+    }
+
+    /** What is sent for [messages], or for a notification that doesn't tell them. The timelines are empty without [latestTimestamp]. */
+    private fun testReceipts(
+        messages: List<MessageToRead>?,
+        isPublic: Boolean = true,
+        loaded: () -> Set<EventId> = { emptySet() },
+        latestTimestamp: (() -> Result<Long>)? = null,
+        markAsReadResult: () -> Result<Unit> = { Result.success(Unit) },
+        sendReadReceiptResult: () -> Result<Unit> = { Result.success(Unit) },
+    ): List<String> {
+        val receipts = mutableListOf<String>()
+        val latestEventId = EventId("\$latest")
+        fun timeline(name: String) = FakeTimeline(
+            markAsReadResult = { type ->
+                receipts += "$name marked with $type"
+                markAsReadResult()
+            },
+            sendReadReceiptLambda = { eventId, type ->
+                receipts += "$name receipt on $eventId with $type"
+                sendReadReceiptResult()
+            },
+            getLatestEventIdResult = { Result.success(latestEventId.takeIf { latestTimestamp != null }) },
+        ).apply { isEventLoadedLambda = { it in loaded() } }
+        runTest {
+            val sut = createNotificationBroadcastReceiverHandler(
+                sessionPreferencesStore = FakeSessionPreferencesStoreFactory(
+                    getLambda = lambdaRecorder<SessionId, CoroutineScope, SessionPreferencesStore> { _, _ ->
+                        InMemorySessionPreferencesStore(isSendPublicReadReceiptsEnabled = isPublic)
+                    },
+                ),
+                joinedRoom = FakeJoinedRoom(
+                    baseRoom = FakeBaseRoom(
+                        getEventTimestampResult = { eventId ->
+                            assertThat(eventId).isEqualTo(latestEventId)
+                            checkNotNull(latestTimestamp)()
+                        },
+                    ),
+                    liveTimeline = timeline("live"),
+                    createTimelineResult = { params -> Result.success(timeline((params as CreateTimelineParams.Threaded).threadRootEventId.value)) },
+                ),
+                notificationCleaner = FakeNotificationCleaner(clearMessagesForRoomLambda = { _, _ -> }),
+            )
+            val intent = createIntent(action = actionIds.markRoomRead, roomId = A_ROOM_ID)
+            if (messages != null) {
+                intent.putExtra(NotificationBroadcastReceiver.KEY_THREAD_IDS, messages.mapNotNull { it.threadId?.value }.toTypedArray())
+                intent.putMessagesToRead(messages)
+            }
+            sut.onReceive(intent)
+            advanceUntilIdle()
+        }
+        return receipts
     }
 
     private fun createIntent(
