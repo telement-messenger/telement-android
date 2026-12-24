@@ -8,18 +8,25 @@
 
 package io.element.android.libraries.pushproviders.unifiedpush
 
+import dev.hloth.telement.libraries.pushcrypto.PushPayload
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.androidutils.json.JsonProvider
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+import io.element.android.libraries.pushproviders.api.telement.toReceivedPush
+import org.unifiedpush.android.connector.data.PushMessage
 
 @Inject
 class UnifiedPushParser(
     private val json: JsonProvider,
 ) {
-    // Telement: a push may have only the unread count (TL-NTF-016)
-    fun parse(message: ByteArray, clientSecret: String): ReceivedPush? {
-        val data = tryOrNull { json().decodeFromString<PushDataUnifiedPush>(String(message)) } ?: return null
+    // Telement: its gateway encrypts pushes. The others' are plain, and come until Telement's pushers use its own (TL-NTF-016)
+    fun parse(message: PushMessage, clientSecret: String): ReceivedPush? {
+        if (message.decrypted) {
+            // The keys are this account's, so a push for another one is a mistake
+            return PushPayload.parse(message.content)?.takeIf { it.clientSecret == clientSecret }?.toReceivedPush()
+        }
+        val data = tryOrNull { json().decodeFromString<PushDataUnifiedPush>(String(message.content)) } ?: return null
         return data.toCounts(clientSecret) ?: data.toPushData(clientSecret)?.let(ReceivedPush::Event)
     }
 }

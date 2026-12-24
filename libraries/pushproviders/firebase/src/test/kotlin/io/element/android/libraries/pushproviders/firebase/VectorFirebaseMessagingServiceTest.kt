@@ -14,12 +14,17 @@ import android.os.Bundle
 import com.google.firebase.messaging.RemoteMessage
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
-import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.push.test.test.FakePushHandler
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+import io.element.android.libraries.pushproviders.firebase.telement.FakeFirebasePushKeys
+import io.element.android.libraries.pushproviders.firebase.telement.FirebasePushKeys
+import io.element.android.libraries.pushproviders.firebase.telement.LostPushKeys
+import io.element.android.libraries.pushproviders.test.telement.GatewayMessages
+import io.element.android.services.toolbox.api.systemclock.SystemClock
+import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.robolectric.RobolectricTest
@@ -35,6 +40,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
     fun `test receiving invalid data`() = runTest {
         val lambda = lambdaRecorder<String, String, Unit> { _, _ -> }
         val vectorFirebaseMessagingService = createVectorFirebaseMessagingService(
+            firebaseNewInstallationIdHandler = FakeFirebaseNewInstallationIdHandler(handleResult = {}),
             pushHandler = FakePushHandler(handleInvalidResult = lambda)
         )
         vectorFirebaseMessagingService.onMessageReceived(
@@ -49,7 +55,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         lambda.assertions().isCalledOnce()
             .with(
                 value(FirebaseConfig.NAME),
-                value("a: A\nb: B"),
+                value("a: 1 characters\nb: 1 characters"),
             )
     }
 
@@ -62,9 +68,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         vectorFirebaseMessagingService.onMessageReceived(
             message = RemoteMessage(
                 Bundle().apply {
-                    putString("event_id", AN_EVENT_ID.value)
-                    putString("room_id", A_ROOM_ID.value)
-                    putString("cs", A_SECRET)
+                    putString("c", GatewayMessages.EVENT_WITHOUT_UNREAD)
                 },
             )
         )
@@ -72,7 +76,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         lambda.assertions()
             .isCalledOnce()
             .with(
-                value(PushData(AN_EVENT_ID, A_ROOM_ID, null, A_SECRET)),
+                value(PushData(AN_EVENT_ID, A_ROOM_ID, null, GatewayMessages.CLIENT_SECRET)),
                 value(FirebaseConfig.NAME)
             )
     }
@@ -92,8 +96,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         vectorFirebaseMessagingService.onMessageReceived(
             message = RemoteMessage(
                 Bundle().apply {
-                    putString("unread", "0")
-                    putString("cs", A_SECRET)
+                    putString("c", GatewayMessages.COUNTS)
                     putString("google.priority", "high")
                 },
             )
@@ -102,7 +105,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         lambda.assertions()
             .isCalledOnce()
             .with(
-                value(ReceivedPush.Counts(clientSecret = A_SECRET, unread = 0)),
+                value(ReceivedPush.Counts(clientSecret = GatewayMessages.CLIENT_SECRET, unread = 0)),
                 value(FirebaseConfig.NAME)
             )
         unlockLambda.assertions().isCalledOnce()
@@ -122,9 +125,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         vectorFirebaseMessagingService.onMessageReceived(
             message = RemoteMessage(
                 Bundle().apply {
-                    putString("event_id", AN_EVENT_ID.value)
-                    putString("room_id", A_ROOM_ID.value)
-                    putString("cs", A_SECRET)
+                    putString("c", GatewayMessages.EVENT_WITHOUT_UNREAD)
                     putString("google.priority", "high")
                 },
             )
@@ -154,9 +155,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         vectorFirebaseMessagingService.onMessageReceived(
             message = RemoteMessage(
                 Bundle().apply {
-                    putString("event_id", AN_EVENT_ID.value)
-                    putString("room_id", A_ROOM_ID.value)
-                    putString("cs", A_SECRET)
+                    putString("c", GatewayMessages.EVENT_WITHOUT_UNREAD)
                     putString("google.priority", "high")
                 },
             )
@@ -186,9 +185,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         vectorFirebaseMessagingService.onMessageReceived(
             message = RemoteMessage(
                 Bundle().apply {
-                    putString("event_id", AN_EVENT_ID.value)
-                    putString("room_id", A_ROOM_ID.value)
-                    putString("cs", A_SECRET)
+                    putString("c", GatewayMessages.EVENT_WITHOUT_UNREAD)
                     putString("google.priority", "normal")
                 },
             )
@@ -197,6 +194,31 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         // The wakelock should not be locked
         lockLambda.assertions().isNeverCalled()
         unlockLambda.assertions().isNeverCalled()
+    }
+
+    @Test
+    fun `test a message that can't be read registers the pushers again, at most once an hour`() = runTest {
+        // The homeservers may have other keys than this device, also when it has some
+        for (firebasePushKeys in listOf(FakeFirebasePushKeys(keys = null), FakeFirebasePushKeys())) {
+            val registerLambda = lambdaRecorder<String, Unit> { }
+            val clock = FakeSystemClock()
+            val vectorFirebaseMessagingService = createVectorFirebaseMessagingService(
+                firebaseNewInstallationIdHandler = FakeFirebaseNewInstallationIdHandler(handleResult = registerLambda),
+                pushHandler = FakePushHandler(handleInvalidResult = { _, _ -> }),
+                firebasePushKeys = firebasePushKeys,
+                clock = clock,
+            )
+            val message = RemoteMessage(Bundle().apply { putString("c", GatewayMessages.EVENT.drop(4)) })
+
+            repeat(2) { vectorFirebaseMessagingService.onMessageReceived(message) }
+            advanceUntilIdle()
+            registerLambda.assertions().isCalledOnce().with(value("anInstallationId"))
+
+            clock.epochMillisResult += 60 * 60 * 1000 + 1
+            repeat(2) { vectorFirebaseMessagingService.onMessageReceived(message) }
+            advanceUntilIdle()
+            registerLambda.assertions().isCalledExactly(2)
+        }
     }
 
     @Test
@@ -216,13 +238,16 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
         firebaseNewInstallationIdHandler: FirebaseNewInstallationIdHandler = FakeFirebaseNewInstallationIdHandler(),
         pushHandler: PushHandler = FakePushHandler(),
         pushHandlingWakeLock: FakeFetchPushForegroundServiceManager = FakeFetchPushForegroundServiceManager(),
+        firebasePushKeys: FirebasePushKeys = FakeFirebasePushKeys(),
+        clock: SystemClock = FakeSystemClock(),
     ): VectorFirebaseMessagingService {
         return VectorFirebaseMessagingService().apply {
             this.firebaseNewInstallationIdHandler = firebaseNewInstallationIdHandler
-            this.pushParser = FirebasePushParser()
+            this.pushParser = FirebasePushParser(firebasePushKeys)
             this.pushHandler = pushHandler
             this.coroutineScope = this@createVectorFirebaseMessagingService
             this.fetchPushForegroundServiceManager = pushHandlingWakeLock
+            this.lostPushKeys = LostPushKeys(InMemoryFirebaseStore("anInstallationId"), firebaseNewInstallationIdHandler, clock)
         }
     }
 }

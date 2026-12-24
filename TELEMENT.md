@@ -316,6 +316,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - TL-NTF-002, TL-NTF-001: the separate notification of each thread, with its own title. A chat has one notification; the
   messages of its threads are in it, and leave it when their thread is read.
 - TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
+- TL-NTF-016: the plain push that Element's gateway sends through Firebase (`FirebasePushParser`). Telement's gateway
+  encrypts it. Deleted file: `libraries/pushproviders/firebase/…/PushDataFirebase.kt`.
 - TL-NTF-016: the way from the start's push error to the troubleshooting screen
   (`PreferencesEntryPoint.InitialTarget.NotificationTroubleshoot`). It opens the notification settings, where a push
   app can be chosen.

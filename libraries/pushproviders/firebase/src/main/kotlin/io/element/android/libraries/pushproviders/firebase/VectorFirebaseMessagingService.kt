@@ -18,6 +18,7 @@ import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.push.api.push.FetchPushForegroundServiceManager
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+import io.element.android.libraries.pushproviders.firebase.telement.LostPushKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -29,6 +30,7 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
     @Inject lateinit var pushParser: FirebasePushParser
     @Inject lateinit var pushHandler: PushHandler
     @Inject lateinit var fetchPushForegroundServiceManager: FetchPushForegroundServiceManager
+    @Inject lateinit var lostPushKeys: LostPushKeys
     @AppCoroutineScope
     @Inject lateinit var coroutineScope: CoroutineScope
 
@@ -61,10 +63,9 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
                     Timber.tag(loggerTag.value).w("Invalid data received from Firebase")
                     pushHandler.handleInvalid(
                         providerInfo = FirebaseConfig.NAME,
-                        data = message.data.keys.joinToString("\n") {
-                            "$it: ${message.data[it]}"
-                        },
+                        data = message.data.entries.joinToString("\n") { (key, value) -> "$key: ${value.length} characters" },
                     )
+                    lostPushKeys.replace()
                     if (isHighPriority) {
                         fetchPushForegroundServiceManager.stop()
                     }

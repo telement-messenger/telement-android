@@ -10,8 +10,10 @@ package io.element.android.libraries.pushproviders.firebase
 
 import com.google.common.truth.Truth.assertThat
 import dev.hloth.telement.libraries.pushcrypto.PushKeySet
+import dev.hloth.telement.libraries.pushcrypto.WebPushKeys
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.MatrixClientProvider
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
@@ -21,6 +23,7 @@ import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.push.test.FakePusherSubscriber
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
 import io.element.android.libraries.pushproviders.firebase.telement.FakeFirebasePushKeys
+import io.element.android.libraries.pushproviders.firebase.telement.FirebasePushKeys
 import io.element.android.libraries.pushproviders.test.telement.GatewayMessages
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
@@ -138,6 +141,31 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
             .with(value(aMatrixClient1), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet))
     }
 
+    // Telement: the sessions share the keys, so new ones made for one of them have to reach all homeservers (TL-NTF-016)
+    @Test
+    fun `new keys go to every session that uses Firebase`() = runTest {
+        val newKeys = WebPushKeys.generate()
+        val firebasePushKeys = FakeFirebasePushKeys(keys = null, makeKeys = { Result.success(newKeys) })
+        val registered = mutableMapOf<SessionId, PushKeySet>()
+        val firebaseNewTokenHandler = createDefaultFirebaseNewTokenHandler(
+            sessionStore = InMemorySessionStore(initialList = listOf(aSessionData(A_USER_ID.value), aSessionData(A_USER_ID_2.value))),
+            matrixClientProvider = FakeMatrixClientProvider { Result.success(FakeMatrixClient(it)) },
+            userPushStoreFactory = FakeUserPushStoreFactory { FakeUserPushStore(pushProviderName = FirebaseConfig.NAME) },
+            pusherSubscriber = FakePusherSubscriber(
+                registerPusherResult = { client, _, _, keys ->
+                    registered[client.sessionId] = keys
+                    Result.success(Unit)
+                },
+            ),
+            firebasePushKeys = firebasePushKeys,
+        )
+
+        firebasePushKeys.getOrCreate()
+        firebaseNewTokenHandler.handle("aToken")
+
+        assertThat(registered).containsExactly(A_USER_ID, newKeys.publicKeySet, A_USER_ID_2, newKeys.publicKeySet)
+    }
+
     private fun createDefaultFirebaseNewTokenHandler(
         pusherSubscriber: PusherSubscriber = FakePusherSubscriber(),
         sessionStore: SessionStore = InMemorySessionStore(),
@@ -145,6 +173,7 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         matrixClientProvider: MatrixClientProvider = FakeMatrixClientProvider(),
         firebaseStore: FirebaseStore = InMemoryFirebaseStore(),
         firebaseGatewayProvider: FirebaseGatewayProvider = FakeFirebaseGatewayProvider(),
+        firebasePushKeys: FirebasePushKeys = FakeFirebasePushKeys(),
     ): FirebaseNewInstallationIdHandler {
         return DefaultFirebaseNewInstallationIdHandler(
             pusherSubscriber = pusherSubscriber,
@@ -153,7 +182,7 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
             matrixClientProvider = matrixClientProvider,
             firebaseStore = firebaseStore,
             firebaseGatewayProvider = firebaseGatewayProvider,
-            firebasePushKeys = FakeFirebasePushKeys(), // Telement: Google can't read the pushes (TL-NTF-016)
+            firebasePushKeys = firebasePushKeys,
         )
     }
 }

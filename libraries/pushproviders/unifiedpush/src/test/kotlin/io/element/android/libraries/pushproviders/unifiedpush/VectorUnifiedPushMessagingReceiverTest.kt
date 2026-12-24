@@ -25,6 +25,7 @@ import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushproviders.test.aPushKeySet
+import io.element.android.libraries.pushproviders.test.telement.GatewayMessages
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
 import io.element.android.libraries.pushproviders.unifiedpush.telement.FakeUnifiedPushKeys
@@ -200,9 +201,32 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
                 handleInvalidResult = handleInvalidResult,
             ),
         )
-        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage(""), A_SECRET)
+        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage("secret"), A_SECRET)
         advanceUntilIdle()
+        handleInvalidResult.assertions().isCalledOnce().with(value(UnifiedPushConfig.NAME + " - " + A_SECRET), value("6 bytes, decrypted: false"))
+    }
+
+    @Test
+    fun `onMessage decrypted invokes the push handler of its own session only`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val message = aPushMessage(
+            data = checkNotNull(GatewayMessages.phone().decrypt(GatewayMessages.decode(GatewayMessages.EVENT))).decodeToString(),
+            decrypted = true,
+        )
+        val handleResult = lambdaRecorder<PushData, String, Boolean> { _, _ -> true }
+        val handleInvalidResult = lambdaRecorder<String, String, Unit> { _, _ -> }
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            pushHandler = FakePushHandler(handleResult = handleResult, handleInvalidResult = handleInvalidResult),
+        )
+        vectorUnifiedPushMessagingReceiver.onMessage(context, message, A_SECRET)
+        advanceUntilIdle()
+        handleResult.assertions().isNeverCalled()
         handleInvalidResult.assertions().isCalledOnce()
+
+        vectorUnifiedPushMessagingReceiver.onMessage(context, message, GatewayMessages.CLIENT_SECRET)
+        advanceUntilIdle()
+        val pushData = PushData(eventId = AN_EVENT_ID, roomId = A_ROOM_ID, unread = 3, clientSecret = GatewayMessages.CLIENT_SECRET)
+        handleResult.assertions().isCalledOnce().with(value(pushData), value(UnifiedPushConfig.NAME + " - " + GatewayMessages.CLIENT_SECRET))
     }
 
     @Test
@@ -369,7 +393,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
 
 private fun aPushMessage(
     data: String = UnifiedPushParserTest.UNIFIED_PUSH_DATA,
-    decrypted: Boolean = true,
+    decrypted: Boolean = false,
 ) = PushMessage(
     content = data.toByteArray(),
     decrypted = decrypted,

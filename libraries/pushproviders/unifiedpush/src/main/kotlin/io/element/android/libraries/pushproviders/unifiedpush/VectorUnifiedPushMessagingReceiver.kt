@@ -72,12 +72,12 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
 
         Timber.tag(loggerTag.value).d("New message, decrypted: ${message.decrypted}")
         coroutineScope.launch {
-            when (val push = pushParser.parse(message.content, instance)) {
+            when (val push = pushParser.parse(message, instance)) {
                 null -> {
                     Timber.tag(loggerTag.value).w("Invalid data received from UnifiedPush")
                     pushHandler.handleInvalid(
                         providerInfo = "${UnifiedPushConfig.NAME} - $instance",
-                        data = String(message.content),
+                        data = "${message.content.size} bytes, decrypted: ${message.decrypted}",
                     )
                     fetchPushForegroundServiceManager.stop()
                 }

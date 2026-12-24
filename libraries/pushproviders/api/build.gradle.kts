@@ -14,6 +14,7 @@ android {
 }
 
 dependencies {
+    implementation(projects.libraries.core)
     implementation(projects.libraries.matrix.api)
     // Telement: what the user can do about a push app that can't be set up (TL-NTF-016)
     implementation(projects.telement.libraries.uiStrings)
