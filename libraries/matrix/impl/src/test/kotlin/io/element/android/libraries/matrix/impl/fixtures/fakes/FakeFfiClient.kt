@@ -26,6 +26,8 @@ import org.matrix.rustcomponents.sdk.HomeserverCapabilities
 import org.matrix.rustcomponents.sdk.HomeserverLoginDetails
 import org.matrix.rustcomponents.sdk.IgnoredUsersListener
 import org.matrix.rustcomponents.sdk.LoginWithQrCodeHandler
+import org.matrix.rustcomponents.sdk.MediaPreviewConfig
+import org.matrix.rustcomponents.sdk.MediaPreviewConfigListener
 import org.matrix.rustcomponents.sdk.MediaSource
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.NotificationClient
@@ -89,6 +91,8 @@ class FakeFfiClient(
     private val markAllRoomsAsReadResult: () -> Unit = { lambdaError() },
     private val totalUnreadNotifications: ULong = 0uL, // The total that image pack rooms count toward (TL-NTF-002)
     private val sessionResult: () -> Session = { session }, // Changes when the SDK refreshes the token (TL-DAT-013)
+    private val subscribeToMediaPreviewConfigResult: (MediaPreviewConfigListener) -> Unit = {},
+    private val fetchMediaPreviewConfigResult: () -> MediaPreviewConfig? = { lambdaError() },
 ) : Client(NoHandle) {
     override fun userId(): String = userId
     override fun deviceId(): String = deviceId
@@ -188,6 +192,13 @@ class FakeFfiClient(
 
     override suspend fun setAccountData(eventType: String, content: String) = simulateLongTask {
         setAccountDataResult(eventType, content)
+    }
+
+    override suspend fun fetchMediaPreviewConfig(): MediaPreviewConfig? = simulateLongTask { fetchMediaPreviewConfigResult() }
+
+    override suspend fun subscribeToMediaPreviewConfig(listener: MediaPreviewConfigListener): TaskHandle {
+        subscribeToMediaPreviewConfigResult(listener)
+        return FakeFfiTaskHandle()
     }
 
     override suspend fun contentScanner(): ContentScanner = simulateLongTask {

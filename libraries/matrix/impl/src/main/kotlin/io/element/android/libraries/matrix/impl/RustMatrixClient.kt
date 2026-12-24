@@ -325,6 +325,7 @@ class RustMatrixClient(
         sessionCoroutineScope = sessionCoroutineScope,
         innerClient = innerClient,
         sessionDispatcher = sessionDispatcher,
+        fetchAccountData = ::fetchAccountData,
     )
 
     // The account data as the homeserver has it, which the SDK's bindings don't give (TL-DAT-013)

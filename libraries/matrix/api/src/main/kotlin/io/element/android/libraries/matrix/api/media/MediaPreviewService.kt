@@ -24,8 +24,10 @@ interface MediaPreviewService {
     /**
      * Will emit the media preview config known by the client.
      * This will emit a new value when received from sync.
+     *
+     * Until the client has read it, its value hides everything, as what the user chose to hide mustn't show for a moment.
      */
-    val mediaPreviewConfigFlow: StateFlow<MediaPreviewConfig>
+    val mediaPreviewConfigFlow: StateFlow<MediaPreviewConfig> // Telement: hides everything at first (TL-MED-009)
 
     /**
      * Set the media preview display policy. This will update the value on the server and update the local value when successful.

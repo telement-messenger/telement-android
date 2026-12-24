@@ -84,6 +84,12 @@ object WireKeys {
      */
     const val LOCAL_NOTIFICATION_SETTINGS_PREFIX = "org.matrix.msc3890.local_notification_settings."
 
+    /** MSC4278's stable account data on which media and invite avatars show, for the account or a room, read first (TL-MED-009). */
+    const val MEDIA_PREVIEW_CONFIG_STABLE = "m.media_preview_config"
+
+    /** MSC4278's unstable name for it, the only one that Element, and so Desktop, reads and writes (TL-MED-009). */
+    const val MEDIA_PREVIEW_CONFIG_UNSTABLE = "io.element.msc4278.media_preview_config"
+
     /** The emoji history in the account data (spec v1.18), the only one Telement writes (TL-DAT-017). */
     const val RECENT_EMOJI = "m.recent_emoji"
 
