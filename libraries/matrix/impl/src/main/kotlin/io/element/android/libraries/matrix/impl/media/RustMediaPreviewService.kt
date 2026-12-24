@@ -57,12 +57,6 @@ class RustMediaPreviewService(
         )
             .stateIn(sessionCoroutineScope, started = SharingStarted.Lazily, initialValue = HIDDEN_UNTIL_KNOWN)
 
-    override suspend fun fetchMediaPreviewConfig(): Result<MediaPreviewConfig?> = withContext(sessionDispatcher) {
-        runCatchingExceptions {
-            innerClient.fetchMediaPreviewConfig()?.into()
-        }
-    }
-
     override suspend fun setMediaPreviewValue(mediaPreviewValue: MediaPreviewValue): Result<Unit> {
         return write { MediaPreviewContent.withMediaPreviews(it, mediaPreviewValue.wireValue) }
     }
@@ -141,13 +135,6 @@ private fun JsonObject?.toConfig(): MediaPreviewConfig {
     return MediaPreviewConfig(
         mediaPreviewValue = mediaPreviewValueOf(MediaPreviewContent.mediaPreviews(this)) ?: MediaPreviewValue.DEFAULT,
         hideInviteAvatar = MediaPreviewContent.hidesInviteAvatars(this),
-    )
-}
-
-private fun RustMediaPreviewConfig.into(): MediaPreviewConfig {
-    return MediaPreviewConfig(
-        mediaPreviewValue = mediaPreviews.into(),
-        hideInviteAvatar = inviteAvatars == InviteAvatars.OFF
     )
 }
 

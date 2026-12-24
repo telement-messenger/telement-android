@@ -8,7 +8,6 @@
 
 package io.element.android.libraries.preferences.api.store
 
-import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import kotlinx.coroutines.flow.Flow
@@ -67,30 +66,6 @@ interface AppPreferencesStore {
 
     /** The minimum distance in metres between two live location updates; defaults to 10. */
     fun getLiveLocationMinimumDistanceInMetersUpdateFlow(): Flow<Int>
-
-    /**
-     * Only used to clear the local value once it has been migrated to the server.
-     *
-     * @param hide the local setting, or `null` to erase it.
-     */
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    suspend fun setHideInviteAvatars(hide: Boolean?)
-
-    /** The local setting to migrate to the server, or `null` once there is nothing left to migrate. */
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    fun getHideInviteAvatarsFlow(): Flow<Boolean?>
-
-    /**
-     * Only used to clear the local value once it has been migrated to the server.
-     *
-     * @param mediaPreviewValue the local setting, or `null` to erase it.
-     */
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    suspend fun setTimelineMediaPreviewValue(mediaPreviewValue: MediaPreviewValue?)
-
-    /** The local setting to migrate to the server, or `null` once there is nothing left to migrate. */
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    fun getTimelineMediaPreviewValueFlow(): Flow<MediaPreviewValue?>
 
     /**
      * @param logLevel how verbose the SDK and app logs should be.

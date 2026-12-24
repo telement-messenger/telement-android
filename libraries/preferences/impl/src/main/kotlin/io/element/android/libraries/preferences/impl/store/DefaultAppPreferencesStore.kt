@@ -17,7 +17,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.core.meta.BuildType
-import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -34,9 +33,7 @@ private val developerModeKey = booleanPreferencesKey("developerMode")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
 private val messageTextSizeKey = intPreferencesKey("messageTextSize")
-private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
-private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
 private val liveLocationMinimumDistanceUpdateKey = intPreferencesKey("liveLocationMinimumDistanceUpdate")
 private val logLevelKey = stringPreferencesKey("logLevel")
 private val traceLogPacksKey = stringPreferencesKey("traceLogPacks")
@@ -134,42 +131,6 @@ class DefaultAppPreferencesStore(
     override fun getLiveLocationMinimumDistanceInMetersUpdateFlow(): Flow<Int> {
         return store.data.map { prefs ->
             prefs[liveLocationMinimumDistanceUpdateKey] ?: 10
-        }
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override fun getHideInviteAvatarsFlow(): Flow<Boolean?> {
-        return store.data.map { prefs ->
-            prefs[hideInviteAvatarsKey]
-        }
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override suspend fun setHideInviteAvatars(hide: Boolean?) {
-        store.edit { prefs ->
-            if (hide != null) {
-                prefs[hideInviteAvatarsKey] = hide
-            } else {
-                prefs.remove(hideInviteAvatarsKey)
-            }
-        }
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override suspend fun setTimelineMediaPreviewValue(mediaPreviewValue: MediaPreviewValue?) {
-        store.edit { prefs ->
-            if (mediaPreviewValue != null) {
-                prefs[timelineMediaPreviewValueKey] = mediaPreviewValue.name
-            } else {
-                prefs.remove(timelineMediaPreviewValueKey)
-            }
-        }
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override fun getTimelineMediaPreviewValueFlow(): Flow<MediaPreviewValue?> {
-        return store.data.map { prefs ->
-            prefs[timelineMediaPreviewValueKey]?.let { MediaPreviewValue.valueOf(it) }
         }
     }
 

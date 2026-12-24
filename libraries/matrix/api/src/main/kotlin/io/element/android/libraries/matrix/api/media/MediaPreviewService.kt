@@ -17,11 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface MediaPreviewService {
     /**
-     * Will fetch the media preview config from the server.
-     */
-    suspend fun fetchMediaPreviewConfig(): Result<MediaPreviewConfig?>
-
-    /**
      * Will emit the media preview config known by the client.
      * This will emit a new value when received from sync.
      *

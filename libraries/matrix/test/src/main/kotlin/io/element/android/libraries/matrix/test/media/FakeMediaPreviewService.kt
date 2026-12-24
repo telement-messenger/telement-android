@@ -18,16 +18,11 @@ import kotlinx.coroutines.flow.StateFlow
 
 class FakeMediaPreviewService(
     override val mediaPreviewConfigFlow: StateFlow<MediaPreviewConfig> = MutableStateFlow(MediaPreviewConfig.DEFAULT),
-    private val fetchMediaPreviewConfigResult: () -> Result<MediaPreviewConfig?> = { lambdaError() },
     // Telement: what notifications go by (TL-MED-009)
     private val getStoredMediaPreviewConfigResult: () -> Result<MediaPreviewConfig> = { Result.success(mediaPreviewConfigFlow.value) },
     private val setMediaPreviewValueResult: (MediaPreviewValue) -> Result<Unit> = { lambdaError() },
     private val setHideInviteAvatarsResult: (Boolean) -> Result<Unit> = { lambdaError() },
 ) : MediaPreviewService {
-    override suspend fun fetchMediaPreviewConfig(): Result<MediaPreviewConfig?> = simulateLongTask {
-        fetchMediaPreviewConfigResult()
-    }
-
     override suspend fun getStoredMediaPreviewConfig(): Result<MediaPreviewConfig> = getStoredMediaPreviewConfigResult()
 
     override suspend fun setMediaPreviewValue(mediaPreviewValue: MediaPreviewValue): Result<Unit> = simulateLongTask {

@@ -8,7 +8,6 @@
 
 package io.element.android.libraries.preferences.test
 
-import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -24,8 +23,6 @@ class InMemoryAppPreferencesStore(
     isDeveloperModeEnabled: Boolean = false,
     isOtherAccountsExpanded: Boolean = true,
     customElementCallBaseUrl: String? = null,
-    hideInviteAvatars: Boolean? = null,
-    timelineMediaPreviewValue: MediaPreviewValue? = null,
     theme: String? = null,
     messageTextSize: Int = MessageTextSize.DEFAULT,
     liveLocationMinimumDistanceUpdate: Int = 10,
@@ -48,8 +45,6 @@ class InMemoryAppPreferencesStore(
     private val logLevel = MutableStateFlow(logLevel)
     private val tracingLogPacks = MutableStateFlow(traceLogPacks)
     private val homeserverHistory = MutableStateFlow(homeserverHistory)
-    private val hideInviteAvatars = MutableStateFlow(hideInviteAvatars)
-    private val timelineMediaPreviewValue = MutableStateFlow(timelineMediaPreviewValue)
     private val messageSound = MutableStateFlow(messageSound)
     private val messageSoundChannelVersion = MutableStateFlow(messageSoundChannelVersion)
     private val messageSoundDisplayName = MutableStateFlow(messageSoundDisplayName)
@@ -103,26 +98,6 @@ class InMemoryAppPreferencesStore(
 
     override fun getLiveLocationMinimumDistanceInMetersUpdateFlow(): Flow<Int> {
         return liveLocationMinimumDistanceUpdate
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override fun getHideInviteAvatarsFlow(): Flow<Boolean?> {
-        return hideInviteAvatars
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override fun getTimelineMediaPreviewValueFlow(): Flow<MediaPreviewValue?> {
-        return timelineMediaPreviewValue
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override suspend fun setHideInviteAvatars(hide: Boolean?) {
-        hideInviteAvatars.value = hide
-    }
-
-    @Deprecated("Use MediaPreviewService instead. Kept only for migration.")
-    override suspend fun setTimelineMediaPreviewValue(mediaPreviewValue: MediaPreviewValue?) {
-        timelineMediaPreviewValue.value = mediaPreviewValue
     }
 
     override suspend fun setTracingLogLevel(logLevel: LogLevel) {
