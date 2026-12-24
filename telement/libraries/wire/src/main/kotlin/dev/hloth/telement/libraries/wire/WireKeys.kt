@@ -108,7 +108,10 @@ object WireKeys {
     /** MSC2545's name for it, the only one Cinny knows (TL-DAT-002). */
     const val IMAGE_PACK_ROOMS_UNSTABLE = "im.ponies.emote_rooms"
 
-    /** MSC4377's position of such a pack, a text that is compared as text (TL-DAT-002). */
+    /** The account data with one personal pack, from before the spec, read only (TL-STK-003). */
+    const val USER_IMAGE_PACK_LEGACY = "im.ponies.user_emotes"
+
+    /** MSC4377's position of a pack that is on for every room, a text that is compared as text (TL-DAT-002). */
     const val PACK_ORDER = "com.enovale.msc4377.order"
 
     /** MSC4389's position of an image in its pack (TL-DAT-001). */

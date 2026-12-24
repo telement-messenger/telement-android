@@ -228,6 +228,9 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   (TL-MED-009). Everything that draws, loads or announces media asks it.
 - `:telement:libraries:pushcrypto` holds the keys that pushes are encrypted to and reads what Telement's push gateway
   writes (TL-NTF-016), with no Matrix code. UnifiedPush's library decrypts its own pushes; these keys are for Firebase.
+- `:telement:libraries:stickers` reads the sticker packs the user can send from (TL-STK-003). No screen shows them until
+  Milestone 5, so for now only its tests use `ImagePackRepository`. It is here already because Milestone 2 makes the
+  data formats match Desktop's.
 - `:telement:libraries:webmsticker` reads WebM stickers and plays them as a Coil decoder (TL-STK-013). Only a sticker's
   own request sets it, so that other pictures never take the phone's video decoders.
 - `:telement:libraries:wire` holds the names Telement reads and writes on the wire beyond Element's
@@ -686,6 +689,16 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   shown already keeps its picture when media get hidden.
 - Hidden media show Element X's dark box with a Show button (TL-MED-009). The gray placeholder that names what it hides,
   `Show image` and so on, comes with Milestones 3 and 4.
+- Which sticker packs are on for every room, and the legacy personal pack, change here within half a minute when another
+  device changes them, or when the app returns to the foreground (TL-STK-003), as the Rust SDK's bindings don't tell
+  when such account data changes. Packs that a room has only under MSC2545's name `im.ponies.room_emotes`, as Cinny,
+  FluffyChat and Nheko write them, are missing: the Rust SDK never asks the homeserver for them.
+- A sticker pack that was redacted, not deleted with empty content as apps do, stays until the packs are opened again,
+  and for good when the redaction came while the app was away and other messages followed (TL-STK-003), as to the Rust
+  SDK a redaction isn't a change of the room's state.
+- Of the packs in an open room and in each of its spaces only the first 4 MB are read, about 70 full packs, and of the
+  spaces a room names as its canonical ones only 20 are looked at (TL-STK-003). Others write those, and any number of
+  them would use up the phone's memory. The user's own packs and those that are on for every room have no limit.
 - WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:
   the look, the speed and the behavior of the phones' own decoders are unchecked. `MediaCodecVp9DecoderTest` in
   `:telement:libraries:webmsticker` checks the decoders of a connected phone and is run by hand.

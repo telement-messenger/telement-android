@@ -37,8 +37,11 @@ Priority: P0
 - Raw state through `Room::state_events()` (`content_json`) works only for types in sliding sync's `required_state`: the
   room list asks for `m.room.image_pack` but not `im.ponies.room_emotes`, and no FFI setting adds types. Ports need an
   SDK change (or a `/state` request) to read the unstable copies.
-- Write one pack reader with Telement's rules (a Rust module in the SDK fork, or ports of `parseImagePack.ts` and
-  `ImagePackStore.ts`) and test it against the desktop tests' fixtures.
+- Android has ports of `parseImagePack.ts` and `enabledPacks.ts` in `:telement:libraries:wire` (`ImagePackContent`,
+  `EnabledPacks`), and of `ImagePackStore.ts` in `:telement:libraries:stickers`. `BaseRoom.rawStateEvents` gives the
+  packs' raw state. Each reader opens the rooms it needs and closes them when nobody listens any more, so collect only
+  while packs show. Room IDs in the account data and state keys can be anything, and `RoomId` crashes debug builds on
+  invalid ones: check them with `MatrixPatterns.isRoomId`.
 - Element X iOS lists the room's packs (#6567) but leaves out empty packs and packs disabled elsewhere "until the SDK
   exposes the full list". FluffyChat's matrix-dart-sdk reads `im.ponies.room_emotes` but not `m.image_pack.rooms`, by a
   code search research.md calls incomplete.
