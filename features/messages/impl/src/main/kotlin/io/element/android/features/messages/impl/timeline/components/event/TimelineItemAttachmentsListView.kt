@@ -40,13 +40,17 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.timeline.model.event.AttachmentItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
+import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemAttachmentsContent
+import io.element.android.features.messages.impl.timeline.model.event.anAttachmentItem
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeAudio
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeImage
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeVideo
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.ButtonSize
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
@@ -62,6 +66,8 @@ import kotlin.math.max
 fun TimelineItemAttachmentsListView(
     eventId: EventId?,
     content: TimelineItemAttachmentsContent,
+    hideMediaContent: Boolean,
+    onShowContentClick: () -> Unit,
     onGalleryItemClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -126,6 +132,7 @@ fun TimelineItemAttachmentsListView(
                     ContentValidationValue.Valid -> {
                         AttachmentListItem(
                             attachment = attachment,
+                            hideThumbnail = hideMediaContent,
                             onClick = { onGalleryItemClick(index) },
                         )
                     }
@@ -140,6 +147,14 @@ fun TimelineItemAttachmentsListView(
                     )
                 }
             }
+        }
+        // Telement: one Show for all of its thumbnails (TL-MED-009)
+        if (hideMediaContent && content.hasPreviews) {
+            TextButton(
+                text = stringResource(CommonStrings.action_show),
+                onClick = onShowContentClick,
+                size = ButtonSize.Small,
+            )
         }
     }
 }
@@ -171,6 +186,7 @@ private fun validationStateForAttachment(
 @Composable
 private fun AttachmentListItem(
     attachment: AttachmentItem,
+    hideThumbnail: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -191,7 +207,7 @@ private fun AttachmentListItem(
                 .background(ElementTheme.colors.bgCanvasDefault),
             contentAlignment = Alignment.Center,
         ) {
-            if (attachment.thumbnailSource != null) {
+            if (attachment.thumbnailSource != null && !hideThumbnail) {
                 val isVideo = attachment.mimeType.isMimeTypeVideo()
                 AsyncImage(
                     model = MediaRequestData(
@@ -270,6 +286,25 @@ internal fun TimelineItemAttachmentsListViewPreview(
     TimelineItemAttachmentsListView(
         eventId = EventId("\$eventId"),
         content = content,
+        hideMediaContent = false,
+        onShowContentClick = {},
+        onGalleryItemClick = {},
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun TimelineItemAttachmentsListViewHideMediaContentPreview() = ElementPreview {
+    TimelineItemAttachmentsListView(
+        eventId = null,
+        content = aTimelineItemAttachmentsContent(
+            attachments = listOf(
+                anAttachmentItem(filename = "photo.jpg", fileExtension = "jpg", hasThumbnail = true),
+                anAttachmentItem(filename = "document.pdf", fileExtension = "pdf"),
+            ),
+        ),
+        hideMediaContent = true,
+        onShowContentClick = {},
         onGalleryItemClick = {},
     )
 }

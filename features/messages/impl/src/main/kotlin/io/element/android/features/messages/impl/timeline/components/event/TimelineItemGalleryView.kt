@@ -40,6 +40,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.timeline.model.event.GalleryItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemGalleryContent
+import io.element.android.features.messages.impl.timeline.protection.ProtectedView
 import io.element.android.libraries.designsystem.components.blurhash.blurHashBackground
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -64,10 +65,19 @@ private val THREE_IMAGE_ROW_HEIGHT = 85.dp
 fun TimelineItemGalleryView(
     eventId: EventId?,
     content: TimelineItemGalleryContent,
+    hideMediaContent: Boolean,
+    onShowContentClick: () -> Unit,
     onGalleryItemClick: (Int) -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    // Telement: hidden like a picture, all of it behind one Show (TL-MED-009)
+    if (hideMediaContent) {
+        Box(modifier = modifier.size(GALLERY_WIDTH).clip(RoundedCornerShape(GROUP_CORNER_RADIUS))) {
+            ProtectedView(hideContent = true, onShowClick = onShowContentClick, content = {})
+        }
+        return
+    }
     val totalItems = content.items.size
     val showOverflow = totalItems > MAX_TILES
     val overflowCount = totalItems - MAX_TILES
@@ -395,6 +405,21 @@ internal fun TimelineItemGalleryViewPreview(
     TimelineItemGalleryView(
         eventId = null,
         content = content,
+        hideMediaContent = false,
+        onShowContentClick = {},
+        onGalleryItemClick = {},
+        onLongClick = {},
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun TimelineItemGalleryViewHideMediaContentPreview() = ElementPreview {
+    TimelineItemGalleryView(
+        eventId = null,
+        content = aTimelineItemGalleryContent(),
+        hideMediaContent = true,
+        onShowContentClick = {},
         onGalleryItemClick = {},
         onLongClick = {},
     )

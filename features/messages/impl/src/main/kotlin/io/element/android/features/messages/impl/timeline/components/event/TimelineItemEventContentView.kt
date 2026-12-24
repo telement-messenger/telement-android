@@ -90,7 +90,7 @@ fun TimelineItemEventContentView(
         timelineProtectionState.hideMediaContent(eventId, isMine)
     }
 
-    val onShowContentClick = remember(timelineProtectionState.eventSink) {
+    val onShowContentClick = remember(eventId, timelineProtectionState.eventSink) {
         {
             timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(eventId))
         }
@@ -196,12 +196,16 @@ fun TimelineItemEventContentView(
                 is TimelineItemGalleryContent -> TimelineItemGalleryView(
                     eventId = eventId,
                     content = content,
+                    hideMediaContent = hideMediaContent,
+                    onShowContentClick = onShowContentClick,
                     onGalleryItemClick = { index -> onGalleryItemClick(index) },
                     onLongClick = onLongClick,
                 )
                 is TimelineItemAttachmentsContent -> TimelineItemAttachmentsListView(
                     eventId = eventId,
                     content = content,
+                    hideMediaContent = hideMediaContent,
+                    onShowContentClick = onShowContentClick,
                     onGalleryItemClick = { index -> onGalleryItemClick(index) },
                 )
                 is TimelineItemFileContent -> {

@@ -12,15 +12,20 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.timeline.TimelineView
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
 import io.element.android.features.messages.impl.timeline.aTimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineState
+import io.element.android.features.messages.impl.timeline.components.event.aGalleryItem
+import io.element.android.features.messages.impl.timeline.components.event.aTimelineItemGalleryContent
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
+import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemAttachmentsContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
+import io.element.android.features.messages.impl.timeline.model.event.anAttachmentItem
 import io.element.android.features.messages.impl.timeline.protection.ProtectionState
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
@@ -36,6 +41,7 @@ import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EventsRecorder
+import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import kotlinx.collections.immutable.persistentListOf
@@ -43,6 +49,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
 
 private const val A_PICTURE = "mxc://example.org/picture"
+private const val ANOTHER_PICTURE = "mxc://example.org/another"
 private const val A_QUOTED_PICTURE = "mxc://example.org/quoted"
 
 /** What a chat shows and loads while the room's or the account's choice hides media (TL-MED-009). */
@@ -84,6 +91,52 @@ class HiddenMediaTest : RobolectricTest() {
         setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, isMine = true, inReplyTo = aQuotedPicture(senderId = A_USER_ID_2)))
         assertThat(requestedMedia.urls).isEmpty()
     }
+
+    @Test
+    fun `a gallery is behind one Show, which reveals all of it`() = runAndroidComposeUiTest<ComponentActivity> {
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, content = aGallery()))
+        assertShowButtons(1)
+        assertThat(requestedMedia.urls).isEmpty()
+
+        clickOn(CommonStrings.action_show)
+        events.assertSingle(TimelineProtectionEvent.ShowContent(AN_EVENT_ID))
+    }
+
+    @Test
+    fun `the user's own gallery shows`() = runAndroidComposeUiTest<ComponentActivity> {
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, isMine = true, content = aGallery()))
+        assertShowButtons(0)
+        assertThat(requestedMedia.urls).containsAtLeast(A_PICTURE, ANOTHER_PICTURE)
+    }
+
+    @Test
+    fun `a list of attachments keeps its names and has one Show for its thumbnails`() = runAndroidComposeUiTest<ComponentActivity> {
+        val content = aTimelineItemAttachmentsContent(
+            attachments = listOf(
+                anAttachmentItem(filename = "a.jpg", mimeType = "image/jpeg", thumbnailSource = MediaSource(A_PICTURE)),
+                anAttachmentItem(filename = "b.jpg", mimeType = "image/jpeg", thumbnailSource = MediaSource(ANOTHER_PICTURE)),
+                anAttachmentItem(filename = "c.pdf"),
+            ),
+        )
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, content = content))
+        assertShowButtons(1)
+        onNodeWithText("a.jpg").assertExists()
+        onNodeWithText("c.pdf").assertExists()
+        assertThat(requestedMedia.urls).isEmpty()
+
+        clickOn(CommonStrings.action_show)
+        events.assertSingle(TimelineProtectionEvent.ShowContent(AN_EVENT_ID))
+    }
+
+    @Test
+    fun `a list of attachments without thumbnails has nothing to show`() = runAndroidComposeUiTest<ComponentActivity> {
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, content = aTimelineItemAttachmentsContent()))
+        assertShowButtons(0)
+    }
+
+    private fun aGallery(): TimelineItemEventContent = aTimelineItemGalleryContent(
+        items = listOf(A_PICTURE, ANOTHER_PICTURE).map { aGalleryItem(mediaSource = MediaSource(it)) },
+    )
 
     private fun aPicture(): TimelineItemEventContent = aTimelineItemImageContent().copy(mediaSource = MediaSource(A_PICTURE))
 
