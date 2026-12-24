@@ -18,6 +18,7 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.PushHistoryService
 import io.element.android.libraries.push.impl.history.onDiagnosticPush
 import io.element.android.libraries.push.impl.history.onInvalidPushReceived
+import io.element.android.libraries.push.impl.history.onSuccess
 import io.element.android.libraries.push.impl.history.onUnableToRetrieveSession
 import io.element.android.libraries.push.impl.notifications.NotificationResultProcessor
 import io.element.android.libraries.push.impl.telement.ClearReadNotificationsScheduler
@@ -127,6 +128,19 @@ class DefaultPushHandler(
                 return false
             }
 
+            // The homeserver sends a push again when it hears of an error, though this device may have got it
+            if (pushHistoryService.isFetched(userId, pushData.eventId)) {
+                Timber.tag(loggerTag.value).d("Ignoring another push for ${pushData.eventId}")
+                pushHistoryService.onSuccess(
+                    providerInfo = providerInfo,
+                    eventId = pushData.eventId,
+                    roomId = pushData.roomId,
+                    sessionId = userId,
+                    comment = "The same push came before",
+                )
+                return false
+            }
+
             val pushRequest = PushRequest(
                 pushDate = systemClock.epochMillis(),
                 providerInfo = providerInfo,
@@ -170,7 +184,8 @@ enum class PushRequestStatus(val value: Long) {
     SUCCESS(1),
 
     /**
-     * Fetching the event for the [PushRequest] failed with an unrecoverable error, and it won't be retried.
+     * Fetching the event for the [PushRequest] failed with an unrecoverable error, or the event couldn't be decrypted, and it won't be retried
+     * unless the same push comes again.
      */
     FAILED(2),
 }

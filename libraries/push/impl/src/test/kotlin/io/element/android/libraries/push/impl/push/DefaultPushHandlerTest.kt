@@ -11,6 +11,7 @@
 package io.element.android.libraries.push.impl.push
 
 import app.cash.turbine.test
+import com.google.common.truth.Truth.assertThat
 import io.element.android.features.networkmonitor.test.FakeNetworkMonitor
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.meta.BuildMeta
@@ -112,6 +113,33 @@ class DefaultPushHandlerTest : RobolectricTest() {
 
         incrementPushCounterResult.assertions()
             .isCalledOnce()
+    }
+
+    @Test
+    fun `a push that comes again after its event was fetched is ignored`() = runTest {
+        val onPushReceivedResult = lambdaRecorder<String, EventId?, RoomId?, SessionId?, Boolean, Boolean, String?, Unit> { _, _, _, _, _, _, _ -> }
+        // The default work manager and the default store of requests fail the test when they are asked to fetch the event again
+        val defaultPushHandler = createDefaultPushHandler(
+            pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { A_USER_ID }),
+            incrementPushCounterResult = {},
+            pushHistoryService = FakePushHistoryService(
+                onPushReceivedResult = onPushReceivedResult,
+                isFetched = { sessionId, eventId -> sessionId == A_USER_ID && eventId == AN_EVENT_ID },
+            ),
+        )
+        val pushData = PushData(eventId = AN_EVENT_ID, roomId = A_ROOM_ID, unread = 1, clientSecret = A_SECRET)
+
+        assertThat(defaultPushHandler.handle(pushData, A_PUSHER_INFO)).isFalse()
+
+        onPushReceivedResult.assertions().isCalledOnce().with(
+            value(A_PUSHER_INFO),
+            value(AN_EVENT_ID),
+            value(A_ROOM_ID),
+            value(A_USER_ID),
+            value(true),
+            value(false),
+            value("Success - The same push came before"),
+        )
     }
 
     @Test

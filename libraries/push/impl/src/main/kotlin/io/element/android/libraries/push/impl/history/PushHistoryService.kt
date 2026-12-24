@@ -47,6 +47,9 @@ interface PushHistoryService {
      */
     suspend fun getPendingPushRequests(sessionId: SessionId, since: Instant?): Result<List<PushRequest>>
 
+    /** Whether the event of a push was fetched before, for one of the newest pushes. */
+    suspend fun isFetched(sessionId: SessionId, eventId: EventId): Boolean // Telement: the same push can come twice (TL-NTF-016)
+
     /**
      * Observes the [PushRequestStatus.PENDING] push requests from the local database for a [SessionId], received after [since].
      */

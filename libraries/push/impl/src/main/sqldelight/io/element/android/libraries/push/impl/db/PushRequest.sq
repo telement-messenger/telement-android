@@ -14,6 +14,10 @@ CREATE INDEX PushRequestSessionAndStatus ON PushRequest (sessionId, status);
 selectAllPendingForSession:
 SELECT * FROM PushRequest WHERE status = 0 AND sessionId = ? AND pushDate > ? ORDER BY pushDate ASC;
 
+-- Telement: the same push can come twice (TL-NTF-016)
+selectStatus:
+SELECT status FROM PushRequest WHERE sessionId = ? AND eventId = ?;
+
 insertPushRequest:
 INSERT OR REPLACE INTO PushRequest VALUES ?;
 

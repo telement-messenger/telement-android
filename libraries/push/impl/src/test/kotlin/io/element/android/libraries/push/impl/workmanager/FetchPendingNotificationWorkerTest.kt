@@ -26,8 +26,11 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.FakePushHistoryService
 import io.element.android.libraries.push.impl.notifications.FakeNotifiableEventResolver
 import io.element.android.libraries.push.impl.notifications.FakeNotificationResultProcessor
+import io.element.android.libraries.push.impl.notifications.fixtures.aFallbackNotifiableEvent
+import io.element.android.libraries.push.impl.notifications.fixtures.aNotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.fixtures.aPushRequest
 import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEvent
+import io.element.android.libraries.push.impl.push.PushRequestStatus
 import io.element.android.libraries.push.impl.push.SyncOnNotifiableEvent
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.workmanager.api.WorkManagerRequestBuilder
@@ -50,6 +53,38 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FetchPendingNotificationWorkerTest : RobolectricTest() {
+    // Telement: a push that comes again is ignored only when the user has seen what it is for (TL-NTF-016)
+    @Test
+    fun `test - an event that couldn't be decrypted doesn't count as fetched`() = runTest {
+        val statuses = listOf(
+            aFallbackNotifiableEvent() to PushRequestStatus.FAILED,
+            aNotifiableMessageEvent() to PushRequestStatus.SUCCESS,
+        )
+        for ((event, status) in statuses) {
+            val replaced = mutableListOf<PushRequest>()
+            val worker = createWorker(
+                input = "@alice:matrix.org",
+                eventResolver = FakeNotifiableEventResolver { _, requests ->
+                    Result.success(requests.associateWith { Result.success(ResolvedPushEvent.Event(event)) })
+                },
+                pushHistoryService = FakePushHistoryService(
+                    getPendingPushRequests = { _, _ -> Result.success(listOf(aPushRequest())) },
+                    replacePushRequests = {
+                        replaced += it
+                        Result.success(Unit)
+                    },
+                    removeOldPushRequests = { Result.success(Unit) },
+                ),
+                resultProcessor = FakeNotificationResultProcessor(emit = {}),
+                pushHandlingWakeLock = FakeFetchPushForegroundServiceManager(unlock = { true }),
+            )
+
+            assertThat(worker.doWork()).isEqualTo(ListenableWorker.Result.success())
+
+            assertThat(replaced.single().status).isEqualTo(status.value)
+        }
+    }
+
     @Test
     fun `test - success`() = runTest {
         val callOrder = mutableListOf<String>()

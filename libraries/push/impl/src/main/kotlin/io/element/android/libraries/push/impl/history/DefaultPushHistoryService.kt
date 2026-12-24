@@ -17,6 +17,7 @@ import app.cash.sqldelight.coroutines.mapToList
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.core.EventId
@@ -25,6 +26,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.push.impl.PushDatabase
 import io.element.android.libraries.push.impl.db.PushHistory
 import io.element.android.libraries.push.impl.db.PushRequest
+import io.element.android.libraries.push.impl.push.PushRequestStatus
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -61,6 +63,12 @@ class DefaultPushHistoryService(
                 pushDatabase.pushRequestQueries.selectAllPendingForSession(sessionId.value, sinceTimeMillis).executeAsList()
             }
         }
+    }
+
+    // Telement: the same push can come twice (TL-NTF-016)
+    override suspend fun isFetched(sessionId: SessionId, eventId: EventId): Boolean = withContext(dispatchers.io) {
+        val status = tryOrNull { pushDatabase.pushRequestQueries.selectStatus(sessionId.value, eventId.value).executeAsOneOrNull() }
+        status == PushRequestStatus.SUCCESS.value
     }
 
     override fun getPendingPushRequestsFlow(sessionId: SessionId, since: Instant): Flow<List<PushRequest>> {

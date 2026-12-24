@@ -45,6 +45,21 @@ class DefaultPushHistoryServiceTest : RobolectricTest() {
         }
     }
 
+    // Telement: the same push can come twice (TL-NTF-016)
+    @Test
+    fun `isFetched only knows an event that was fetched for the session`() = runTest {
+        val sut = createDefaultPushHistoryService()
+        assertThat(sut.isFetched(A_SESSION_ID, AN_EVENT_ID)).isFalse()
+
+        // One that waits or that couldn't be fetched gets another try
+        for ((status, isFetched) in listOf(PushRequestStatus.PENDING to false, PushRequestStatus.FAILED to false, PushRequestStatus.SUCCESS to true)) {
+            sut.insertOrUpdatePushRequest(aPushRequest(eventId = AN_EVENT_ID, status = status))
+            assertThat(sut.isFetched(A_SESSION_ID, AN_EVENT_ID)).isEqualTo(isFetched)
+        }
+        assertThat(sut.isFetched(A_SESSION_ID_2, AN_EVENT_ID)).isFalse()
+        assertThat(sut.isFetched(A_SESSION_ID, AN_EVENT_ID_2)).isFalse()
+    }
+
     private fun TestScope.createDefaultPushHistoryService(): DefaultPushHistoryService {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         PushDatabase.Schema.create(driver)

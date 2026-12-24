@@ -31,6 +31,7 @@ class FakePushHistoryService(
     private val getPendingPushRequests: (SessionId, Instant?) -> Result<List<PushRequest>> = { _, _ -> lambdaError() },
     private val getPendingPushRequestsFlow: (SessionId, Instant) -> Flow<List<PushRequest>> = { _, _ -> lambdaError() },
     private val removeOldPushRequests: (SessionId) -> Result<Unit> = { lambdaError() },
+    private val isFetched: (SessionId, EventId) -> Boolean = { _, _ -> false }, // Telement: TL-NTF-016
 ) : PushHistoryService {
     override suspend fun onPushResult(
         providerInfo: String,
@@ -67,6 +68,8 @@ class FakePushHistoryService(
     override fun getPendingPushRequestsFlow(sessionId: SessionId, since: Instant): Flow<List<PushRequest>> {
         return getPendingPushRequestsFlow.invoke(sessionId, since)
     }
+
+    override suspend fun isFetched(sessionId: SessionId, eventId: EventId): Boolean = isFetched.invoke(sessionId, eventId)
 
     override suspend fun removeOldPushRequests(sessionId: SessionId): Result<Unit> {
         return removeOldPushRequests.invoke(sessionId)

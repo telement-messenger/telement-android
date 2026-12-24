@@ -31,6 +31,8 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.PushHistoryService
 import io.element.android.libraries.push.impl.notifications.NotifiableEventResolver
 import io.element.android.libraries.push.impl.notifications.NotificationResultProcessor
+import io.element.android.libraries.push.impl.notifications.model.FallbackNotifiableEvent
+import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEvent
 import io.element.android.libraries.push.impl.push.PushRequestStatus
 import io.element.android.libraries.push.impl.push.SyncOnNotifiableEvent
 import io.element.android.libraries.workmanager.api.di.MetroWorkerFactory
@@ -121,7 +123,14 @@ class FetchPendingNotificationsWorker(
         for (request in requests) {
             val result = results[request] ?: continue
             val status = result.fold(
-                onSuccess = { PushRequestStatus.SUCCESS },
+                onSuccess = { event ->
+                    if (event is ResolvedPushEvent.Event && event.notifiableEvent is FallbackNotifiableEvent) {
+                        // It couldn't be decrypted. The key may have come when the same push comes again (TL-NTF-016)
+                        PushRequestStatus.FAILED
+                    } else {
+                        PushRequestStatus.SUCCESS
+                    }
+                },
                 onFailure = { exception ->
                     if (exception is ClientException && exception.isNetworkError()) {
                         // Reset to pending so we can retry it later
