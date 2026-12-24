@@ -19,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import dev.hloth.telement.libraries.mediavisibility.api.MessageMediaChoiceStore
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoiceStore
+import dev.hloth.telement.libraries.mediavisibility.api.isMediaShown
 import dev.zacsweers.metro.Inject
 import io.element.android.features.home.impl.search.history.SearchHistoryResult
 import io.element.android.features.home.impl.search.history.SearchHistoryStore
@@ -61,6 +64,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -78,6 +82,8 @@ class GlobalSearchPresenter(
     private val coroutineDispatchers: CoroutineDispatchers,
     private val matrixClient: MatrixClient,
     private val searchHistoryStore: SearchHistoryStore,
+    private val roomMediaChoiceStore: RoomMediaChoiceStore,
+    private val messageMediaChoiceStore: MessageMediaChoiceStore,
 ) : Presenter<GlobalSearchState> {
     @Composable
     override fun present(): GlobalSearchState {
@@ -160,9 +166,10 @@ class GlobalSearchPresenter(
                     combine(
                         currentMessageSearch.results,
                         currentMessageSearch.paginationState,
-                    ) { results, paginationState ->
-                        Pair(results, paginationState)
-                    }.collectLatest { (results, paginationState) ->
+                        messageMediaChoiceStore.choices.filterNotNull(),
+                    ) { results, paginationState, messageChoices ->
+                        Triple(results, paginationState, messageChoices)
+                    }.collectLatest { (results, paginationState, messageChoices) ->
                         Timber.d("Message search found ${results.size} items, pagination state: $paginationState")
 
                         // This is an intermediate state, where we received a signal that the current search finished, but the results have not been
@@ -171,6 +178,8 @@ class GlobalSearchPresenter(
                             canLoadNextPage = true
                             return@collectLatest
                         }
+
+                        val accountMediaValue = matrixClient.mediaPreviewService.getStoredMediaPreviewConfig().getOrNull()?.mediaPreviewValue
 
                         // Try processing the results in parallel to speed up the processing time, since we have to wait until we get the room info for each
                         // result, which can be slow if we have a lot of results. The original order is kept by using `awaitAll()`.
@@ -186,7 +195,15 @@ class GlobalSearchPresenter(
                                 if (!result.content.isMediaContent()) {
                                     mapMessageContent(result, roomInfo, formattedTimestamp)
                                 } else {
-                                    mapMediaContent(result, roomInfo, formattedTimestamp)
+                                    // By what this device knows: a search doesn't ask the homeserver about each room (TL-MED-009)
+                                    val isMediaShown = isMediaShown(
+                                        messageChoice = messageChoices[result.eventId],
+                                        isMine = matrixClient.isMe(result.senderId),
+                                        roomChoice = roomMediaChoiceStore.lastKnown(result.roomId),
+                                        accountValue = accountMediaValue,
+                                        joinRule = roomInfo.joinRule,
+                                    )
+                                    mapMediaContent(result, roomInfo, formattedTimestamp, isMediaShown)
                                 }
                             }
                         }
@@ -369,6 +386,7 @@ class GlobalSearchPresenter(
         result: MessageSearchResult,
         roomInfo: RoomInfo,
         formattedTimestamp: String,
+        isMediaShown: Boolean,
     ): MessageSearchListItem.Media? {
         // The branch uses a guard, and only MessageContent with an attachment is relevant among the many EventContent subtypes
         @Suppress("ElseCaseInsteadOfExhaustiveWhen")
@@ -420,9 +438,9 @@ class GlobalSearchPresenter(
             extension = extension,
             caption = caption,
             formattedSize = formattedSize,
-            thumbnailSource = thumbnailSource,
+            thumbnailSource = thumbnailSource.takeIf { isMediaShown },
             thumbnailType = thumbnailType,
-            blurhash = blurhash
+            blurhash = blurhash.takeIf { isMediaShown },
         )
 
         return MessageSearchListItem.Media(

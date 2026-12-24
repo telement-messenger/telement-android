@@ -10,6 +10,10 @@
 package io.element.android.features.home.impl.search
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.api.MessageMediaChoiceStore
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoiceStore
+import dev.hloth.telement.libraries.mediavisibility.test.FakeMessageMediaChoiceStore
+import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaChoiceStore
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
 import io.element.android.features.home.impl.search.history.FakeSearchHistoryStore
 import io.element.android.features.home.impl.search.history.SearchHistoryResult
@@ -604,7 +608,7 @@ class GlobalSearchPresenterTest {
     }
 }
 
-private fun TestScope.createGlobalSearchPresenter(
+internal fun TestScope.createGlobalSearchPresenter(
     roomListService: RoomListService = FakeRoomListService(),
     messageSearchService: MessageSearchService = FakeMessageSearchService(),
     featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
@@ -615,6 +619,8 @@ private fun TestScope.createGlobalSearchPresenter(
     matrixClient: MatrixClient =
     FakeMatrixClient(searchBackfillService = FakeSearchBackfillService(startSearchBackfillLambda = { Result.success(FakeSdkPendingTask()) })),
     searchHistoryStore: SearchHistoryStore = FakeSearchHistoryStore(),
+    roomMediaChoiceStore: RoomMediaChoiceStore = FakeRoomMediaChoiceStore(),
+    messageMediaChoiceStore: MessageMediaChoiceStore = FakeMessageMediaChoiceStore(),
 ): GlobalSearchPresenter {
     return GlobalSearchPresenter(
         roomListSearchDataSourceFactory = object : RoomListSearchDataSource.Factory {
@@ -636,5 +642,7 @@ private fun TestScope.createGlobalSearchPresenter(
         coroutineDispatchers = testCoroutineDispatchers(),
         matrixClient = matrixClient,
         searchHistoryStore = searchHistoryStore,
+        roomMediaChoiceStore = roomMediaChoiceStore,
+        messageMediaChoiceStore = messageMediaChoiceStore,
     )
 }

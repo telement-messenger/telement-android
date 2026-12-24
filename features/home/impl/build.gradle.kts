@@ -56,6 +56,8 @@ dependencies {
     implementation(projects.features.reportroom.api)
     implementation(projects.features.rolesandpermissions.api)
     implementation(projects.libraries.previewutils)
+    // Telement: which media show in search results (TL-MED-009)
+    implementation(projects.telement.libraries.mediavisibility.api)
     api(projects.features.home.api)
 
     testCommonDependencies(libs, true)
@@ -70,4 +72,5 @@ dependencies {
     testImplementation(projects.libraries.preferences.test)
     testImplementation(projects.libraries.sessionStorage.test)
     testImplementation(projects.libraries.push.test)
+    testImplementation(projects.telement.libraries.mediavisibility.test)
 }
