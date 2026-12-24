@@ -8,16 +8,18 @@
 
 package io.element.android.libraries.push.test
 
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakePusherSubscriber(
-    private val registerPusherResult: (MatrixClient, String, String) -> Result<Unit> = { _, _, _ -> lambdaError() },
+    private val registerPusherResult: (MatrixClient, String, String, PushKeySet) -> Result<Unit> = { _, _, _, _ -> lambdaError() },
     private val unregisterPusherResult: (MatrixClient, String, String) -> Result<Unit> = { _, _, _ -> lambdaError() },
 ) : PusherSubscriber {
-    override suspend fun registerPusher(matrixClient: MatrixClient, pushKey: String, gateway: String): Result<Unit> {
-        return registerPusherResult(matrixClient, pushKey, gateway)
+    // Telement: with the keys that pushes are encrypted to (TL-NTF-016)
+    override suspend fun registerPusher(matrixClient: MatrixClient, pushKey: String, gateway: String, keys: PushKeySet): Result<Unit> {
+        return registerPusherResult(matrixClient, pushKey, gateway, keys)
     }
 
     override suspend fun unregisterPusher(matrixClient: MatrixClient, pushKey: String, gateway: String): Result<Unit> {

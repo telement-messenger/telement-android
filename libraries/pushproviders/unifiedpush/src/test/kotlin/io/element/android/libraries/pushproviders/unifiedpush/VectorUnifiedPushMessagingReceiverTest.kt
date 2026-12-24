@@ -14,6 +14,7 @@ import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_ROOM_ID
@@ -23,9 +24,12 @@ import io.element.android.libraries.push.test.test.FakePushHandler
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+import io.element.android.libraries.pushproviders.test.aPushKeySet
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
+import io.element.android.libraries.pushproviders.unifiedpush.telement.FakeUnifiedPushKeys
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
+import io.element.android.libraries.pushproviders.unifiedpush.telement.UnifiedPushKeys
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
@@ -211,7 +215,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
             storeUpEndpointResult = storeUpEndpointResult,
         )
         val endpointRegistrationHandler = EndpointRegistrationHandler()
-        val handleResult = lambdaRecorder<String, String, String, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val handleResult = lambdaRecorder<String, String, String, PushKeySet, Result<Unit>> { _, _, _, _ -> Result.success(Unit) }
         val unifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(
             handleResult = handleResult
         )
@@ -242,6 +246,55 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         storeUpEndpointResult.assertions()
             .isCalledOnce()
             .with(value(A_SECRET), value("anEndpoint"))
+        handleResult.assertions()
+            .isCalledOnce()
+            .with(value("anEndpoint"), value("aGatewayUrl"), value(A_SECRET), value(aPushKeySet()))
+    }
+
+    // Only this device can read its pushes (TL-NTF-016)
+    @Test
+    fun `onNewEndpoint makes new keys when the old ones can't be read`() = runTest {
+        val newKeys = aPushKeySet(p256dh = "aNewPublicKey")
+        val handleResult = lambdaRecorder<String, String, String, PushKeySet, Result<Unit>> { _, _, _, _ -> Result.success(Unit) }
+        val result = registrationWithoutKeys(
+            unifiedPushKeys = FakeUnifiedPushKeys(renewResult = { newKeys }),
+            unifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(handleResult = handleResult),
+        )
+        assertThat(result.isSuccess).isTrue()
+        handleResult.assertions().isCalledOnce().with(value("anEndpoint"), value("aGatewayUrl"), value(A_SECRET), value(newKeys))
+    }
+
+    @Test
+    fun `onNewEndpoint registers no pusher without keys`() = runTest {
+        // The default handler fails the test when it is asked to register one
+        val result = registrationWithoutKeys(unifiedPushKeys = FakeUnifiedPushKeys(renewResult = { null }))
+        assertThat(result.isFailure).isTrue()
+    }
+
+    private suspend fun TestScope.registrationWithoutKeys(
+        unifiedPushKeys: UnifiedPushKeys,
+        unifiedPushNewGatewayHandler: UnifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(),
+    ): Result<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val endpointRegistrationHandler = EndpointRegistrationHandler()
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            unifiedPushStore = FakeUnifiedPushStore(
+                storePushGatewayResult = { _, _ -> },
+                storeUpEndpointResult = { _, _ -> },
+            ),
+            unifiedPushGatewayResolver = FakeUnifiedPushGatewayResolver(getGatewayResult = { UnifiedPushGatewayResolverResult.NoMatrixGateway }),
+            unifiedPushGatewayUrlResolver = FakeUnifiedPushGatewayUrlResolver(resolveResult = { _, _ -> "aGatewayUrl" }),
+            unifiedPushNewGatewayHandler = unifiedPushNewGatewayHandler,
+            endpointRegistrationHandler = endpointRegistrationHandler,
+            unifiedPushKeys = unifiedPushKeys,
+        )
+        var result: Result<Unit>? = null
+        endpointRegistrationHandler.state.test {
+            vectorUnifiedPushMessagingReceiver.onNewEndpoint(context, aPushEndpoint(pubKeySet = null), A_SECRET)
+            advanceUntilIdle()
+            result = awaitItem().result
+        }
+        return checkNotNull(result)
     }
 
     @Test
@@ -254,7 +307,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
             storeUpEndpointResult = storeUpEndpointResult,
         )
         val endpointRegistrationHandler = EndpointRegistrationHandler()
-        val handleResult = lambdaRecorder<String, String, String, Result<Unit>> { _, _, _ -> Result.failure(AN_EXCEPTION) }
+        val handleResult = lambdaRecorder<String, String, String, PushKeySet, Result<Unit>> { _, _, _, _ -> Result.failure(AN_EXCEPTION) }
         val unifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(
             handleResult = handleResult
         )
@@ -296,6 +349,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         endpointRegistrationHandler: EndpointRegistrationHandler = EndpointRegistrationHandler(),
         removedGatewayHandler: UnifiedPushRemovedGatewayHandler = UnifiedPushRemovedGatewayHandler { lambdaError() },
         pushHandlingWakeLock: FakeFetchPushForegroundServiceManager = FakeFetchPushForegroundServiceManager(),
+        unifiedPushKeys: UnifiedPushKeys = FakeUnifiedPushKeys(),
     ): VectorUnifiedPushMessagingReceiver {
         return VectorUnifiedPushMessagingReceiver().apply {
             this.pushParser = unifiedPushParser
@@ -308,6 +362,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
             this.endpointRegistrationHandler = endpointRegistrationHandler
             this.coroutineScope = this@createVectorUnifiedPushMessagingReceiver
             this.fetchPushForegroundServiceManager = pushHandlingWakeLock
+            this.unifiedPushKeys = unifiedPushKeys
         }
     }
 }
@@ -322,7 +377,7 @@ private fun aPushMessage(
 
 private fun aPushEndpoint(
     url: String = "anEndpoint",
-    pubKeySet: PublicKeySet? = null,
+    pubKeySet: PublicKeySet? = PublicKeySet("aPublicKey", "anAuthSecret"),
     temporary: Boolean = false,
 ) = PushEndpoint(
     url = url,

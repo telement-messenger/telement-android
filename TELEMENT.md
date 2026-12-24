@@ -512,6 +512,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - Push doesn't go through Telement's gateway yet (TL-NTF-016). UnifiedPush goes through the distributor's gateway or
   `matrix.gateway.unifiedpush.org`. Telement has no Firebase project yet, so Google Play builds have only UnifiedPush; a
   build with one would register its pushers with matrix.org's gateway, which knows only Element's app IDs.
+- The keys that pushes through UnifiedPush are encrypted to are the UnifiedPush library's (TL-NTF-016). It keeps the
+  private key encrypted with the Keystore, but the authentication secret in the clear in the app's private database,
+  while the spec asks for secure storage for both. The homeserver and the gateway know that secret too, and alone it
+  reads nothing.
 - Upstream English strings that name Element's apps stay until Telement's English overrides arrive (TL-FND-019,
   milestone 3), which take the owner's wording (2026-12-20): "Be in your element" (`screen_onboarding_welcome_title`)
   becomes "Welcome to Telement"; `screen_room_timeline_legacy_call` ("Unsupported call. Ask if the caller can use the

@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.firebase
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
@@ -19,6 +20,8 @@ import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.push.test.FakePusherSubscriber
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
+import io.element.android.libraries.pushproviders.firebase.telement.FakeFirebasePushKeys
+import io.element.android.libraries.pushproviders.test.telement.GatewayMessages
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
@@ -47,7 +50,7 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         val aMatrixClient1 = FakeMatrixClient(A_USER_ID)
         val aMatrixClient2 = FakeMatrixClient(A_USER_ID_2)
         val aMatrixClient3 = FakeMatrixClient(A_USER_ID_3)
-        val registerPusherResult = lambdaRecorder<MatrixClient, String, String, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val registerPusherResult = lambdaRecorder<MatrixClient, String, String, PushKeySet, Result<Unit>> { _, _, _, _ -> Result.success(Unit) }
         val pusherSubscriber = FakePusherSubscriber(registerPusherResult = registerPusherResult)
         val firebaseNewTokenHandler = createDefaultFirebaseNewTokenHandler(
             sessionStore = InMemorySessionStore(
@@ -81,14 +84,14 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         registerPusherResult.assertions()
             .isCalledExactly(2)
             .withSequence(
-                listOf(value(aMatrixClient1), value("aToken"), value(A_FIREBASE_GATEWAY)),
-                listOf(value(aMatrixClient3), value("aToken"), value(A_FIREBASE_GATEWAY)),
+                listOf(value(aMatrixClient1), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet)),
+                listOf(value(aMatrixClient3), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet)),
             )
     }
 
     @Test
     fun `when a new token is received, if the session cannot be restore, nothing happen`() = runTest {
-        val registerPusherResult = lambdaRecorder<MatrixClient, String, String, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val registerPusherResult = lambdaRecorder<MatrixClient, String, String, PushKeySet, Result<Unit>> { _, _, _, _ -> Result.success(Unit) }
         val pusherSubscriber = FakePusherSubscriber(registerPusherResult = registerPusherResult)
         val firebaseNewTokenHandler = createDefaultFirebaseNewTokenHandler(
             sessionStore = InMemorySessionStore(
@@ -112,7 +115,7 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
     @Test
     fun `when a new token is received, error when registering the pusher is ignored`() = runTest {
         val aMatrixClient1 = FakeMatrixClient(A_USER_ID)
-        val registerPusherResult = lambdaRecorder<MatrixClient, String, String, Result<Unit>> { _, _, _ -> Result.failure(AN_EXCEPTION) }
+        val registerPusherResult = lambdaRecorder<MatrixClient, String, String, PushKeySet, Result<Unit>> { _, _, _, _ -> Result.failure(AN_EXCEPTION) }
         val pusherSubscriber = FakePusherSubscriber(registerPusherResult = registerPusherResult)
         val firebaseNewTokenHandler = createDefaultFirebaseNewTokenHandler(
             sessionStore = InMemorySessionStore(
@@ -132,7 +135,7 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         registerPusherResult.assertions()
         registerPusherResult.assertions()
             .isCalledOnce()
-            .with(value(aMatrixClient1), value("aToken"), value(A_FIREBASE_GATEWAY))
+            .with(value(aMatrixClient1), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet))
     }
 
     private fun createDefaultFirebaseNewTokenHandler(
@@ -150,6 +153,7 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
             matrixClientProvider = matrixClientProvider,
             firebaseStore = firebaseStore,
             firebaseGatewayProvider = firebaseGatewayProvider,
+            firebasePushKeys = FakeFirebasePushKeys(), // Telement: Google can't read the pushes (TL-NTF-016)
         )
     }
 }

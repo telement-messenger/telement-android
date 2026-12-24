@@ -11,15 +11,24 @@ package io.element.android.libraries.pushproviders.firebase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.log.logger.LoggerTag
+import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
+import io.element.android.libraries.pushproviders.firebase.telement.FirebaseAutoInit
+import io.element.android.libraries.pushproviders.firebase.telement.FirebasePushKeys
+import io.element.android.libraries.pushstore.api.UserPushStoreFactory
+import io.element.android.libraries.sessionstorage.api.SessionStore
+import io.element.android.libraries.sessionstorage.api.toUserList
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,12 +40,18 @@ private val loggerTag = LoggerTag("FirebasePushProvider", LoggerTag.PushLoggerTa
 @SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class)
 class FirebasePushProvider(
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val firebaseStore: FirebaseStore,
     private val pusherSubscriber: PusherSubscriber,
     private val isPlayServiceAvailable: IsPlayServiceAvailable,
     private val rotateFirebaseSession: RotateFirebaseSession,
     private val registerFirebaseSession: RegisterFirebaseSession,
+    private val unregisterFirebaseSession: UnregisterFirebaseSession,
+    private val firebaseAutoInit: FirebaseAutoInit,
     private val firebaseGatewayProvider: FirebaseGatewayProvider,
+    private val firebasePushKeys: FirebasePushKeys, // Telement: Google can't read the pushes (TL-NTF-016)
+    private val sessionStore: SessionStore,
+    private val userPushStoreFactory: UserPushStoreFactory,
 ) : PushProvider {
     override val index = FirebaseConfig.INDEX
     override val name = FirebaseConfig.NAME
@@ -58,11 +73,15 @@ class FirebasePushProvider(
         ).also {
             Timber.tag(loggerTag.value).w("Unable to register pusher, Firebase token is not known.")
         }
-        return pusherSubscriber.registerPusher(
-            matrixClient = matrixClient,
-            pushKey = pushKey,
-            gateway = firebaseGatewayProvider.getFirebaseGateway(),
-        )
+        firebaseAutoInit.set(true)
+        return firebasePushKeys.getOrCreate().flatMap { keys ->
+            pusherSubscriber.registerPusher(
+                matrixClient = matrixClient,
+                pushKey = pushKey,
+                gateway = firebaseGatewayProvider.getFirebaseGateway(),
+                keys = keys.publicKeySet,
+            )
+        }
     }
 
     /**
@@ -104,10 +123,28 @@ class FirebasePushProvider(
         }
     }
 
-    /**
-     * Nothing to clean up here.
-     */
-    override suspend fun onSessionDeleted(sessionId: SessionId) = Unit
+    override suspend fun onSessionDeleted(sessionId: SessionId) = endRegistrationUnlessUsed(sessionId)
+
+    override suspend fun onSessionLeft(sessionId: SessionId) = endRegistrationUnlessUsed(sessionId)
+
+    /** The accounts share the registration with Google and the keys, so they go with the last account that uses them. */
+    private suspend fun endRegistrationUnlessUsed(sessionId: SessionId) {
+        val isAnotherAccountLeft = sessionStore.getAllSessions().toUserList()
+            .map { SessionId(it) }
+            .any { it != sessionId && userPushStoreFactory.getOrCreate(it).getPushProviderName() == name }
+        if (isAnotherAccountLeft) return
+        firebaseAutoInit.set(false)
+        firebasePushKeys.delete()
+        // Also when Google can't be reached, so that an account that comes back to Firebase registers again
+        firebaseStore.storeInstallationId(null)
+        // Not awaited, as the rest of the sign-out must not depend on Google. An account that comes back to Firebase meanwhile waits for it
+        appCoroutineScope.launch {
+            requestInstallationIdMutex.withLock {
+                val isUsedAgain = firebaseStore.getInstallationId() != null
+                if (!isUsedAgain) withTimeoutOrNull(INSTALLATION_ID_TIMEOUT) { unregisterFirebaseSession() }
+            }
+        }
+    }
 
     override suspend fun getPushConfig(sessionId: SessionId): Config? {
         return firebaseStore.getInstallationId()?.let { fcmToken ->

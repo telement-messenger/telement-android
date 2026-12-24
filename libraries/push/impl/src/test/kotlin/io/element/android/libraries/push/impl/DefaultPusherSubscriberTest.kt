@@ -10,7 +10,6 @@ package io.element.android.libraries.push.impl
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.androidutils.metadata.withReleaseBehavior
-import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.pusher.SetHttpPusherData
 import io.element.android.libraries.matrix.api.pusher.UnsetHttpPusherData
@@ -19,8 +18,8 @@ import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.matrix.test.FakeMatrixClient
-import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.libraries.matrix.test.pushers.FakePushersService
+import io.element.android.libraries.pushproviders.test.aPushKeySet
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
@@ -123,6 +122,7 @@ class DefaultPusherSubscriberTest {
             matrixClient = FakeMatrixClient(),
             pushKey = "aPushKey",
             gateway = "aGateway",
+            keys = aPushKeySet(),
         )
         assertThat(result.isSuccess).isTrue()
         assertThat(userPushStore.getCurrentRegisteredPushKey()).isNull()
@@ -169,6 +169,7 @@ class DefaultPusherSubscriberTest {
             matrixClient = matrixClient,
             pushKey = "aPushKey",
             gateway = "aGateway",
+            keys = aPushKeySet(p256dh = "aPublicKey", auth = "anAuthSecret"),
         )
         assertThat(result).isEqualTo(registerResult)
         setHttpPusherResult.assertions()
@@ -179,11 +180,11 @@ class DefaultPusherSubscriberTest {
                         pushKey = "aPushKey",
                         appId = BuildConfig.PUSHER_APP_ID,
                         url = "aGateway",
-                        appDisplayName = "MyApp",
-                        deviceDisplayName = "MyDevice",
+                        appDisplayName = "Telement",
+                        deviceDisplayName = "Telement Android",
                         profileTag = null,
                         lang = "en",
-                        defaultPayload = """{"cs":"$A_SECRET"}""",
+                        defaultPayload = """{"cs":"$A_SECRET","p256dh":"aPublicKey","auth":"anAuthSecret"}""",
                         append = expectedAppend,
                     ),
                 )
@@ -254,13 +255,11 @@ class DefaultPusherSubscriberTest {
     }
 
     private fun createDefaultPusherSubscriber(
-        buildMeta: BuildMeta = aBuildMeta(applicationName = "MyApp"),
         userPushStoreFactory: UserPushStoreFactory = FakeUserPushStoreFactory(),
         pushClientSecret: PushClientSecret = FakePushClientSecret(),
         sessionStore: SessionStore = InMemorySessionStore(),
     ): DefaultPusherSubscriber {
         return DefaultPusherSubscriber(
-            buildMeta = buildMeta,
             pushClientSecret = pushClientSecret,
             userPushStoreFactory = userPushStoreFactory,
             sessionStore = sessionStore,

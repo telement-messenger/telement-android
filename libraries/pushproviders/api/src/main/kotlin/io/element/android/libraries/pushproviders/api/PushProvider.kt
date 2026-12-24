@@ -72,6 +72,15 @@ interface PushProvider {
     suspend fun onSessionDeleted(sessionId: SessionId)
 
     /**
+     * Telement: to invoke when the session has chosen another push provider, whose name is stored by now (TL-NTF-016).
+     *
+     * @param sessionId the session that doesn't use this one any more.
+     */
+    suspend fun onSessionLeft(sessionId: SessionId) {
+        // Most providers have nothing that the accounts share
+    }
+
+    /**
      * The gateway and push key currently in use, for display in the troubleshooting screens; `null` when not registered.
      *
      * @param sessionId the session to read the configuration of.

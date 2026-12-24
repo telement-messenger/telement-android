@@ -15,6 +15,7 @@ import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
+import io.element.android.libraries.pushproviders.firebase.telement.FirebasePushKeys
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.api.toUserList
@@ -37,6 +38,7 @@ class DefaultFirebaseNewInstallationIdHandler(
     private val matrixClientProvider: MatrixClientProvider,
     private val firebaseStore: FirebaseStore,
     private val firebaseGatewayProvider: FirebaseGatewayProvider,
+    private val firebasePushKeys: FirebasePushKeys, // Telement: Google can't read the pushes (TL-NTF-016)
 ) : FirebaseNewInstallationIdHandler {
     override suspend fun handle(installationId: String) {
         firebaseStore.storeInstallationId(installationId)
@@ -52,12 +54,15 @@ class DefaultFirebaseNewInstallationIdHandler(
                             Timber.tag(loggerTag.value).e(it, "Failed to restore session $sessionId")
                         }
                         .flatMap { client ->
-                            pusherSubscriber
-                                .registerPusher(
-                                    matrixClient = client,
-                                    pushKey = installationId,
-                                    gateway = firebaseGatewayProvider.getFirebaseGateway(),
-                                )
+                            firebasePushKeys.getOrCreate()
+                                .flatMap { keys ->
+                                    pusherSubscriber.registerPusher(
+                                        matrixClient = client,
+                                        pushKey = installationId,
+                                        gateway = firebaseGatewayProvider.getFirebaseGateway(),
+                                        keys = keys.publicKeySet,
+                                    )
+                                }
                                 .onFailure {
                                     Timber.tag(loggerTag.value).e(it, "Failed to register pusher for session $sessionId")
                                 }

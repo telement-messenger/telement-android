@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.pushproviders.unifiedpush
 
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.extensions.flatMap
@@ -24,7 +25,8 @@ private val loggerTag = LoggerTag("DefaultUnifiedPushNewGatewayHandler", LoggerT
  * Handle new endpoint received from UnifiedPush. Will update the session matching the client secret.
  */
 interface UnifiedPushNewGatewayHandler {
-    suspend fun handle(endpoint: String, pushGateway: String, clientSecret: String): Result<Unit>
+    // Telement: only this device can read its pushes (TL-NTF-016)
+    suspend fun handle(endpoint: String, pushGateway: String, clientSecret: String, keys: PushKeySet): Result<Unit>
 }
 
 @ContributesBinding(AppScope::class)
@@ -34,7 +36,7 @@ class DefaultUnifiedPushNewGatewayHandler(
     private val pushClientSecret: PushClientSecret,
     private val matrixClientProvider: MatrixClientProvider,
 ) : UnifiedPushNewGatewayHandler {
-    override suspend fun handle(endpoint: String, pushGateway: String, clientSecret: String): Result<Unit> {
+    override suspend fun handle(endpoint: String, pushGateway: String, clientSecret: String, keys: PushKeySet): Result<Unit> {
         // Register the pusher for the session with this client secret, if is it using UnifiedPush.
         val userId = pushClientSecret.getUserIdFromSecret(clientSecret) ?: return Result.failure<Unit>(
             IllegalStateException("Unable to retrieve session")
@@ -46,7 +48,7 @@ class DefaultUnifiedPushNewGatewayHandler(
             matrixClientProvider
                 .getOrRestore(userId)
                 .flatMap { client ->
-                    pusherSubscriber.registerPusher(client, endpoint, pushGateway)
+                    pusherSubscriber.registerPusher(client, endpoint, pushGateway, keys)
                 }
                 .onFailure {
                     Timber.tag(loggerTag.value).w(it, "Unable to register pusher")

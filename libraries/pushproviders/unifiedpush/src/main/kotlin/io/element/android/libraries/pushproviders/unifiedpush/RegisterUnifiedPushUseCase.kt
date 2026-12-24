@@ -19,9 +19,11 @@ import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
+import io.element.android.libraries.pushproviders.unifiedpush.telement.SafeKeyManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.unifiedpush.android.connector.UnifiedPush
+import org.unifiedpush.android.connector.keys.DefaultKeyManager
 import kotlin.time.Duration.Companion.seconds
 
 interface RegisterUnifiedPushUseCase {
@@ -39,7 +41,12 @@ class DefaultRegisterUnifiedPushUseCase(
             UnifiedPush.saveDistributor(context, distributor.value)
             // This will trigger the callback
             // VectorUnifiedPushMessagingReceiver.onNewEndpoint
-            UnifiedPush.register(context = context, instance = clientSecret, messageForDistributor = sessionId.value)
+            UnifiedPush.register(
+                context = context,
+                instance = clientSecret,
+                messageForDistributor = sessionId.value,
+                keyManager = SafeKeyManager(DefaultKeyManager(context)),
+            )
             // Wait for VectorUnifiedPushMessagingReceiver.onNewEndpoint to proceed
             val registration = withTimeoutOrNull(30.seconds) {
                 endpointRegistrationHandler.state.first { it.clientSecret == clientSecret }

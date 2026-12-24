@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.unifiedpush
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.test.A_SECRET
@@ -17,6 +18,7 @@ import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.push.test.FakePusherSubscriber
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
+import io.element.android.libraries.pushproviders.test.aPushKeySet
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
@@ -39,6 +41,7 @@ class DefaultUnifiedPushNewGatewayHandlerTest {
             endpoint = "aEndpoint",
             pushGateway = "aPushGateway",
             clientSecret = A_SECRET,
+            keys = aPushKeySet(), // Telement: only this device can read its pushes (TL-NTF-016)
         )
         assertThat(result.isFailure).isTrue()
         assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
@@ -59,6 +62,7 @@ class DefaultUnifiedPushNewGatewayHandlerTest {
             endpoint = "aEndpoint",
             pushGateway = "aPushGateway",
             clientSecret = A_SECRET,
+            keys = aPushKeySet(),
         )
         assertThat(result.isFailure).isTrue()
         assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
@@ -76,7 +80,7 @@ class DefaultUnifiedPushNewGatewayHandlerTest {
                 userPushStore = { FakeUserPushStore(pushProviderName = UnifiedPushConfig.NAME) }
             ),
             pusherSubscriber = FakePusherSubscriber(
-                registerPusherResult = { _, _, _ -> Result.failure(IllegalStateException("an error")) }
+                registerPusherResult = { _, _, _, _ -> Result.failure(IllegalStateException("an error")) }
             ),
             matrixClientProvider = FakeMatrixClientProvider { Result.success(aMatrixClient) },
         )
@@ -84,6 +88,7 @@ class DefaultUnifiedPushNewGatewayHandlerTest {
             endpoint = "aEndpoint",
             pushGateway = "aPushGateway",
             clientSecret = A_SECRET,
+            keys = aPushKeySet(),
         )
         assertThat(result.isFailure).isTrue()
         assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
@@ -93,7 +98,7 @@ class DefaultUnifiedPushNewGatewayHandlerTest {
     @Test
     fun `happy path`() = runTest {
         val aMatrixClient = FakeMatrixClient()
-        val lambda = lambdaRecorder { _: MatrixClient, _: String, _: String ->
+        val lambda = lambdaRecorder { _: MatrixClient, _: String, _: String, _: PushKeySet ->
             Result.success(Unit)
         }
         val defaultUnifiedPushNewGatewayHandler = createDefaultUnifiedPushNewGatewayHandler(
@@ -112,11 +117,12 @@ class DefaultUnifiedPushNewGatewayHandlerTest {
             endpoint = "aEndpoint",
             pushGateway = "aPushGateway",
             clientSecret = A_SECRET,
+            keys = aPushKeySet(),
         )
         assertThat(result).isEqualTo(Result.success(Unit))
         lambda.assertions()
             .isCalledOnce()
-            .with(value(aMatrixClient), value("aEndpoint"), value("aPushGateway"))
+            .with(value(aMatrixClient), value("aEndpoint"), value("aPushGateway"), value(aPushKeySet()))
     }
 
     private fun createDefaultUnifiedPushNewGatewayHandler(

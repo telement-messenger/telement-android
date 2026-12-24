@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.pushproviders.test
 
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import io.element.android.libraries.pushproviders.api.Config
 
 fun aSessionPushConfig(
@@ -16,4 +17,13 @@ fun aSessionPushConfig(
 ) = Config(
     url = url,
     pushKey = pushKey,
+)
+
+// Telement: the keys that pushes are encrypted to (TL-NTF-016)
+fun aPushKeySet(
+    p256dh: String = "aPublicKey",
+    auth: String = "anAuthSecret",
+) = PushKeySet(
+    p256dh = p256dh,
+    auth = auth,
 )

@@ -287,4 +287,6 @@ falling back to Element's `im.vector.app.android` (`libraries/push/impl/build.gr
 Telement's own project (TL-FND-011), else only UnifiedPush, and a session that stored Firebase as its provider
 registers again with the first provider that has a distributor (`DefaultPushService.ensurePusherIsRegistered`). Until
 Telement's gateway runs, UnifiedPush goes through its public gateway, and Firebase's pushers would go to matrix.org's,
-which rejects the unknown `app_id`.
+which rejects the unknown `app_id`. Firebase registers a device with Google by itself at the app's first start, so the
+manifest turns that off (`FirebaseAutoInit`): it is on only while an account uses Firebase, and the registration is
+deleted with the last one, as UnifiedPush promises to keep Google out of the loop.

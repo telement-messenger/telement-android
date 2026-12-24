@@ -8,17 +8,19 @@
 
 package io.element.android.libraries.push.impl
 
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import io.element.android.appconfig.ApplicationConfig
 import io.element.android.libraries.core.extensions.mapFailure
 import io.element.android.libraries.core.log.logger.LoggerTag
-import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.matrix.api.pusher.SetHttpPusherData
 import io.element.android.libraries.matrix.api.pusher.UnsetHttpPusherData
+import io.element.android.libraries.push.impl.telement.pusherPayload
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
 import io.element.android.libraries.pushproviders.api.RegistrationFailure
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
@@ -28,6 +30,7 @@ import io.element.android.libraries.sessionstorage.api.toUserList
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import timber.log.Timber
 
 private val loggerTag = LoggerTag("DefaultPusherSubscriber", LoggerTag.PushLoggerTag)
@@ -35,7 +38,6 @@ private val loggerTag = LoggerTag("DefaultPusherSubscriber", LoggerTag.PushLogge
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class DefaultPusherSubscriber(
-    private val buildMeta: BuildMeta,
     private val pushClientSecret: PushClientSecret,
     private val userPushStoreFactory: UserPushStoreFactory,
     private val sessionStore: SessionStore,
@@ -53,6 +55,7 @@ class DefaultPusherSubscriber(
         matrixClient: MatrixClient,
         pushKey: String,
         gateway: String,
+        keys: PushKeySet,
     ): Result<Unit> {
         val userDataStore = userPushStoreFactory.getOrCreate(matrixClient.sessionId)
         // Telement: a new push key can arrive while notifications are off on this device (TL-NTF-016)
@@ -69,7 +72,7 @@ class DefaultPusherSubscriber(
             .withLock {
                 matrixClient.pushersService
                     .setHttpPusher(
-                        createHttpPusher(pushKey, gateway, matrixClient.sessionId)
+                        createHttpPusher(pushKey, gateway, keys, matrixClient.sessionId)
                     )
                     .onSuccess {
                         userDataStore.setCurrentRegisteredPushKey(pushKey)
@@ -89,6 +92,7 @@ class DefaultPusherSubscriber(
     private suspend fun createHttpPusher(
         pushKey: String,
         gateway: String,
+        keys: PushKeySet,
         userId: SessionId,
     ): SetHttpPusherData =
         SetHttpPusherData(
@@ -97,11 +101,11 @@ class DefaultPusherSubscriber(
             profileTag = null,
             // TODO localeProvider.current().language
             lang = "en",
-            appDisplayName = buildMeta.applicationName,
-            // TODO getDeviceInfoUseCase.execute().displayName().orEmpty()
-            deviceDisplayName = "MyDevice",
+            appDisplayName = ApplicationConfig.PRODUCTION_APPLICATION_NAME,
+            // The Rust SDK doesn't give the session's own name
+            deviceDisplayName = "${ApplicationConfig.PRODUCTION_APPLICATION_NAME} Android",
             url = gateway,
-            defaultPayload = createDefaultPayload(pushClientSecret.getSecretForUser(userId)),
+            defaultPayload = Json.encodeToString(pusherPayload(pushClientSecret.getSecretForUser(userId), keys)),
             append = isPushKeyUsedByOtherSessionsOnSameServer(pushKey, userId),
         )
 
@@ -122,13 +126,6 @@ class DefaultPusherSubscriber(
             .filter { it != sessionId && it.domainName == serverName }
             .any { userPushStoreFactory.getOrCreate(it).getCurrentRegisteredPushKey() == pushKey }
             .also { Timber.tag(loggerTag.value).d("Push key used by other sessions on the same server as $sessionId: $it") }
-    }
-
-    /**
-     * Ex: {"cs":"sfvsdv"}.
-     */
-    private fun createDefaultPayload(secretForUser: String): String {
-        return """{"cs":"$secretForUser"}"""
     }
 
     override suspend fun unregisterPusher(

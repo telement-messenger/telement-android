@@ -20,12 +20,16 @@ import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
+import io.element.android.libraries.pushproviders.unifiedpush.telement.SafeKeyManager
+import io.element.android.libraries.pushproviders.unifiedpush.telement.UnifiedPushKeys
+import io.element.android.libraries.pushproviders.unifiedpush.telement.toPushKeySet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.MessagingReceiver
 import org.unifiedpush.android.connector.data.PushEndpoint
 import org.unifiedpush.android.connector.data.PushMessage
+import org.unifiedpush.android.connector.keys.KeyManager
 import timber.log.Timber
 
 private val loggerTag = LoggerTag("VectorUnifiedPushMessagingReceiver", LoggerTag.PushLoggerTag)
@@ -40,6 +44,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
     @Inject lateinit var removedGatewayHandler: UnifiedPushRemovedGatewayHandler
     @Inject lateinit var endpointRegistrationHandler: EndpointRegistrationHandler
     @Inject lateinit var fetchPushForegroundServiceManager: FetchPushForegroundServiceManager
+    @Inject lateinit var unifiedPushKeys: UnifiedPushKeys
 
     @AppCoroutineScope
     @Inject lateinit var coroutineScope: CoroutineScope
@@ -51,6 +56,8 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
         }
         super.onReceive(context, intent)
     }
+
+    override fun getKeyManager(context: Context): KeyManager = SafeKeyManager(super.getKeyManager(context))
 
     /**
      * Called when message is received. The message contains the full POST body of the push message.
@@ -109,7 +116,13 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
                     unifiedPushGatewayUrlResolver.resolve(gatewayResult, instance)
                 }
             unifiedPushStore.storePushGateway(instance, gateway)
-            val result = newGatewayHandler.handle(endpoint.url, gateway, instance)
+            val keys = endpoint.pubKeySet?.toPushKeySet() ?: unifiedPushKeys.renew(instance)
+            val registration = if (keys == null) {
+                Result.failure(IllegalStateException("No keys to encrypt pushes to"))
+            } else {
+                newGatewayHandler.handle(endpoint.url, gateway, instance, keys)
+            }
+            val result = registration
                 .onFailure {
                     Timber.tag(loggerTag.value).e(it, "Failed to handle new gateway")
                 }

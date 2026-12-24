@@ -51,6 +51,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -239,6 +240,31 @@ class DefaultPushServiceTest {
     fun `onSessionCreated is noop`() = runTest {
         val defaultPushService = createDefaultPushService()
         defaultPushService.onSessionCreated(A_SESSION_ID.value)
+    }
+
+    @Test
+    fun `a push provider hears of a session that has left it for another one`() = runTest {
+        val userPushStore = FakeUserPushStore(pushProviderName = "aProvider")
+        val left = mutableListOf<Pair<SessionId, String?>>()
+        val aProvider = FakePushProvider(
+            name = "aProvider",
+            registerWithResult = { _, _ -> Result.success(Unit) },
+            unregisterWithResult = { Result.success(Unit) },
+            onSessionLeftLambda = { left += it to runBlocking { userPushStore.getPushProviderName() } },
+        )
+        val anotherProvider = FakePushProvider(name = "anotherProvider", registerWithResult = { _, _ -> Result.success(Unit) })
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(aProvider, anotherProvider),
+            userPushStoreFactory = FakeUserPushStoreFactory(userPushStore = { userPushStore }),
+        )
+        val client = FakeMatrixClient()
+
+        // Another distributor of the same provider
+        pushService.registerWith(client, aProvider, Distributor("anotherDistributor", "Another distributor"))
+        assertThat(left).isEmpty()
+
+        pushService.registerWith(client, anotherProvider, Distributor("aDistributorValue", "aDistributorName"))
+        assertThat(left).containsExactly(client.sessionId to "anotherProvider")
     }
 
     @Test

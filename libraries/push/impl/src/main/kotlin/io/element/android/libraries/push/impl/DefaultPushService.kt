@@ -99,6 +99,7 @@ class DefaultPushService(
         }
         // Store new value
         userPushStore.setPushProviderName(pushProvider.name)
+        if (currentPushProviderName != pushProvider.name) currentPushProvider?.onSessionLeft(matrixClient.sessionId)
         // Then try to register
         return pushProvider.registerWith(matrixClient, distributor)
     }

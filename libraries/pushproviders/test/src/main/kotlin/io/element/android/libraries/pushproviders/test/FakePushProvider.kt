@@ -26,6 +26,7 @@ class FakePushProvider(
     private val registerWithResult: (MatrixClient, Distributor) -> Result<Unit> = { _, _ -> lambdaError() },
     private val unregisterWithResult: (MatrixClient) -> Result<Unit> = { lambdaError() },
     private val onSessionDeletedLambda: (SessionId) -> Unit = { lambdaError() },
+    private val onSessionLeftLambda: (SessionId) -> Unit = {}, // Telement: most providers have nothing to do then (TL-NTF-016)
     private val canRotateTokenResult: () -> Boolean = { lambdaError() },
     private val rotateTokenLambda: () -> Result<Unit> = { lambdaError() },
 ) : PushProvider {
@@ -46,6 +47,8 @@ class FakePushProvider(
     override suspend fun unregister(matrixClient: MatrixClient): Result<Unit> {
         return unregisterWithResult(matrixClient)
     }
+
+    override suspend fun onSessionLeft(sessionId: SessionId) = onSessionLeftLambda(sessionId)
 
     override suspend fun onSessionDeleted(sessionId: SessionId) {
         onSessionDeletedLambda(sessionId)
