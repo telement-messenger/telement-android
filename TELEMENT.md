@@ -217,7 +217,9 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 - `:telement:appconfig` holds Telement's constants, as upstream's `:appconfig` does. `:telement:libraries:ui-strings`
   holds Telement's English strings, read through `TelementStrings` as upstream's are through `CommonStrings`.
 - `:telement:libraries:accountdata` reads account data the Rust SDK doesn't know and changes it one change at a time,
-  starting from the homeserver's copy (TL-DAT-011, TL-DAT-013).
+  starting from the homeserver's copy (TL-DAT-011, TL-DAT-013). Its `WebSettings` is the only way to the settings
+  shared with Element Web and Desktop, one key at a time, which Konsist's `WebSettingsTest` checks. Nothing sets one
+  yet: that comes with the settings themselves, in Milestones 5 and 7.
 - `:telement:libraries:eventnames` holds the short names of stickers, video messages and verification requests that the
   chat list and notifications share (TL-LST-006, TL-NTF-001). A module like it, with injected classes but no `impl`,
   needs its own line in `app/build.gradle.kts`, as the app's dependency graph has to see them.

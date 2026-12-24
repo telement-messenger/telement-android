@@ -150,6 +150,9 @@ A port that writes this event changes Element Web and Telement Desktop too, so i
 newest content right before writing and keep unknown keys (decode into a JSON object, as in TL-DAT-001). Write only
 keys the user changed; never write the whole set of defaults.
 
+On Android, `WebSettings.set` changes one key through `GlobalAccountData.update` (TL-DAT-011). Declare a `WebSetting`
+where it is read. Its default isn't written, and a value of another JSON type counts as none and stays.
+
 ### TL-DAT-014 Config keys added, changed and removed
 
 Priority: P1

@@ -93,6 +93,9 @@ object WireKeys {
     /** The push rules in the account data. The first sync brings them for every account, so without them none has ended (TL-MED-009). */
     const val PUSH_RULES = "m.push_rules"
 
+    /** The account data with the settings that Element Web, Desktop and Telement share (TL-DAT-013). */
+    const val WEB_SETTINGS = "im.vector.web.settings"
+
     /** The emoji history in the account data (spec v1.18), the only one Telement writes (TL-DAT-017). */
     const val RECENT_EMOJI = "m.recent_emoji"
 
