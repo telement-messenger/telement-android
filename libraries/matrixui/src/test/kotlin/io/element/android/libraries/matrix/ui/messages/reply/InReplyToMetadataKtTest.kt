@@ -113,7 +113,7 @@ class InReplyToMetadataKtTest : RobolectricTest() {
                         thumbnailSource = null,
                         textContent = "body",
                         type = AttachmentThumbnailType.Image,
-                        blurHash = A_BLUR_HASH,
+                        blurHash = null, // Telement: its colors are hidden too (TL-MED-009)
                     )
                 )
             )
@@ -173,7 +173,7 @@ class InReplyToMetadataKtTest : RobolectricTest() {
                             thumbnailSource = still.takeIf { thumbnailSource == still && !hideImage },
                             textContent = "body",
                             type = AttachmentThumbnailType.Image,
-                            blurHash = A_BLUR_HASH,
+                            blurHash = A_BLUR_HASH.takeUnless { hideImage },
                         )
                     )
                 )
@@ -200,7 +200,7 @@ class InReplyToMetadataKtTest : RobolectricTest() {
                         thumbnailSource = null,
                         textContent = "body",
                         type = AttachmentThumbnailType.Image,
-                        blurHash = A_BLUR_HASH,
+                        blurHash = null,
                     )
                 )
             )
@@ -256,7 +256,7 @@ class InReplyToMetadataKtTest : RobolectricTest() {
                         thumbnailSource = null,
                         textContent = "body",
                         type = AttachmentThumbnailType.Video,
-                        blurHash = A_BLUR_HASH,
+                        blurHash = null,
                     )
                 )
             )

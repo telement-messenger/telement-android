@@ -76,7 +76,7 @@ fun TimelineItemImageView(
         val isContentBeingValidated = !eventContentValidation.isValidated()
         TimelineItemAspectRatioBox(
             modifier = containerModifier
-                .blurHashBackground(content.blurhash, alpha = 0.9f)
+                .blurHashBackground(content.blurhash.takeUnless { hideMediaContent }, alpha = 0.9f) // Telement: it shows the colors (TL-MED-009)
                 .align(Alignment.CenterHorizontally),
             aspectRatio = coerceRatioWhenHidingContent(content.aspectRatio, hideMediaContent),
         ) {

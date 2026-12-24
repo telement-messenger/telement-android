@@ -68,7 +68,7 @@ fun TimelineItemStickerView(
         modifier = modifier.semantics { contentDescription = description }.wrapContentWidth(Alignment.CenterHorizontally),
     ) {
         TimelineItemAspectRatioBox(
-            modifier = Modifier.blurHashBackground(content.blurhash.takeUnless { isStickerLoaded || isStillLoaded }, alpha = 0.9f),
+            modifier = Modifier.blurHashBackground(content.blurhash.takeUnless { isStickerLoaded || isStillLoaded || hideMediaContent }, alpha = 0.9f),
             aspectRatio = coerceRatioWhenHidingContent(content.aspectRatio, hideMediaContent),
             minHeight = STICKER_SIZE_IN_DP,
             maxHeight = STICKER_SIZE_IN_DP,

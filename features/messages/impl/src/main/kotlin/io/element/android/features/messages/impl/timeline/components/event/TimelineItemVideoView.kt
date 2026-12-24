@@ -83,7 +83,8 @@ fun TimelineItemVideoView(
         val eventContentValidation by contentValidationState.collectOverallState()
         val isContentBeingValidated = !eventContentValidation.isValidated()
         TimelineItemAspectRatioBox(
-            modifier = containerModifier.blurHashBackground(content.blurHash, alpha = 0.9f),
+            // Telement: a blurhash shows the colors of what is hidden (TL-MED-009)
+            modifier = containerModifier.blurHashBackground(content.blurHash.takeUnless { hideMediaContent }, alpha = 0.9f),
             aspectRatio = coerceRatioWhenHidingContent(content.aspectRatio, hideMediaContent),
             contentAlignment = Alignment.Center,
         ) {

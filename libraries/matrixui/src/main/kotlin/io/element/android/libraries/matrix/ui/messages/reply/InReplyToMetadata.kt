@@ -79,7 +79,7 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
                 thumbnailSource = (type.info?.thumbnailSource ?: type.source).takeUnless { hideImage },
                 textContent = eventContent.body,
                 type = AttachmentThumbnailType.Image,
-                blurHash = type.info?.blurhash,
+                blurHash = type.info?.blurhash?.takeUnless { hideImage },
             )
         )
         is VideoMessageType -> Thumbnail(
@@ -87,7 +87,7 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
                 thumbnailSource = type.info?.thumbnailSource?.takeUnless { hideImage },
                 textContent = eventContent.body,
                 type = AttachmentThumbnailType.Video,
-                blurHash = type.info?.blurhash,
+                blurHash = type.info?.blurhash?.takeUnless { hideImage },
             )
         )
         is FileMessageType -> Thumbnail(
@@ -154,7 +154,7 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
                         thumbnailSource = thumbnailSource,
                         textContent = text,
                         type = type,
-                        blurHash = blurHash,
+                        blurHash = blurHash?.takeUnless { hideImage },
                     )
                 )
             } else {
@@ -179,7 +179,7 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
     }
     is StickerContent -> Thumbnail(
         AttachmentThumbnailInfo(
-            // Telement: a quote shows a video sticker's still (TL-STK-013)
+            // Telement: a quote shows a video sticker's still (TL-STK-013), and a hidden one no blurhash either (TL-MED-009)
             thumbnailSource = if (eventContent.info.mimetype.isMimeTypeVideo()) {
                 videoStickerStill(eventContent.source, eventContent.info.thumbnailSource)
             } else {
@@ -187,7 +187,7 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
             }.takeUnless { hideImage },
             textContent = eventContent.body,
             type = AttachmentThumbnailType.Image,
-            blurHash = eventContent.info.blurhash,
+            blurHash = eventContent.info.blurhash?.takeUnless { hideImage },
         )
     )
     is PollContent -> Thumbnail(

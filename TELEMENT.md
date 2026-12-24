@@ -670,6 +670,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - Element X, also its newest version, knows only the older emoji history, `io.element.recent_emoji` (TL-DAT-017). On the
   same account it shows and counts its own, without the emoji picked in Telement. Telement shows both, but takes the
   higher total of an emoji and not the sum, as the older history was copied from the same uses.
+- Hidden media show Element X's dark box with a Show button (TL-MED-009). The gray placeholder that names what it hides,
+  `Show image` and so on, comes with Milestones 3 and 4.
 - WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:
   the look, the speed and the behavior of the phones' own decoders are unchecked. `MediaCodecVp9DecoderTest` in
   `:telement:libraries:webmsticker` checks the decoders of a connected phone and is run by hand.
