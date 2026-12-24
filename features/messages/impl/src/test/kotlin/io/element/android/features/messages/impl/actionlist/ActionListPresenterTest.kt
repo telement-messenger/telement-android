@@ -15,6 +15,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailure
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailureFactory
 import io.element.android.features.messages.impl.fixtures.aMessageEvent
+import io.element.android.features.messages.impl.telement.reactions.quickReactions
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
 import io.element.android.features.messages.impl.timeline.model.event.RtcNotificationState
@@ -49,7 +50,6 @@ import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.test
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -58,7 +58,7 @@ class ActionListPresenterTest {
     @get:Rule
     val warmUpRule = WarmUpRule()
 
-    private val suggestedEmojis = persistentListOf("👍️", "👎️", "🔥", "❤️", "👏")
+    private val suggestedEmojis = quickReactions(emptyList()) // Telegram's, until the user has used six (TL-TML-020)
 
     @Test
     fun `present - initial state`() = runTest {
@@ -1568,13 +1568,10 @@ class ActionListPresenterTest {
     }
 
     @Test
-    fun `present - recentEmojis merges suggested and recent emojis`() = runTest {
-        val suggestedEmojis = persistentListOf("👍️", "👎️", "🔥", "❤️", "👏")
-        val otherEmojis = (0..100).map { it.toString() }
-
+    fun `present - the most used emojis come first, six in all`() = runTest {
         val presenter = createActionListPresenter(
             isDeveloperModeEnabled = false,
-            recentEmojis = GetRecentEmojis { Result.success((listOf("👍️", ":)", "❤️") + otherEmojis).toImmutableList()) },
+            recentEmojis = GetRecentEmojis { Result.success(persistentListOf("😂", "🔥")) },
         )
         presenter.test {
             val initialState = awaitItem()
@@ -1603,10 +1600,8 @@ class ActionListPresenterTest {
             val successState = awaitItem()
             assertThat(successState.target).isInstanceOf(ActionListState.Target.Success::class.java)
 
-            // Check items are deduplicated between suggested and recent emojis and we take at most 100 items
-            val expectedEmojis = (suggestedEmojis + persistentListOf(":)") + otherEmojis).take(100)
             assertThat((successState.target as ActionListState.Target.Success).recentEmojis)
-                .isEqualTo(expectedEmojis)
+                .isEqualTo((listOf("😂", "🔥") + suggestedEmojis).distinct().take(6))
         }
     }
 }

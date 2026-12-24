@@ -483,6 +483,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   with several answers still count. Starting a poll in a thread is gone too; polls already in one can still be edited.
 - TL-DAT-017: the Rust SDK's emoji history (`MatrixClient.getRecentEmojis` and `addRecentEmoji`), which reads and writes
   `io.element.recent_emoji`. Telement has Element Web's, `m.recent_emoji`, in `RecentEmojiStore`.
+- TL-TML-020: Element X's suggested reactions and the up to 100 recent emoji after them in a message's menu. It offers
+  six: the most used ones, then Telegram's.
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
