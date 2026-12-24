@@ -74,6 +74,7 @@ fun TimelineItemStateEventRow(
             ) {
                 TimelineItemEventContentView(
                     eventId = event.eventId,
+                    isMine = event.isMine, // Telement: for hidden media (TL-MED-009)
                     content = event.content,
                     onLinkClick = {},
                     onLinkLongClick = {},

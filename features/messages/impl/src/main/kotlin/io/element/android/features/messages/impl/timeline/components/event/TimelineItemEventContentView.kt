@@ -74,6 +74,7 @@ import io.element.android.wysiwyg.link.Link
 @Composable
 fun TimelineItemEventContentView(
     eventId: EventId?,
+    isMine: Boolean, // Telement: the user's own media always show (TL-MED-009)
     content: TimelineItemEventContent,
     onContentClick: (() -> Unit)?,
     onGalleryItemClick: ((Int) -> Unit),
@@ -85,8 +86,8 @@ fun TimelineItemEventContentView(
     modifier: Modifier = Modifier,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit = {},
 ) {
-    val hideMediaContent = remember(eventId, timelineProtectionState.protectionState) {
-        timelineProtectionState.hideMediaContent(eventId)
+    val hideMediaContent = remember(eventId, isMine, timelineProtectionState.protectionState) {
+        timelineProtectionState.hideMediaContent(eventId, isMine)
     }
 
     val onShowContentClick = remember(timelineProtectionState.eventSink) {

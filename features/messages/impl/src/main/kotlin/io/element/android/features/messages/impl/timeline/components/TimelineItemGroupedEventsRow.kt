@@ -64,6 +64,7 @@ fun TimelineItemGroupedEventsRow(
         { event, contentModifier, onContentLayoutChange ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
+                isMine = event.isMine, // Telement: for hidden media (TL-MED-009)
                 content = event.content,
                 timelineProtectionState = timelineProtectionState,
                 onLinkClick = onLinkClick,
@@ -138,6 +139,7 @@ private fun TimelineItemGroupedEventsRowContent(
         { event, contentModifier, onContentLayoutChange ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
+                isMine = event.isMine,
                 content = event.content,
                 timelineProtectionState = timelineProtectionState,
                 onLinkClick = onLinkClick,

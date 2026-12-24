@@ -97,6 +97,7 @@ internal fun TimelineItemRow(
         { event, contentModifier, onContentLayoutChange ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
+                isMine = event.isMine, // Telement: for hidden media (TL-MED-009)
                 content = event.content,
                 timelineProtectionState = timelineProtectionState,
                 onContentClick = { onContentClick(event) },

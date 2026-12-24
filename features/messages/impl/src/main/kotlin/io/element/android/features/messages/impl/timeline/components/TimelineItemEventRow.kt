@@ -204,6 +204,7 @@ fun TimelineItemEventRow(
 
         TimelineItemEventContentView(
             eventId = event.eventId,
+            isMine = event.isMine, // Telement: for hidden media (TL-MED-009)
             content = event.content,
             timelineProtectionState = timelineProtectionState,
             onContentClick = onContentClick,
@@ -617,6 +618,7 @@ private fun TimelineItemEventRowContent(
             MessageEventBubbleContent(
                 event = event,
                 timelineMode = timelineMode,
+                timelineRoomInfo = timelineRoomInfo,
                 timelineProtectionState = timelineProtectionState,
                 onMessageLongClick = onLongClick,
                 inReplyToClick = inReplyToClick,
@@ -796,6 +798,7 @@ private fun MessageSenderInformation(
 private fun MessageEventBubbleContent(
     event: TimelineItem.Event,
     timelineMode: Timeline.Mode,
+    timelineRoomInfo: TimelineRoomInfo,
     timelineProtectionState: TimelineProtectionState,
     onMessageLongClick: () -> Unit,
     inReplyToClick: () -> Unit,
@@ -1004,7 +1007,10 @@ private fun MessageEventBubbleContent(
                 InReplyToView(
                     inReplyTo = inReplyTo,
                     contentValidationValue = currentContentValidationState,
-                    hideImage = timelineProtectionState.hideMediaContent(inReplyTo.eventId()),
+                    hideImage = timelineProtectionState.hideMediaContent(
+                        eventId = inReplyTo.eventId(),
+                        isMine = (inReplyTo as? InReplyToDetails.Ready)?.senderId == timelineRoomInfo.currentUserId,
+                    ),
                 )
             }
         }
