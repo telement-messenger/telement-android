@@ -71,6 +71,26 @@ class RustMediaPreviewServiceTest {
     }
 
     @Test
+    fun `a notification gets the choice the last sync left, though nothing follows it`() = runTest {
+        store[UNSTABLE] = """{"media_previews": "off"}"""
+        val service = createService()
+
+        assertThat(service.getStoredMediaPreviewConfig().getOrThrow().mediaPreviewValue).isEqualTo(MediaPreviewValue.Off)
+        store[UNSTABLE] = """{"media_previews": "private"}"""
+        assertThat(service.getStoredMediaPreviewConfig().getOrThrow().mediaPreviewValue).isEqualTo(MediaPreviewValue.Private)
+        isStoreReadable = false
+        assertThat(service.getStoredMediaPreviewConfig().isFailure).isTrue()
+    }
+
+    @Test
+    fun `without a choice, a notification gets the default only when there was a sync`() = runTest {
+        assertThat(createService().getStoredMediaPreviewConfig().isFailure).isTrue()
+
+        store[WireKeys.PUSH_RULES] = "{}"
+        assertThat(createService().getStoredMediaPreviewConfig().getOrThrow()).isEqualTo(MediaPreviewConfig.DEFAULT)
+    }
+
+    @Test
     fun `the stable event counts, whichever changes last`() = runTest {
         store[STABLE] = """{"media_previews": "off", "invite_avatars": "on"}"""
         createService().mediaPreviewConfigFlow.test {

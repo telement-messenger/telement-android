@@ -18,7 +18,9 @@ dependencies {
     api(libs.kotlinx.collections.immutable)
     api(projects.libraries.matrix.api)
 
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.test.junit)
     testImplementation(libs.test.truth)
     testImplementation(projects.libraries.matrix.test)
+    testImplementation(projects.telement.libraries.mediavisibility.test)
 }

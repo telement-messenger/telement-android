@@ -14,6 +14,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoiceStore
+import dev.hloth.telement.libraries.mediavisibility.api.showsNewMedia
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -31,12 +33,9 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.exception.NotificationResolverException
-import io.element.android.libraries.matrix.api.media.getMediaPreviewValue
-import io.element.android.libraries.matrix.api.media.isPreviewEnabled
 import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.NotificationData
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
-import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
@@ -48,6 +47,9 @@ import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEv
 import io.element.android.libraries.push.impl.telement.NotificationText
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import timber.log.Timber
 
 private val loggerTag = LoggerTag("DefaultNotifiableEventResolver", LoggerTag.NotificationLoggerTag)
@@ -84,6 +86,7 @@ class DefaultNotifiableEventResolver(
     private val fallbackNotificationFactory: FallbackNotificationFactory,
     private val featureFlagService: FeatureFlagService,
     private val notificationText: NotificationText, // Telement: the text of messages and stickers (TL-NTF-001)
+    private val roomMediaChoiceStoreFactory: RoomMediaChoiceStore.Factory,
 ) : NotifiableEventResolver {
     override suspend fun resolveEvents(
         sessionId: SessionId,
@@ -106,9 +109,10 @@ class DefaultNotifiableEventResolver(
             return Result.failure(exception)
         }
 
+        val roomsShowingMedia = notifications.values.mapNotNull { it.getOrNull() }.roomsShowingMedia(client)
         val notificationDataMap = notifications.mapValues { (_, notificationData) ->
             notificationData.flatMap { data ->
-                data.asNotifiableEvent(client, sessionId)
+                data.asNotifiableEvent(client, sessionId, roomsShowingMedia)
             }
         }
 
@@ -127,22 +131,21 @@ class DefaultNotifiableEventResolver(
     private suspend fun NotificationData.asNotifiableEvent(
         client: MatrixClient,
         userId: SessionId,
+        roomsShowingMedia: Set<RoomId>,
     ): Result<ResolvedPushEvent> = runCatchingExceptions {
         when (val content = this.content) {
             is NotificationContent.MessageLike.RoomMessage -> {
-                val showMediaPreview = client.mediaPreviewService.getMediaPreviewValue().isPreviewEnabled(roomJoinRule)
                 val senderDisambiguatedDisplayName = getDisambiguatedDisplayName(content.senderId)
                 val imageMimeType = content.getImageMimetype()
+                val showMediaPreview = roomId in roomsShowingMedia
                 val imageUriString = if (showMediaPreview && imageMimeType != null) {
                     content.fetchImageIfPresent(client, imageMimeType)?.toString()
                 } else {
                     null
                 }
 
-                val isPublicRoom = roomJoinRule == null || roomJoinRule == JoinRule.Public
-                if (imageMimeType != null && !showMediaPreview && isPublicRoom) {
-                    Timber.tag(loggerTag.value)
-                        .d("We should only display media previews for private rooms and the current room is public. Ignoring image uri.")
+                if (imageMimeType != null && !showMediaPreview) {
+                    Timber.tag(loggerTag.value).d("The user's choice hides media in $roomId, or isn't known. Ignoring the image.")
                 } else if (showMediaPreview && content.messageType is ImageMessageType && imageUriString == null) {
                     Timber.tag(loggerTag.value)
                         .w("No image uri returned for message with an image and previews enabled. Something went wrong.")
@@ -393,6 +396,27 @@ class DefaultNotifiableEventResolver(
             }
         }
     }
+
+    /**
+     * The rooms whose new pictures show. That may ask the homeserver, so only for rooms with a picture, once each, and for all at the same time, as
+     * the notifications wait for it.
+     */
+    private suspend fun List<NotificationData>.roomsShowingMedia(client: MatrixClient): Set<RoomId> = coroutineScope {
+        filter { (it.content as? NotificationContent.MessageLike.RoomMessage)?.getImageMimetype() != null }
+            .distinctBy { it.roomId }
+            .map { data ->
+                async { data.roomId.takeIf { runCatchingExceptions { data.showsMedia(client) }.getOrDefault(false) } }
+            }
+            .awaitAll()
+            .filterNotNull()
+            .toSet()
+    }
+
+    private suspend fun NotificationData.showsMedia(client: MatrixClient): Boolean = roomMediaChoiceStoreFactory.get(client).showsNewMedia(
+        roomId = roomId,
+        accountValue = client.mediaPreviewService.getStoredMediaPreviewConfig().getOrNull()?.mediaPreviewValue,
+        joinRule = roomJoinRule,
+    )
 
     /**
      * Fetch the image for message type, only if the mime type is supported, as recommended

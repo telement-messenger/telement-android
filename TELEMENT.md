@@ -678,6 +678,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   room's account data. Until the homeserver answers, usually within a second, the last known choice counts, so media
   hidden elsewhere can still show that long. On the homeservers where Telement's own requests fail (above), a room's
   choice stays unknown and its media stay hidden, except the user's own and those shown one by one.
+- An account's choice of which media show (TL-MED-009) that was made on another device reaches notifications with the
+  sync that follows a push, at most once a minute (`SyncOnNotifiableEvent`), so the first picture after the change can
+  still show. A room's choice counts at once, as the homeserver is asked before a picture shows. A notification that is
+  shown already keeps its picture when media get hidden.
 - Hidden media show Element X's dark box with a Show button (TL-MED-009). The gray placeholder that names what it hides,
   `Show image` and so on, comes with Milestones 3 and 4.
 - WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:

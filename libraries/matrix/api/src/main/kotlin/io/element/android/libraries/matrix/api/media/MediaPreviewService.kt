@@ -30,6 +30,12 @@ interface MediaPreviewService {
     val mediaPreviewConfigFlow: StateFlow<MediaPreviewConfig> // Telement: hides everything at first (TL-MED-009)
 
     /**
+     * What the last sync left, read now. For what runs without the app being open, such as notifications, where the flow's value may never be
+     * read. A failure when it can't be read, or when nothing was synced yet, as after clearing the cache.
+     */
+    suspend fun getStoredMediaPreviewConfig(): Result<MediaPreviewConfig>
+
+    /**
      * Set the media preview display policy. This will update the value on the server and update the local value when successful.
      *
      * @param mediaPreviewValue whether media previews are shown always, never, or only in private rooms.
@@ -43,5 +49,3 @@ interface MediaPreviewService {
      */
     suspend fun setHideInviteAvatars(hide: Boolean): Result<Unit>
 }
-
-fun MediaPreviewService.getMediaPreviewValue() = mediaPreviewConfigFlow.value.mediaPreviewValue

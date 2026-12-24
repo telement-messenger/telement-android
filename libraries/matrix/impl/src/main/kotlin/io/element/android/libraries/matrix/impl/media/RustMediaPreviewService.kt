@@ -10,6 +10,7 @@ package io.element.android.libraries.matrix.impl.media
 
 import dev.hloth.telement.libraries.wire.MediaPreviewContent
 import dev.hloth.telement.libraries.wire.WireKeys
+import io.element.android.libraries.core.extensions.mapCatchingExceptions
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.media.MediaPreviewConfig
 import io.element.android.libraries.matrix.api.media.MediaPreviewService
@@ -51,7 +52,7 @@ class RustMediaPreviewService(
     // Telement: until the choice is read, nothing shows. It is read here, as the SDK gives whichever of the two types changed last (TL-MED-009)
     override val mediaPreviewConfigFlow: StateFlow<MediaPreviewConfig> =
         merge(
-            innerClient.getMediaPreviewConfigChanges().onStart { emit(Unit) }.mapNotNull { getStoredConfig().getOrNull() },
+            innerClient.getMediaPreviewConfigChanges().onStart { emit(Unit) }.mapNotNull { storedContent().map { content -> content.toConfig() }.getOrNull() },
             writtenConfigs,
         )
             .stateIn(sessionCoroutineScope, started = SharingStarted.Lazily, initialValue = HIDDEN_UNTIL_KNOWN)
@@ -70,12 +71,21 @@ class RustMediaPreviewService(
         return write { MediaPreviewContent.withInviteAvatarsHidden(it, hide) }
     }
 
-    private suspend fun getStoredConfig(): Result<MediaPreviewConfig> = withContext(sessionDispatcher) {
+    override suspend fun getStoredMediaPreviewConfig(): Result<MediaPreviewConfig> = withContext(sessionDispatcher) {
+        storedContent().mapCatchingExceptions { content ->
+            // Nothing at all means the default only once there was a sync. The flow can't tell the two apart, as the SDK says nothing when the
+            // first sync brings no choice.
+            check(content != null || innerClient.accountData(WireKeys.PUSH_RULES) != null) { "The account data was never synced" }
+            content.toConfig()
+        }
+    }
+
+    private suspend fun storedContent(): Result<JsonObject?> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             MediaPreviewContent.of(
                 stable = innerClient.accountData(WireKeys.MEDIA_PREVIEW_CONFIG_STABLE),
                 unstable = innerClient.accountData(WireKeys.MEDIA_PREVIEW_CONFIG_UNSTABLE),
-            ).toConfig()
+            )
         }
     }
 

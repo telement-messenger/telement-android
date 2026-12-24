@@ -11,6 +11,7 @@ package io.element.android.libraries.push.impl.notifications
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import dev.hloth.telement.libraries.eventnames.EventShortName
+import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaChoiceStore
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -1113,6 +1114,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
                 permalinkParser = FakePermalinkParser(),
                 eventShortName = EventShortName(AndroidStringProvider(context.resources)),
             ),
+            roomMediaChoiceStoreFactory = FakeRoomMediaChoiceStore(),
         )
     }
 }

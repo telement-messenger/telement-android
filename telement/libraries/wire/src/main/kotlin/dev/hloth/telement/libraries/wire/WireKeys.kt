@@ -90,6 +90,9 @@ object WireKeys {
     /** MSC4278's unstable name for it, the only one that Element, and so Desktop, reads and writes (TL-MED-009). */
     const val MEDIA_PREVIEW_CONFIG_UNSTABLE = "io.element.msc4278.media_preview_config"
 
+    /** The push rules in the account data. The first sync brings them for every account, so without them none has ended (TL-MED-009). */
+    const val PUSH_RULES = "m.push_rules"
+
     /** The emoji history in the account data (spec v1.18), the only one Telement writes (TL-DAT-017). */
     const val RECENT_EMOJI = "m.recent_emoji"
 
