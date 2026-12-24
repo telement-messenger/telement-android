@@ -8,6 +8,7 @@
 
 package io.element.android.x.di
 
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoiceStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import io.element.android.features.callnative.api.NativeCallScreenHost
@@ -46,6 +47,8 @@ interface AppBindings {
     fun buildMeta(): BuildMeta
 
     fun appNavigationStateService(): AppNavigationStateService // Telement: whether the main screen is visible (TL-NTF-001)
+
+    fun roomMediaChoiceStoreFactory(): RoomMediaChoiceStore.Factory
 
     /** For `ElementXApplication`, which the native call screen asks for its host. */
     fun nativeCallScreenHost(): NativeCallScreenHost

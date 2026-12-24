@@ -69,6 +69,8 @@ class ElementXApplication private constructor(
 
         bindings<ApplicationBindings>().inject(this)
         elementCallActivityHost.bind { bindings<AppBindings>().nativeCallScreenHost() }
+        // Telement: it exists once something asks for it, and has to hear of a sign-out to forget the account's choices (TL-MED-009)
+        bindings<AppBindings>().roomMediaChoiceStoreFactory()
         applicationInfoLogger.log()
         // Telement: the push service exists once something asks for it, and has to hear of a sign-out to forget the account's pusher, also of one
         // on the signed-out or the PIN screen, where nothing else needs it (TL-NTF-016). It opens a database, so not on the main thread

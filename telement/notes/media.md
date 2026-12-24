@@ -99,8 +99,10 @@ Priority: P1
 
 Priority: P0 (the user's choice to hide media must hold on every device)
 
-- Read and write the same account data and room account data. Check what matrix-rust-sdk and Element X already offer for
-  MSC4278; the research doesn't cover it.
+- Read and write the same account data and room account data. matrix-rust-sdk has functions for the account's choice
+  alone. They give whichever of the two types changed last and write only the unstable one, so Android reads and writes
+  both itself (`RustMediaPreviewService`). Its bindings have no room account data: Android asks the homeserver for a
+  room's choice when the chat opens, keeps the answer (`RoomMediaChoiceStore`), and hides media until it knows.
 - Keep the per-message choices in local storage only.
 - The `Hide` item belongs in the long-press message menu.
 
