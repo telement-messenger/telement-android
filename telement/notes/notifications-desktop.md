@@ -296,7 +296,9 @@ account, keeps it and decrypts; Telement wraps its key manager (`SafeKeyManager`
 the app at every start. Firebase's pushes have one key set for all accounts, as they share the installation ID
 (`FirebasePushKeys`); it is encrypted with a Keystore key and goes with the last account that uses it. Neither is in a
 backup. A push is dropped unless it decrypts, names a known account and has a chat and an event or only a count; the
-push history has its size, never its content. An event that was fetched isn't fetched again when its push comes twice.
+push history has its size, never its content. One that isn't encrypted to the phone's keys also registers the pusher
+again, at most once an hour (`UnreadablePushes`), as the homeserver may still have old keys or another gateway. An event
+that was fetched isn't fetched again when its push comes twice.
 
 The pusher is registered again only when the session, its push key, its keys or the gateway change (`RegisteredPusher`),
 as registering turns on a pusher that another session has turned off. A homeserver drops a pusher that the gateway

@@ -24,6 +24,7 @@ import io.element.android.libraries.pushproviders.unifiedpush.telement.EndpointR
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import io.element.android.libraries.pushproviders.unifiedpush.telement.SafeKeyManager
 import io.element.android.libraries.pushproviders.unifiedpush.telement.UnifiedPushKeys
+import io.element.android.libraries.pushproviders.unifiedpush.telement.UnreadablePushes
 import io.element.android.libraries.pushproviders.unifiedpush.telement.pushKeyOf
 import io.element.android.libraries.pushproviders.unifiedpush.telement.toPushKeySet
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
     @Inject lateinit var endpointRegistrationHandler: EndpointRegistrationHandler
     @Inject lateinit var fetchPushForegroundServiceManager: FetchPushForegroundServiceManager
     @Inject lateinit var unifiedPushKeys: UnifiedPushKeys
+    @Inject lateinit var unreadablePushes: UnreadablePushes
 
     @AppCoroutineScope
     @Inject lateinit var coroutineScope: CoroutineScope
@@ -80,6 +82,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
                         providerInfo = "${UnifiedPushConfig.NAME} - $instance",
                         data = "${message.content.size} bytes, decrypted: ${message.decrypted}",
                     )
+                    if (!message.decrypted) unreadablePushes.onReceived(instance)
                     fetchPushForegroundServiceManager.stop()
                 }
                 // Telement: closing what was read on another device can wait for the device to wake up (TL-NTF-016)

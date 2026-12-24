@@ -16,15 +16,24 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dev.hloth.telement.appconfig.PushConfig
 import dev.hloth.telement.libraries.pushcrypto.PushKeySet
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SECRET
+import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
+import io.element.android.libraries.push.api.PushService
+import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.push.test.test.FakePushHandler
+import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
+import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+import io.element.android.libraries.pushproviders.test.FakePushProvider
 import io.element.android.libraries.pushproviders.test.aPushKeySet
 import io.element.android.libraries.pushproviders.test.telement.GatewayMessages
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
@@ -33,6 +42,10 @@ import io.element.android.libraries.pushproviders.unifiedpush.telement.EndpointR
 import io.element.android.libraries.pushproviders.unifiedpush.telement.FakeUnifiedPushKeys
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import io.element.android.libraries.pushproviders.unifiedpush.telement.UnifiedPushKeys
+import io.element.android.libraries.pushproviders.unifiedpush.telement.UnreadablePushes
+import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
+import io.element.android.libraries.pushstore.test.userpushstore.clientsecret.FakePushClientSecret
+import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
@@ -188,7 +201,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
                 unlock = unlockLambda,
             ),
         )
-        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage("""{"notification":{"id":"","counts":{"unread":0}}}"""), A_SECRET)
+        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage("""{"cs":"$A_SECRET","unread":0}"""), A_SECRET)
         advanceUntilIdle()
         handleCountsResult.assertions()
             .isCalledOnce()
@@ -207,7 +220,25 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         )
         vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage("secret"), A_SECRET)
         advanceUntilIdle()
-        handleInvalidResult.assertions().isCalledOnce().with(value(UnifiedPushConfig.NAME + " - " + A_SECRET), value("6 bytes, decrypted: false"))
+        handleInvalidResult.assertions().isCalledOnce().with(value(UnifiedPushConfig.NAME + " - " + A_SECRET), value("6 bytes, decrypted: true"))
+    }
+
+    @Test
+    fun `onMessage not encrypted is dropped, lets the device sleep and registers again`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val handleInvalidResult = lambdaRecorder<String, String, Unit> { _, _ -> }
+        val unlockLambda = lambdaRecorder<Boolean> { true }
+        val registerWithLambda = lambdaRecorder<MatrixClient, PushProvider, Distributor, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            pushHandler = FakePushHandler(handleInvalidResult = handleInvalidResult),
+            pushHandlingWakeLock = FakeFetchPushForegroundServiceManager(lock = { true }, unlock = unlockLambda),
+            pushService = FakePushService(currentPushProvider = { FakePushProvider() }, registerWithLambda = registerWithLambda),
+        )
+        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage(decrypted = false), A_SECRET)
+        advanceUntilIdle()
+        handleInvalidResult.assertions().isCalledOnce()
+        registerWithLambda.assertions().isCalledOnce()
+        unlockLambda.assertions().isCalledOnce()
     }
 
     @Test
@@ -396,6 +427,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         removedGatewayHandler: UnifiedPushRemovedGatewayHandler = UnifiedPushRemovedGatewayHandler { lambdaError() },
         pushHandlingWakeLock: FakeFetchPushForegroundServiceManager = FakeFetchPushForegroundServiceManager(),
         unifiedPushKeys: UnifiedPushKeys = FakeUnifiedPushKeys(),
+        pushService: PushService = FakePushService(),
     ): VectorUnifiedPushMessagingReceiver {
         return VectorUnifiedPushMessagingReceiver().apply {
             this.pushParser = unifiedPushParser
@@ -407,13 +439,21 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
             this.coroutineScope = this@createVectorUnifiedPushMessagingReceiver
             this.fetchPushForegroundServiceManager = pushHandlingWakeLock
             this.unifiedPushKeys = unifiedPushKeys
+            this.unreadablePushes = UnreadablePushes(
+                pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { A_SESSION_ID }),
+                matrixClientProvider = FakeMatrixClientProvider { Result.success(FakeMatrixClient()) },
+                pushService = pushService,
+                userPushStoreFactory = FakeUserPushStoreFactory(),
+                pushHandler = pushHandler,
+                clock = FakeSystemClock(),
+            )
         }
     }
 }
 
 private fun aPushMessage(
-    data: String = UnifiedPushParserTest.UNIFIED_PUSH_DATA,
-    decrypted: Boolean = false,
+    data: String = """{"cs":"$A_SECRET","room_id":"$A_ROOM_ID","event_id":"$AN_EVENT_ID","unread":1}""",
+    decrypted: Boolean = true,
 ) = PushMessage(
     content = data.toByteArray(),
     decrypted = decrypted,

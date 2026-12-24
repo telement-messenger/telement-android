@@ -23,15 +23,5 @@ sealed interface ReceivedPush {
     data class Counts(
         val clientSecret: String,
         val unread: Int?,
-    ) : ReceivedPush {
-        companion object {
-            /**
-             * Counts, when the push names neither an event nor a chat; with only one of them it is incomplete. The push gateway
-             * API leaves out a count of zero, so [unread] is missing once everything is read.
-             */
-            fun of(eventId: String?, roomId: String?, unread: Int?, clientSecret: String): Counts? {
-                return if (eventId == null && roomId == null) Counts(clientSecret = clientSecret, unread = unread ?: 0) else null
-            }
-        }
-    }
+    ) : ReceivedPush
 }

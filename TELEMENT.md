@@ -324,8 +324,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   tests: `libraries/pushproviders/firebase/…/FirebaseGatewayProvider.kt`, and in
   `libraries/pushproviders/unifiedpush/…/` `DefaultPushGatewayHttpUrlProvider.kt`, `UnifiedPushGatewayResolver.kt` and
   `UnifiedPushGatewayUrlResolver.kt`.
-- TL-NTF-016: the plain push that Element's gateway sends through Firebase (`FirebasePushParser`). Telement's gateway
-  encrypts it. Deleted file: `libraries/pushproviders/firebase/…/PushDataFirebase.kt`.
+- TL-NTF-016: the plain pushes that Element's gateway sends through Firebase (`FirebasePushParser`) and UnifiedPush's
+  through the push app (`UnifiedPushParser`). Telement's gateway encrypts them. Deleted files:
+  `libraries/pushproviders/firebase/…/PushDataFirebase.kt`,
+  `libraries/pushproviders/unifiedpush/…/PushDataUnifiedPush.kt`.
 - TL-NTF-016: the way from the start's push error to the troubleshooting screen
   (`PreferencesEntryPoint.InitialTarget.NotificationTroubleshoot`). It opens the notification settings, where a push
   app can be chosen.
