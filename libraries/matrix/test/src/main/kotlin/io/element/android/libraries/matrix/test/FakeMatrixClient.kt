@@ -43,6 +43,7 @@ import io.element.android.libraries.matrix.api.search.MessageSearchService
 import io.element.android.libraries.matrix.api.search.SearchBackfillService
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.api.telement.room.RawStateEvent
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -130,6 +131,7 @@ class FakeMatrixClient(
     private val setAccountDataLambda: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
     private val fetchRoomAccountDataLambda: suspend (RoomId, String) -> Result<String?> = { _, _ -> lambdaError() },
     private val setRoomAccountDataLambda: suspend (RoomId, String, String) -> Result<Unit> = { _, _, _ -> lambdaError() },
+    private val fetchRoomStateEventsLambda: suspend (String, Set<RoomId>) -> Result<Map<RoomId, List<RawStateEvent>>> = { _, _ -> lambdaError() },
     private val markRoomAsFullyReadResult: (RoomId, EventId) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markAllRoomsAsReadResult: () -> Result<Unit> = { Result.success(Unit) },
     private val performDatabaseVacuumLambda: () -> Result<Unit> = { lambdaError() },
@@ -445,6 +447,10 @@ class FakeMatrixClient(
 
     override suspend fun setRoomAccountData(roomId: RoomId, eventType: String, content: String): Result<Unit> {
         return setRoomAccountDataLambda(roomId, eventType, content)
+    }
+
+    override suspend fun fetchRoomStateEvents(eventType: String, roomIds: Set<RoomId>): Result<Map<RoomId, List<RawStateEvent>>> {
+        return fetchRoomStateEventsLambda(eventType, roomIds)
     }
 
     override suspend fun markRoomAsFullyRead(roomId: RoomId, eventId: EventId): Result<Unit> {

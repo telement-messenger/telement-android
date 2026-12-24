@@ -691,8 +691,14 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   `Show image` and so on, comes with Milestones 3 and 4.
 - Which sticker packs are on for every room, and the legacy personal pack, change here within half a minute when another
   device changes them, or when the app returns to the foreground (TL-STK-003), as the Rust SDK's bindings don't tell
-  when such account data changes. Packs that a room has only under MSC2545's name `im.ponies.room_emotes`, as Cinny,
-  FluffyChat and Nheko write them, are missing: the Rust SDK never asks the homeserver for them.
+  when such account data changes.
+- The Rust SDK never asks the homeserver for packs under MSC2545's name `im.ponies.room_emotes`, as Cinny, FluffyChat
+  and Nheko write them, so Telement does with a sliding sync request of its own (`MatrixClient.fetchRoomStateEvents`,
+  TL-STK-003). It gets all of them each time, so it asks when packs are opened or the app returns to the foreground,
+  and otherwise only every 10 minutes: a change to such a copy can take that long to show. They are missing until the
+  first answer after a start, as offline, and where Telement's own requests fail (above), take more than a minute or
+  bring more than 8 MB. By its code Synapse answers such a request, but it hasn't been tried with any homeserver yet,
+  and other kinds of them are unchecked.
 - A sticker pack that was redacted, not deleted with empty content as apps do, stays until the packs are opened again,
   and for good when the redaction came while the app was away and other messages followed (TL-STK-003), as to the Rust
   SDK a redaction isn't a change of the room's state.

@@ -17,6 +17,7 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.paths.SessionPaths
+import io.element.android.libraries.matrix.api.telement.room.RawStateEvent
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomInfo
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustSession
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustUserProfile
@@ -377,6 +378,24 @@ class RustMatrixClientTest {
         assertThat(client.fetchRoomAccountData(A_ROOM_ID, AN_ACCOUNT_DATA_EVENT_TYPE).isFailure).isTrue()
         assertThat(client.setRoomAccountData(A_ROOM_ID, AN_ACCOUNT_DATA_EVENT_TYPE, AN_ACCOUNT_DATA_CONTENT).isFailure).isTrue()
         assertThat(homeserver.requests).hasSize(2)
+    }
+
+    @Test
+    fun `fetchRoomStateEvents asks the homeserver, unless the session is ending`() = runTest {
+        val homeserver = TestHomeserver(200 to """{"pos": "1", "rooms": {"$A_ROOM_ID": {}}}""")
+        val client = createRustMatrixClient(
+            client = FakeFfiClient(
+                session = aRustSession().copy(homeserverUrl = "https://matrix.example.org"),
+                clearCachesResult = {},
+            ),
+            homeserverCallFactory = homeserver.callFactory,
+        )
+
+        assertThat(client.fetchRoomStateEvents("org.example.custom", setOf(A_ROOM_ID)).getOrThrow()).containsExactly(A_ROOM_ID, emptyList<RawStateEvent>())
+
+        client.clearCache()
+        assertThat(client.fetchRoomStateEvents("org.example.custom", setOf(A_ROOM_ID)).isFailure).isTrue()
+        assertThat(homeserver.requests).hasSize(1)
     }
 
     @Test

@@ -7,8 +7,8 @@ Priority: P0
   without live updates. Its FFI `ImagePackImage` has only `shortcode`, `url`, `body` and a typed `info`, so the emoji
   list and unknown keys are lost; read packs as raw JSON from `Room::state_events()` (`content_json`) instead.
 - Custom state types come down sliding sync only when listed in `required_state`. The room list asks for
-  `m.room.image_pack` but not `im.ponies.room_emotes`, and the research found no FFI setting to add a type, so a port
-  likely needs an SDK change to see packs that only Cinny, FluffyChat or Nheko edited. Write both copies with
+  `m.room.image_pack` but not `im.ponies.room_emotes`, and the research found no FFI setting to add a type. Android
+  asks the homeserver itself for packs that only Cinny, FluffyChat or Nheko edited (TL-STK-003). Write both copies with
   `send_state_event_raw`.
 - Keep unknown keys: decode packs into a JSON tree (`kotlinx.serialization.json.JsonObject`, Swift `[String: Any]` or
   an `AnyCodable` wrapper), never into fixed `Codable` or data classes, which drop what they don't name.

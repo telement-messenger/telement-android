@@ -32,6 +32,8 @@ import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
+import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
+import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +44,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -56,6 +59,7 @@ class DefaultImagePackRepositoryTest {
     private val infos = MutableStateFlow(emptyMap<RoomId, RoomInfo>())
     private val states = MutableStateFlow(emptyMap<Pair<RoomId, StateEventType>, Map<String, RawStateEvent>>())
     private val rooms = mutableMapOf<RoomId, FakeBaseRoom>()
+    private val unstableEvents = mutableMapOf<RoomId, List<RawStateEvent>>()
     private val accountData = FakeGlobalAccountData()
     private val webSettings = FakeWebSettings()
 
@@ -64,6 +68,10 @@ class DefaultImagePackRepositoryTest {
         roomListService = FakeRoomListService(
             imagePackRooms = infos.map { infos -> infos.values.filter { it.isImagePackRoom }.map { aRoomSummary(info = it) } },
         ),
+        fetchRoomStateEventsLambda = { eventType, roomIds ->
+            assertThat(eventType).isEqualTo("im.ponies.room_emotes")
+            Result.success(unstableEvents.filterKeys(roomIds::contains))
+        },
     ).apply {
         getRoomInfoFlowLambda = { roomId -> infos.map { Optional.ofNullable(it[roomId]) }.distinctUntilChanged() }
     }
@@ -347,6 +355,34 @@ class DefaultImagePackRepositoryTest {
     }
 
     @Test
+    fun `reads the newer of a pack's two events, the stable one when both are as old`() = runTest {
+        givenRoom(aRoom, packs = mapOf("a" to aPack("A"), "b" to aPack("B"), "c" to aPack("C"), "d" to aPack("D")), packTime = 1_000)
+        unstableEvents[aRoom] = listOf(
+            RawStateEvent(stateKey = "a", contentJson = aPack("A from Cinny"), timestamp = 2_000),
+            RawStateEvent(stateKey = "b", contentJson = aPack("B from Cinny"), timestamp = 1_000),
+            RawStateEvent(stateKey = "c", contentJson = aPack("C from Cinny"), timestamp = 999),
+            RawStateEvent(stateKey = "d", contentJson = "{}", timestamp = 2_000),
+            RawStateEvent(stateKey = "e", contentJson = aPack("E from Cinny"), timestamp = 1),
+        )
+
+        assertThat(stickerPacks().map { it.name }).containsExactly("A from Cinny", "B", "C", "E from Cinny").inOrder()
+    }
+
+    @Test
+    fun `an enabled pack and one of a space can have only the unstable name`() = runTest {
+        givenRoom(anotherRoom)
+        givenRoom(RoomId("!s1:example.org"))
+        givenRoom(aRoom, parents = mapOf("!s1:example.org" to CANONICAL))
+        givenEnabled("""{"$anotherRoom": {"frogs": {}}}""", type = WireKeys.IMAGE_PACK_ROOMS_UNSTABLE)
+        unstableEvents[anotherRoom] = listOf(RawStateEvent(stateKey = "frogs", contentJson = aPack("Frogs"), timestamp = 1_000))
+        unstableEvents[RoomId("!s1:example.org")] = listOf(RawStateEvent(stateKey = "", contentJson = aPack("Space's"), timestamp = 1_000))
+
+        assertThat(stickerPacks().map { it.name to it.source })
+            .containsExactly("Frogs" to ImagePackSource.Enabled, "Space's" to ImagePackSource.Space)
+            .inOrder()
+    }
+
+    @Test
     fun `closes the rooms when nobody listens any more`() = runTest {
         givenRoom(aRoom, packs = mapOf("cats" to aPack("Cats")))
 
@@ -382,7 +418,7 @@ class DefaultImagePackRepositoryTest {
     private fun <T : Any> TestScope.latest(flow: (DefaultImagePackRepository) -> Flow<T>): T {
         var latest: T? = null
         val job = launch { flow(createRepository()).collect { latest = it } }
-        runCurrent()
+        fetchUnstablePacks()
         job.cancel()
         runCurrent()
         return checkNotNull(latest)
@@ -393,14 +429,20 @@ class DefaultImagePackRepositoryTest {
         var latest: T? = null
         backgroundScope.launch { flow(createRepository()).collect { latest = it } }
         return {
-            runCurrent()
+            fetchUnstablePacks()
             checkNotNull(latest)
         }
     }
 
+    /** It waits a moment for more listeners before it asks. */
+    private fun TestScope.fetchUnstablePacks() {
+        advanceTimeBy(1_000)
+        runCurrent()
+    }
+
     private fun TestScope.createRepository(client: MatrixClient = matrixClient) = DefaultImagePackRepository(
         matrixClient = client,
-        packRooms = PackRooms(client),
+        packRooms = PackRooms(client, UnstablePacks(client, FakeAppForegroundStateService(), FakeSystemClock(), backgroundScope)),
         accountData = accountData,
         webSettings = webSettings,
         dispatchers = testCoroutineDispatchers(),
@@ -419,9 +461,10 @@ class DefaultImagePackRepositoryTest {
         creators: List<UserId> = emptyList(),
         isImagePackRoom: Boolean = false,
         creationTime: Long = 0,
+        packTime: Long = 0,
     ) {
         states.value += mapOf(
-            Pair(roomId, StateEventType.RoomImagePack) to packs.toEvents(),
+            Pair(roomId, StateEventType.RoomImagePack) to packs.toEvents(packTime),
             Pair(roomId, StateEventType.SpaceParent) to parents.toEvents(),
             Pair(roomId, StateEventType.RoomCreate) to mapOf("" to "{}").toEvents(creationTime),
         )

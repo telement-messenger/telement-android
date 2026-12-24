@@ -35,8 +35,10 @@ Priority: P0
     - its FFI `ImagePackImage` has only `shortcode`, `url`, `body` and a typed `info`, which, by research.md's reading
       of the struct, drops Telement's `dev.hloth.telement.emoji` list.
 - Raw state through `Room::state_events()` (`content_json`) works only for types in sliding sync's `required_state`: the
-  room list asks for `m.room.image_pack` but not `im.ponies.room_emotes`, and no FFI setting adds types. Ports need an
-  SDK change (or a `/state` request) to read the unstable copies.
+  room list asks for `m.room.image_pack` but not `im.ponies.room_emotes`, and no FFI setting adds types. Android reads
+  the unstable copies with a small sliding sync request of its own (`HomeserverRoomState`): on a connection ID of its
+  own, without lists or extensions, for those events in the rooms needed. `GET /state/<type>/<key>` gives no time and
+  can't list keys, and all of a room's state has every member.
 - Android has ports of `parseImagePack.ts` and `enabledPacks.ts` in `:telement:libraries:wire` (`ImagePackContent`,
   `EnabledPacks`), and of `ImagePackStore.ts` in `:telement:libraries:stickers`. `BaseRoom.rawStateEvents` gives the
   packs' raw state. Each reader opens the rooms it needs and closes them when nobody listens any more, so collect only
@@ -175,7 +177,7 @@ Priority: P1
 - Add a Stickers screen to the room details of group rooms, and a "Change sticker packs" row where the port sets room
   permissions, setting both event names in one power levels change.
 - matrix-rust-sdk's sliding sync asks for `m.room.image_pack` but not `im.ponies.room_emotes`, so packs that Cinny,
-  FluffyChat or Nheko put in a room are missing until the SDK asks for both (TL-STK-003).
+  FluffyChat or Nheko put in a room need a request of the port's own until the SDK asks for both (TL-STK-003).
 - Element X iOS already lists and sends from the room's packs (#6567, #6565).
 
 ### TL-STK-016 Sharing sticker packs

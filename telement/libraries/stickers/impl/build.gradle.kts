@@ -25,10 +25,14 @@ dependencies {
     implementation(projects.libraries.core)
     implementation(projects.libraries.di)
     implementation(projects.libraries.matrix.api)
+    implementation(projects.services.appnavstate.api)
+    implementation(projects.services.toolbox.api)
     implementation(projects.telement.libraries.accountdata.api)
     implementation(projects.telement.libraries.wire)
 
     testCommonDependencies(libs)
     testImplementation(projects.libraries.matrix.test)
+    testImplementation(projects.services.appnavstate.test)
+    testImplementation(projects.services.toolbox.test)
     testImplementation(projects.telement.libraries.accountdata.test)
 }

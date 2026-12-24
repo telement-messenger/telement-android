@@ -56,6 +56,7 @@ import io.element.android.libraries.matrix.api.scanner.ContentScanner
 import io.element.android.libraries.matrix.api.search.SearchBackfillStrategy
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncState
+import io.element.android.libraries.matrix.api.telement.room.RawStateEvent
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
@@ -94,6 +95,7 @@ import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverAc
 import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverApi
 import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverCallFactory
 import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverPushers
+import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverRoomState
 import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import io.element.android.libraries.matrix.impl.telement.room.chatsUnreadCount
 import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
@@ -328,8 +330,10 @@ class RustMatrixClient(
         fetchAccountData = ::fetchAccountData,
     )
 
-    // The account data as the homeserver has it, which the SDK's bindings don't give (TL-DAT-013)
-    private val homeserverAccountData = HomeserverAccountData(HomeserverApi(innerClient, homeserverCallFactory), sessionId)
+    // What the SDK's bindings don't give: the homeserver's copy of the account data, and state the SDK doesn't sync (TL-DAT-013, TL-DAT-001)
+    private val homeserverApi = HomeserverApi(innerClient, homeserverCallFactory)
+    private val homeserverAccountData = HomeserverAccountData(homeserverApi, sessionId)
+    private val homeserverRoomState = HomeserverRoomState(homeserverApi)
 
     private var clientDelegateTaskHandle: TaskHandle? = innerClient.setDelegate(sessionDelegate)
 
@@ -1034,6 +1038,15 @@ class RustMatrixClient(
         runCatchingExceptions {
             check(!isShuttingDown) { "The session is ending" }
             homeserverAccountData.setOfRoom(roomId, eventType, content)
+        }
+    }
+
+    override suspend fun fetchRoomStateEvents(eventType: String, roomIds: Set<RoomId>): Result<Map<RoomId, List<RawStateEvent>>> {
+        return withContext(sessionDispatcher) {
+            runCatchingExceptions {
+                check(!isShuttingDown) { "The session is ending" }
+                homeserverRoomState.get(eventType, roomIds)
+            }
         }
     }
 

@@ -44,6 +44,7 @@ import io.element.android.libraries.matrix.api.search.MessageSearchService
 import io.element.android.libraries.matrix.api.search.SearchBackfillService
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.api.telement.room.RawStateEvent
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -495,6 +496,15 @@ interface MatrixClient {
      * @param content the new content, as a raw JSON object.
      */
     suspend fun setRoomAccountData(roomId: RoomId, eventType: String, content: String): Result<Unit>
+
+    /**
+     * Returns the current state events of type [eventType] in the given rooms, straight from the homeserver, for a type that the SDK doesn't
+     * sync. For the others there is [BaseRoom.rawStateEvents]. A room the user isn't in is missing.
+     *
+     * @param eventType the Matrix event type of the state events.
+     * @param roomIds the rooms, at least one.
+     */
+    suspend fun fetchRoomStateEvents(eventType: String, roomIds: Set<RoomId>): Result<Map<RoomId, List<RawStateEvent>>>
 
     /**
      * Marks the room with the provided [roomId] as read, sending a fully read receipt for [eventId].

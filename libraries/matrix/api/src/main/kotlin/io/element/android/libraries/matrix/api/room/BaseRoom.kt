@@ -292,7 +292,8 @@ interface BaseRoom : Closeable {
      * A redaction doesn't count as a change: the redacted event is empty only the next time the flow is collected, once the SDK has the
      * redaction.
      *
-     * The SDK knows only the types it asks the homeserver for. Any other type is always empty, `im.ponies.room_emotes` too.
+     * The SDK knows only the types it asks the homeserver for. Any other type is always empty, `im.ponies.room_emotes` too: see
+     * `MatrixClient.fetchRoomStateEvents`.
      *
      * @param type the type of the state events.
      */

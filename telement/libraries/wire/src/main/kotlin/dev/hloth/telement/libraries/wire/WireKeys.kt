@@ -102,6 +102,9 @@ object WireKeys {
     /** The history of Element X and of older versions of Element Web, read too (TL-DAT-017). */
     const val RECENT_EMOJI_LEGACY = "io.element.recent_emoji"
 
+    /** MSC2545's state event of a pack, the only one Cinny, FluffyChat and Nheko know (TL-DAT-001). */
+    const val IMAGE_PACK_UNSTABLE = "im.ponies.room_emotes"
+
     /** The account data with the packs the user turned on for every room (spec v1.19, TL-DAT-002). */
     const val IMAGE_PACK_ROOMS = "m.image_pack.rooms"
 

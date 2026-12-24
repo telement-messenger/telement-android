@@ -63,6 +63,14 @@ class PackRoom(
             }
             .map { it.stateKey }
     }
+
+    /** With the packs' other events, under MSC2545's name. */
+    fun withUnstablePacks(unstableEvents: List<RawStateEvent>) = PackRoom(
+        roomId = roomId,
+        name = name,
+        avatarUrl = avatarUrl,
+        packEvents = newestPackEvents(stable = packEvents, unstable = unstableEvents),
+    )
 }
 
 /** Follows the rooms and spaces that hold sticker packs. */
@@ -70,11 +78,17 @@ class PackRoom(
 @Inject
 class PackRooms(
     private val matrixClient: MatrixClient,
+    private val unstablePacks: UnstablePacks,
 ) {
     /** The rooms by their ID. A room the user isn't in is null, as its state can't be read. */
     fun observe(roomIds: Set<RoomId>): Flow<Map<RoomId, PackRoom?>> {
         if (roomIds.isEmpty()) return flowOf(emptyMap())
         return combine(roomIds.map { roomId -> observe(roomId).map { room -> roomId to room } }) { rooms -> rooms.toMap() }
+            .flatMapLatest { rooms ->
+                unstablePacks.observe(rooms.filterValues { it != null }.keys).map { unstableEvents ->
+                    rooms.mapValues { (roomId, room) -> room?.withUnstablePacks(unstableEvents[roomId].orEmpty()) }
+                }
+            }
     }
 
     /** The canonical space of a room, that one's, and so on, as far as the user is in them. Each once. */
@@ -149,4 +163,12 @@ class PackRooms(
             room.use { emitAll(it.rawStateEvents(type)) }
         }
     }
+}
+
+/**
+ * Of a pack's two events the newer one, as an app that knows only one name changes only that. The [stable] one is taken when both are as
+ * old, as Telement writes them. A newer deleted one deletes the pack.
+ */
+internal fun newestPackEvents(stable: List<RawStateEvent>, unstable: List<RawStateEvent>): List<RawStateEvent> {
+    return (stable + unstable).groupBy { it.stateKey }.values.map { events -> events.maxBy { it.timestamp ?: 0 } }
 }
