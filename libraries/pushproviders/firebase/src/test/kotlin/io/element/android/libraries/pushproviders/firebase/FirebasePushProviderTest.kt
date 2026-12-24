@@ -266,7 +266,16 @@ class FirebasePushProviderTest {
             ),
         )
         val result = firebasePushProvider.getPushConfig(A_SESSION_ID)
-        assertThat(result).isEqualTo(Config(A_FIREBASE_GATEWAY, "aToken"))
+        assertThat(result).isEqualTo(Config(A_FIREBASE_GATEWAY, "aToken", GatewayMessages.phone().publicKeySet))
+    }
+
+    @Test
+    fun `getCurrentUserPushConfig no keys`() = runTest {
+        val firebasePushProvider = createFirebasePushProvider(
+            firebaseStore = InMemoryFirebaseStore(installationId = "aToken"),
+            firebasePushKeys = FakeFirebasePushKeys(keys = null),
+        )
+        assertThat(firebasePushProvider.getPushConfig(A_SESSION_ID)).isNull()
     }
 
     @Test

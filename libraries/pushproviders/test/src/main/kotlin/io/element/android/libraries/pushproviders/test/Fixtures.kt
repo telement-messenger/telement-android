@@ -14,12 +14,13 @@ import io.element.android.libraries.pushproviders.api.Config
 fun aSessionPushConfig(
     url: String = "aUrl",
     pushKey: String = "aPushKey",
+    keys: PushKeySet = aPushKeySet(), // Telement: what its gateway encrypts pushes to (TL-NTF-016)
 ) = Config(
     url = url,
     pushKey = pushKey,
+    keys = keys,
 )
 
-// Telement: the keys that pushes are encrypted to (TL-NTF-016)
 fun aPushKeySet(
     p256dh: String = "aPublicKey",
     auth: String = "anAuthSecret",

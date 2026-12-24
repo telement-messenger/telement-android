@@ -8,13 +8,14 @@
 
 package io.element.android.libraries.push.impl.test
 
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeTestPush(
-    private val executeResult: (Config) -> Unit = { lambdaError() }
+    private val executeResult: (SessionId, Config) -> Unit = { _, _ -> lambdaError() }, // Telement: a push for one session (TL-NTF-016)
 ) : TestPush {
-    override suspend fun execute(config: Config) {
-        executeResult(config)
+    override suspend fun execute(sessionId: SessionId, config: Config) {
+        executeResult(sessionId, config)
     }
 }

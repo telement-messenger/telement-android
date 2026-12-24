@@ -76,7 +76,7 @@ class DefaultPushServiceTest {
     @Test
     fun `test push ok`() = runTest {
         val aConfig = aSessionPushConfig()
-        val testPushResult = lambdaRecorder<Config, Unit> { }
+        val testPushResult = lambdaRecorder<SessionId, Config, Unit> { _, _ -> }
         val aPushProvider = FakePushProvider(
             config = aConfig
         )
@@ -88,7 +88,7 @@ class DefaultPushServiceTest {
         assertThat(defaultPushService.testPush(A_SESSION_ID)).isTrue()
         testPushResult.assertions()
             .isCalledOnce()
-            .with(value(aConfig))
+            .with(value(A_SESSION_ID), value(aConfig))
     }
 
     @Test

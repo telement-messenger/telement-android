@@ -14,16 +14,23 @@ class FakePushGatewayApiFactory(
     var baseUrlParameter: String? = null
         private set
 
+    // Telement: with what its gateway needs (TL-NTF-016)
+    var notifyBodyParameter: PushGatewayNotifyBody? = null
+        private set
+
     override fun create(baseUrl: String): PushGatewayAPI {
         baseUrlParameter = baseUrl
-        return FakePushGatewayAPI(notifyResponse)
+        return FakePushGatewayAPI {
+            notifyBodyParameter = it
+            notifyResponse()
+        }
     }
 }
 
 class FakePushGatewayAPI(
-    private val notifyResponse: () -> PushGatewayNotifyResponse
+    private val notifyResponse: (PushGatewayNotifyBody) -> PushGatewayNotifyResponse
 ) : PushGatewayAPI {
     override suspend fun notify(body: PushGatewayNotifyBody): PushGatewayNotifyResponse {
-        return notifyResponse()
+        return notifyResponse(body)
     }
 }

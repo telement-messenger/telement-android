@@ -18,6 +18,8 @@ import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
 
+private val A_PAYLOAD = mapOf("cs" to "aSecret", "p256dh" to "aPublicKey", "auth" to "anAuthSecret")
+
 class DefaultPushGatewayNotifyRequestTest {
     @Test
     fun `notify success`() = runTest {
@@ -38,9 +40,12 @@ class DefaultPushGatewayNotifyRequestTest {
                 pushKey = "aPushKey",
                 eventId = DefaultTestPush.TEST_EVENT_ID,
                 roomId = DefaultTestPush.TEST_ROOM_ID,
+                defaultPayload = A_PAYLOAD,
             )
         )
         assertThat(factory.baseUrlParameter).isEqualTo("aUrl")
+        // Telement: its gateway encrypts the push to the keys in it (TL-NTF-016)
+        assertThat(factory.notifyBodyParameter?.notification?.devices?.single()?.data?.defaultPayload).isEqualTo(A_PAYLOAD)
     }
 
     @Test
@@ -62,6 +67,7 @@ class DefaultPushGatewayNotifyRequestTest {
                 pushKey = "aPushKey",
                 eventId = DefaultTestPush.TEST_EVENT_ID,
                 roomId = DefaultTestPush.TEST_ROOM_ID,
+                defaultPayload = A_PAYLOAD,
             )
         )
         assertThat(factory.baseUrlParameter).isEqualTo("aUrl")
@@ -87,6 +93,7 @@ class DefaultPushGatewayNotifyRequestTest {
                             pushKey = "aPushKey",
                             eventId = DefaultTestPush.TEST_EVENT_ID,
                             roomId = DefaultTestPush.TEST_ROOM_ID,
+                            defaultPayload = A_PAYLOAD,
                         )
                     )
                 }
@@ -113,6 +120,7 @@ class DefaultPushGatewayNotifyRequestTest {
                         pushKey = "aPushKey",
                         eventId = DefaultTestPush.TEST_EVENT_ID,
                         roomId = DefaultTestPush.TEST_ROOM_ID,
+                        defaultPayload = A_PAYLOAD,
                     )
                 )
             }
@@ -140,6 +148,7 @@ class DefaultPushGatewayNotifyRequestTest {
                         pushKey = "aPushKey",
                         eventId = DefaultTestPush.TEST_EVENT_ID,
                         roomId = DefaultTestPush.TEST_ROOM_ID,
+                        defaultPayload = A_PAYLOAD,
                     )
                 )
             }

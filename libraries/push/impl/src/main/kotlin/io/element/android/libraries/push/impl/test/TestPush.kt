@@ -12,19 +12,23 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.push.impl.BuildConfig
 import io.element.android.libraries.push.impl.pushgateway.PushGatewayNotifyRequest
+import io.element.android.libraries.push.impl.telement.pusherPayload
 import io.element.android.libraries.pushproviders.api.Config
+import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 
 interface TestPush {
-    suspend fun execute(config: Config)
+    suspend fun execute(sessionId: SessionId, config: Config)
 }
 
 @ContributesBinding(AppScope::class)
 class DefaultTestPush(
     private val pushGatewayNotifyRequest: PushGatewayNotifyRequest,
+    private val pushClientSecret: PushClientSecret,
 ) : TestPush {
-    override suspend fun execute(config: Config) {
+    override suspend fun execute(sessionId: SessionId, config: Config) {
         pushGatewayNotifyRequest.execute(
             PushGatewayNotifyRequest.Params(
                 url = config.url,
@@ -32,6 +36,8 @@ class DefaultTestPush(
                 pushKey = config.pushKey,
                 eventId = TEST_EVENT_ID,
                 roomId = TEST_ROOM_ID,
+                // Telement: it comes back encrypted, and only for its own session (TL-NTF-016)
+                defaultPayload = pusherPayload(pushClientSecret.getSecretForUser(sessionId), config.keys),
             )
         )
     }

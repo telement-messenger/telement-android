@@ -12,6 +12,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.Config
+import io.element.android.libraries.pushproviders.unifiedpush.telement.UnifiedPushKeys
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 
 interface UnifiedPushSessionPushConfigProvider {
@@ -22,14 +23,17 @@ interface UnifiedPushSessionPushConfigProvider {
 class DefaultUnifiedPushPushConfigProvider(
     private val pushClientSecret: PushClientSecret,
     private val unifiedPushStore: UnifiedPushStore,
+    private val unifiedPushKeys: UnifiedPushKeys, // Telement: what its gateway encrypts pushes to (TL-NTF-016)
 ) : UnifiedPushSessionPushConfigProvider {
     override suspend fun provide(sessionId: SessionId): Config? {
         val clientSecret = pushClientSecret.getSecretForUser(sessionId)
         val url = unifiedPushStore.getPushGateway(clientSecret) ?: return null
         val pushKey = unifiedPushStore.getEndpoint(clientSecret) ?: return null
+        val keys = unifiedPushKeys.get(clientSecret) ?: return null
         return Config(
             url = url,
             pushKey = pushKey,
+            keys = keys,
         )
     }
 }

@@ -147,10 +147,12 @@ class FirebasePushProvider(
     }
 
     override suspend fun getPushConfig(sessionId: SessionId): Config? {
+        val keys = firebasePushKeys.get() ?: return null
         return firebaseStore.getInstallationId()?.let { fcmToken ->
             Config(
                 url = firebaseGatewayProvider.getFirebaseGateway(),
-                pushKey = fcmToken
+                pushKey = fcmToken,
+                keys = keys.publicKeySet,
             )
         }
     }

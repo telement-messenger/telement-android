@@ -21,6 +21,7 @@ interface PushGatewayNotifyRequest {
         val pushKey: String,
         val eventId: EventId,
         val roomId: RoomId,
+        val defaultPayload: Map<String, String>, // Telement: as in the pusher, or its gateway would reject the push (TL-NTF-016)
     )
 
     suspend fun execute(params: Params)
@@ -44,9 +45,7 @@ class DefaultPushGatewayNotifyRequest(
                             PushGatewayDevice(
                                 params.appId,
                                 params.pushKey,
-                                PusherData(mapOf(
-                                    "cs" to "A_FAKE_SECRET",
-                                ))
+                                PusherData(params.defaultPayload)
                             )
                         ),
                     )

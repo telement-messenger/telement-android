@@ -8,7 +8,10 @@
 
 package io.element.android.libraries.pushproviders.api
 
+import dev.hloth.telement.libraries.pushcrypto.PushKeySet
+
 data class Config(
     val url: String,
     val pushKey: String,
+    val keys: PushKeySet, // Telement: what its gateway encrypts pushes to (TL-NTF-016)
 )

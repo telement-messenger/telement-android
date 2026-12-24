@@ -207,7 +207,7 @@ class DefaultPushService(
     override suspend fun testPush(sessionId: SessionId): Boolean {
         val pushProvider = getCurrentPushProvider(sessionId) ?: return false
         val config = pushProvider.getPushConfig(sessionId) ?: return false
-        testPush.execute(config)
+        testPush.execute(sessionId, config)
         return true
     }
 
