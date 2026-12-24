@@ -56,6 +56,7 @@ import io.element.android.libraries.designsystem.text.toSp
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.SearchBar
+import io.element.android.libraries.emoji.api.telement.containsEmoji
 import io.element.android.libraries.emoji.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -91,7 +92,7 @@ internal fun EmojiPickerView(
         ) { emojis ->
             EmojiResults(
                 emojis = emojis,
-                isEmojiSelected = { selectedEmojis.contains(it.unicode) },
+                isEmojiSelected = { selectedEmojis.containsEmoji(it.unicode) }, // Telement: also without its U+FE0F (TL-DAT-017)
                 onSelectEmoji = onSelectEmoji,
                 onLongPress = { skinPickerEmoji = it },
                 skinPickerEmoji = skinPickerEmoji,
@@ -137,7 +138,7 @@ internal fun EmojiPickerView(
                 val emojis = state.categories[index].emojis
                 EmojiResults(
                     emojis = emojis,
-                    isEmojiSelected = { selectedEmojis.contains(it.unicode) },
+                    isEmojiSelected = { selectedEmojis.containsEmoji(it.unicode) },
                     onSelectEmoji = onSelectEmoji,
                     onLongPress = { skinPickerEmoji = it },
                     skinPickerEmoji = skinPickerEmoji,
@@ -238,7 +239,7 @@ private fun EmojiResults(
                 onDismissSkinPicker = onDismissSkinPicker,
                 emojiSize = 32.dp.toSp(),
                 selectedSkinUnicodes = selectedEmojis,
-                hasSelectedSkin = item.skins?.any { skin -> skin.unicode in selectedEmojis } == true,
+                hasSelectedSkin = item.skins?.any { skin -> selectedEmojis.containsEmoji(skin.unicode) } == true,
                 contentDescription = contentDescription,
             )
         }

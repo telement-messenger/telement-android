@@ -33,6 +33,7 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.text.toSp
 import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.emoji.api.telement.containsEmoji
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -66,7 +67,7 @@ internal fun SkinTonePicker(
                 unicode = emoji.unicode,
                 emojiSize = emojiSize,
                 isHovered = hoveredIndex == 0,
-                isSelected = emoji.unicode in selectedUnicodes,
+                isSelected = selectedUnicodes.containsEmoji(emoji.unicode), // Telement: also without its U+FE0F (TL-DAT-017)
                 onClick = { onSelect(emoji) },
             )
             skins.forEachIndexed { index, skin ->
@@ -74,7 +75,7 @@ internal fun SkinTonePicker(
                     unicode = skin.unicode,
                     emojiSize = emojiSize,
                     isHovered = hoveredIndex == index + 1,
-                    isSelected = skin.unicode in selectedUnicodes,
+                    isSelected = selectedUnicodes.containsEmoji(skin.unicode),
                     onClick = { onSelect(emoji.copy(unicode = skin.unicode)) },
                 )
             }

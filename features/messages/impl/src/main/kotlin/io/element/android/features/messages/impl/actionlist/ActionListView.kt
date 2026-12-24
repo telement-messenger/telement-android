@@ -98,6 +98,7 @@ import io.element.android.libraries.designsystem.theme.components.ListItemStyle
 import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.hide
+import io.element.android.libraries.emoji.api.telement.containsEmoji
 import io.element.android.libraries.matrix.ui.messages.sender.SenderName
 import io.element.android.libraries.matrix.ui.messages.sender.SenderNameMode
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -398,7 +399,7 @@ private fun EmojiReactionsRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(recentEmojis) { emoji ->
-                val isHighlighted = highlightedEmojis.contains(emoji)
+                val isHighlighted = highlightedEmojis.containsEmoji(emoji) // Telement: also without its U+FE0F (TL-DAT-017)
                 EmojiButton(
                     modifier = Modifier
                         // Make it appear after the more useful actions for the accessibility service

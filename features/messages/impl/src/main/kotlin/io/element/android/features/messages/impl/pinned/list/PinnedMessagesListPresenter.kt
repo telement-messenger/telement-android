@@ -181,7 +181,7 @@ class PinnedMessagesListPresenter(
     private fun CoroutineScope.chooseReaction(emoji: String, eventOrTransactionId: EventOrTransactionId) {
         launch {
             timelineProvider.invokeOnTimeline {
-                chooseReaction(emoji, eventOrTransactionId, addRecentEmoji)
+                chooseReaction(emoji, eventOrTransactionId, room.sessionId, addRecentEmoji)
             }
         }
     }

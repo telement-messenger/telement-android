@@ -513,7 +513,7 @@ class MessagesPresenter(
         eventOrTransactionId: EventOrTransactionId,
     ) = launch(dispatchers.io) {
         timelineController.invokeOnCurrentTimeline {
-            chooseReaction(emoji, eventOrTransactionId, addRecentEmoji)
+            chooseReaction(emoji, eventOrTransactionId, room.sessionId, addRecentEmoji)
         }
     }
 
