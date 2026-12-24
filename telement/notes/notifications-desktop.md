@@ -69,7 +69,9 @@ Priority: P1
   `hiddenPreviewsBodyPlaceholder`, Android `VISIBILITY_PRIVATE` with a public version.
 - Permission: Android 13+ needs the `POST_NOTIFICATIONS` runtime permission and iOS `requestAuthorization` with
   `.alert`, `.sound` and `.badge`. Ask once after sign-in, when the browser build shows its toast (Desktop needs no
-  permission), and again in context after the first message sent in a chat with others if it was dismissed.
+  permission), and again in context after the first message sent in a chat with others if it was dismissed. Android
+  remembers both answers for the whole device, not per account (`PermissionsStore`), and shows no dialog any more after
+  two refusals. `NotificationPermissionReminder` asks the second time.
 - Tapping a notification opens the room (and the thread for a thread event), routed like a deep link (TL-NTF-015).
   Remove a room's delivered notifications when it is read on any device (iOS `removeDeliveredNotifications`, Android
   `NotificationManagerCompat.cancel`), and a notification whose event is redacted.

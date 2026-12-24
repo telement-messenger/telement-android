@@ -41,6 +41,12 @@ interface PermissionsStore {
      */
     fun isPermissionAsked(permission: String): Flow<Boolean>
 
+    // Telement: the one more request after the user put the permission off (TL-NTF-001). Granting the permission doesn't forget it.
+    suspend fun setPermissionAskedAgain(permission: String)
+
+    /** Whether the app has asked again for a permission that the user put off, or needn't any more, as the user granted it once. */
+    fun isPermissionAskedAgain(permission: String): Flow<Boolean>
+
     /**
      * Forgets what was recorded about one permission, so the app behaves as if it had never been requested.
      *

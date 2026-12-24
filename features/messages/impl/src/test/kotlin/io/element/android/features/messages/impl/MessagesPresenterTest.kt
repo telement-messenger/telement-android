@@ -10,6 +10,7 @@
 
 package io.element.android.features.messages.impl
 
+import android.os.Build
 import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.location.test.FakeActiveLiveLocationShareManager
@@ -25,6 +26,7 @@ import io.element.android.features.messages.impl.messagecomposer.MessageComposer
 import io.element.android.features.messages.impl.messagecomposer.aMessageComposerState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
 import io.element.android.features.messages.impl.pinned.banner.aLoadedPinnedMessagesBannerState
+import io.element.android.features.messages.impl.telement.notifications.NotificationPermissionReminder
 import io.element.android.features.messages.impl.telement.threads.UnreadThreads
 import io.element.android.features.messages.impl.threads.list.aThreadListItem
 import io.element.android.features.messages.impl.threads.list.aThreadListItemEvent
@@ -113,12 +115,17 @@ import io.element.android.libraries.matrix.test.room.threads.FakeThreadsListServ
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.matrix.test.timeline.aTimelineItemDebugInfo
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
+import io.element.android.libraries.permissions.test.FakePermissionStateProvider
+import io.element.android.libraries.permissions.test.FakePermissionsPresenterFactory
+import io.element.android.libraries.permissions.test.InMemoryPermissionsStore
+import io.element.android.libraries.push.test.telement.FakeSharedNotificationSwitch
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.sessionstorage.test.aSessionData
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
+import io.element.android.services.toolbox.test.sdk.FakeBuildVersionSdkIntProvider
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.FakeLifecycleOwner
 import io.element.android.tests.testutils.WarmUpRule
@@ -1797,6 +1804,14 @@ class MessagesPresenterTest {
             markAsFullyRead = markAsFullyRead,
             liveLocationShareManager = liveLocationShareManager,
             unreadThreads = UnreadThreads(joinedRoom, sessionStore),
+            notificationPermissionReminder = NotificationPermissionReminder(
+                room = joinedRoom,
+                permissionStateProvider = FakePermissionStateProvider(),
+                permissionsStore = InMemoryPermissionsStore(),
+                permissionsPresenterFactory = FakePermissionsPresenterFactory(),
+                sharedNotificationSwitch = FakeSharedNotificationSwitch(),
+                buildVersionSdkIntProvider = FakeBuildVersionSdkIntProvider(Build.VERSION_CODES.S_V2),
+            ),
             sessionCoroutineScope = backgroundScope,
         )
     }

@@ -36,6 +36,7 @@ import io.element.android.features.messages.impl.link.LinkState
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
+import io.element.android.features.messages.impl.telement.notifications.NotificationPermissionReminder
 import io.element.android.features.messages.impl.telement.reactions.chooseReaction
 import io.element.android.features.messages.impl.telement.threads.UnreadThreads
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
@@ -147,6 +148,7 @@ class MessagesPresenter(
     private val markAsFullyRead: MarkAsFullyRead,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     private val unreadThreads: UnreadThreads, // Telement: the dot on the Threads button (TL-ROM-004)
+    private val notificationPermissionReminder: NotificationPermissionReminder,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<MessagesState> {
     @AssistedFactory
@@ -176,6 +178,7 @@ class MessagesPresenter(
         val composerState = composerPresenter.present()
         val voiceMessageComposerState = voiceMessageComposerPresenter.present()
         val timelineState = timelinePresenter.present()
+        notificationPermissionReminder.Remind(timelineState.timelineItems)
         val timelineProtectionState = timelineProtectionPresenter.present()
         val identityChangeState = identityChangeStatePresenter.present()
         val actionListState = actionListPresenter.present()

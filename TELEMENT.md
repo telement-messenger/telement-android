@@ -791,6 +791,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-24 | Media stay hidden while the room's own choice of which media show isn't known, instead of following the account's. Owner's decision.                               | TL-MED-009                                                        |
 | 2026-12-24 | A room's choice of which media show is in its notification settings, below the notification mode, as on Desktop. Element X has no such choice.                     | TL-MED-009                                                        |
 | 2026-12-24 | A reaction that is a picture is an icon where the room hides media. A tap shows it, and only the next one reacts. Default, owner may revise.                       | TL-MED-009                                                        |
+| 2026-12-24 | Telement asks for the notification permission a second time once per device, whichever account sends the first message. Default, owner may revise.                 | TL-NTF-001                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

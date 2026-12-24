@@ -48,6 +48,19 @@ class DefaultPermissionsStore(
         }
     }
 
+    // Telement: the one more request after the user put the permission off (TL-NTF-001)
+    override suspend fun setPermissionAskedAgain(permission: String) {
+        store.edit { prefs ->
+            prefs[getAskedAgainPreferenceKey(permission)] = true
+        }
+    }
+
+    override fun isPermissionAskedAgain(permission: String): Flow<Boolean> {
+        return store.data.map {
+            it[getAskedAgainPreferenceKey(permission)].orFalse()
+        }
+    }
+
     override suspend fun resetPermission(permission: String) {
         setPermissionAsked(permission, false)
         setPermissionDenied(permission, false)
@@ -59,4 +72,5 @@ class DefaultPermissionsStore(
 
     private fun getDeniedPreferenceKey(permission: String) = booleanPreferencesKey("${permission}_denied")
     private fun getAskedPreferenceKey(permission: String) = booleanPreferencesKey("${permission}_asked")
+    private fun getAskedAgainPreferenceKey(permission: String) = booleanPreferencesKey("${permission}_asked_again")
 }

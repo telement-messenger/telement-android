@@ -15,9 +15,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class InMemoryPermissionsStore(
     permissionDenied: Boolean = false,
     permissionAsked: Boolean = false,
+    permissionAskedAgain: Boolean = false, // Telement: the one more request after the user put it off (TL-NTF-001)
 ) : PermissionsStore {
     private val permissionDeniedFlow = MutableStateFlow(permissionDenied)
     private val permissionAskedFlow = MutableStateFlow(permissionAsked)
+    private val permissionAskedAgainFlow = MutableStateFlow(permissionAskedAgain)
 
     override suspend fun setPermissionDenied(permission: String, value: Boolean) {
         permissionDeniedFlow.value = value
@@ -30,6 +32,12 @@ class InMemoryPermissionsStore(
     }
 
     override fun isPermissionAsked(permission: String): Flow<Boolean> = permissionAskedFlow
+
+    override suspend fun setPermissionAskedAgain(permission: String) {
+        permissionAskedAgainFlow.value = true
+    }
+
+    override fun isPermissionAskedAgain(permission: String): Flow<Boolean> = permissionAskedAgainFlow
 
     override suspend fun resetPermission(permission: String) {
         setPermissionAsked(permission, false)
