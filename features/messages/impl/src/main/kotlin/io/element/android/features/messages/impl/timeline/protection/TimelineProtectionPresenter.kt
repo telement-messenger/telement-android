@@ -17,6 +17,9 @@ import dev.zacsweers.metro.SingleIn
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.di.RoomScope
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 @SingleIn(RoomScope::class)
 @Inject
@@ -24,9 +27,13 @@ class TimelineProtectionPresenter(
     private val roomMediaVisibility: RoomMediaVisibility, // Telement: the room's own choice too, and nothing shows until it is known (TL-MED-009)
     private val contentScannerService: ContentScannerService,
 ) : Presenter<TimelineProtectionState> {
+    // Here and not remembered, so that the chat, its threads and its pinned messages show the same ones, until the room is closed
+    private val shownReactionPictures = MutableStateFlow(persistentSetOf<String>())
+
     @Composable
     override fun present(): TimelineProtectionState {
         val mediaVisibility by roomMediaVisibility.visibility.collectAsState()
+        val shownPictures by shownReactionPictures.collectAsState()
 
         fun handleEvent(event: TimelineProtectionEvent) {
             when (event) {
@@ -34,6 +41,7 @@ class TimelineProtectionPresenter(
                     event.eventId?.let { roomMediaVisibility.setShown(it, true) }
                 }
                 is TimelineProtectionEvent.HideContent -> roomMediaVisibility.setShown(event.eventId, false)
+                is TimelineProtectionEvent.ShowReactionPicture -> shownReactionPictures.update { it.adding(event.key) }
                 is TimelineProtectionEvent.ValidateContent -> {
                     contentScannerService.scan(event.mediaSources, event.validationState)
                 }
@@ -42,6 +50,7 @@ class TimelineProtectionPresenter(
 
         return TimelineProtectionState(
             mediaVisibility = mediaVisibility,
+            shownReactionPictures = shownPictures,
             eventSink = ::handleEvent,
         )
     }

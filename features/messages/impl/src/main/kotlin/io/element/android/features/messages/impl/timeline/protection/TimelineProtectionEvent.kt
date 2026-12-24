@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentVal
 sealed interface TimelineProtectionEvent {
     data class ShowContent(val eventId: EventId?) : TimelineProtectionEvent
     data class HideContent(val eventId: EventId) : TimelineProtectionEvent // Telement: Hide in the message's menu (TL-MED-009)
+    data class ShowReactionPicture(val key: String) : TimelineProtectionEvent
     data class ValidateContent(
         val mediaSources: List<MediaSource>,
         val validationState: ContentValidationState,

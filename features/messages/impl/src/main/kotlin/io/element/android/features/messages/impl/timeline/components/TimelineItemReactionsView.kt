@@ -25,6 +25,9 @@ import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.timeline.aTimelineItemReactions
 import io.element.android.features.messages.impl.timeline.model.AggregatedReaction
 import io.element.android.features.messages.impl.timeline.model.TimelineItemReactions
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.libraries.architecture.coverage.ExcludeFromCoverage
 import io.element.android.libraries.designsystem.icons.CompoundDrawables
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -36,6 +39,7 @@ fun TimelineItemReactionsView(
     reactionsState: TimelineItemReactions,
     isOutgoing: Boolean,
     userCanSendReaction: Boolean,
+    timelineProtectionState: TimelineProtectionState, // Telement: a tap on a hidden picture shows it and doesn't send it (TL-MED-009)
     onReactionClick: (emoji: String) -> Unit,
     onReactionLongClick: (emoji: String) -> Unit,
     onMoreReactionsClick: () -> Unit,
@@ -48,6 +52,7 @@ fun TimelineItemReactionsView(
         },
         reactions = reactionsState.reactions,
         userCanSendReaction = userCanSendReaction,
+        timelineProtectionState = timelineProtectionState,
         expanded = expanded,
         isOutgoing = isOutgoing,
         onReactionClick = onReactionClick,
@@ -61,6 +66,7 @@ fun TimelineItemReactionsView(
 private fun TimelineItemReactionsView(
     reactions: ImmutableList<AggregatedReaction>,
     userCanSendReaction: Boolean,
+    timelineProtectionState: TimelineProtectionState,
     isOutgoing: Boolean,
     expanded: Boolean,
     onReactionClick: (emoji: String) -> Unit,
@@ -114,12 +120,18 @@ private fun TimelineItemReactionsView(
             },
             reactions = {
                 reactions.forEach { reaction ->
+                    val isPictureHidden = timelineProtectionState.hidesPictureOf(reaction)
                     CompositionLocalProvider(LocalLayoutDirection provides currentLayout) {
                         MessagesReactionButton(
-                            content = MessagesReactionsButtonContent.Reaction(reaction = reaction),
+                            content = MessagesReactionsButtonContent.Reaction(
+                                reaction = reaction,
+                                isPictureHidden = isPictureHidden,
+                            ),
                             onClick = {
-                                // Always allow user to redact their own reactions
-                                if (reaction.isHighlighted || userCanSendReaction) {
+                                if (isPictureHidden) {
+                                    timelineProtectionState.eventSink(TimelineProtectionEvent.ShowReactionPicture(reaction.key))
+                                } else if (reaction.isHighlighted || userCanSendReaction) {
+                                    // Always allow user to redact their own reactions
                                     onReactionClick(reaction.key)
                                 }
                             },
@@ -176,6 +188,7 @@ private fun ContentToPreview(
             reactions
         ),
         userCanSendReaction = true,
+        timelineProtectionState = aTimelineProtectionState(),
         isOutgoing = isOutgoing,
         onReactionClick = {},
         onReactionLongClick = {},

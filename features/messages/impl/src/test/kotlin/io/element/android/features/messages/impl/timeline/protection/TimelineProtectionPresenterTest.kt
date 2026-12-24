@@ -13,6 +13,7 @@ import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
 import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaVisibility
 import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaVisibility
 import io.element.android.features.contentscanner.api.ContentScannerService
+import io.element.android.features.messages.impl.timeline.model.anAggregatedReaction
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
@@ -69,6 +70,27 @@ class TimelineProtectionPresenterTest {
 
             state.eventSink(TimelineProtectionEvent.ShowContent(AN_EVENT_ID))
             assertThat(awaitItem().hideMediaContent(AN_EVENT_ID, isMine = true)).isFalse()
+        }
+    }
+
+    @Test
+    fun `present - a picture reaction that was shown stays so while the room is open`() = runTest {
+        val picture = anAggregatedReaction(key = "mxc://example.org/picture")
+        val another = anAggregatedReaction(key = "mxc://example.org/another")
+        val presenter = createPresenter(roomMediaVisibility = FakeRoomMediaVisibility(MediaVisibility(showsByDefault = false)))
+        presenter.test {
+            val state = awaitItem()
+            assertThat(state.hidesPictureOf(picture)).isTrue()
+
+            state.eventSink(TimelineProtectionEvent.ShowReactionPicture(picture.key))
+
+            val shownState = awaitItem()
+            assertThat(shownState.hidesPictureOf(picture)).isFalse()
+            assertThat(shownState.hidesPictureOf(another)).isTrue()
+        }
+        // In a thread or among the pinned messages
+        presenter.test {
+            assertThat(awaitItem().hidesPictureOf(picture)).isFalse()
         }
     }
 

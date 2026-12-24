@@ -13,17 +13,25 @@ package io.element.android.features.messages.impl.pinned.list
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.anActionListState
+import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
 import io.element.android.features.messages.impl.timeline.aTimelineItemList
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.TimelineItemReactions
+import io.element.android.features.messages.impl.timeline.model.anAggregatedReaction
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemFileContent
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
+import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.libraries.emoji.api.picker.NoOpEmojiPickerRenderer
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.tests.testutils.EnsureNeverCalled
@@ -36,6 +44,7 @@ import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import io.element.android.wysiwyg.link.Link
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 
 class PinnedMessagesListViewTest : RobolectricTest() {
@@ -91,6 +100,25 @@ class PinnedMessagesListViewTest : RobolectricTest() {
             }
         val event = state.timelineItems.first() as TimelineItem.Event
         eventsRecorder.assertSingle(ActionListEvent.ComputeForMessage(event, state.userEventPermissions))
+    }
+
+    // Telement: see HiddenMediaTest for the chat (TL-MED-009)
+    @Test
+    fun `click on a hidden picture reaction shows it and doesn't react`() = runAndroidComposeUiTest {
+        val picture = "mxc://example.org/picture"
+        val eventsRecorder = EventsRecorder<TimelineProtectionEvent>()
+        val event = aTimelineItemEvent(timelineItemReactions = TimelineItemReactions(persistentListOf(anAggregatedReaction(key = picture))))
+        setPinnedMessagesListView(
+            state = aLoadedPinnedMessagesListState(
+                timelineItems = listOf(event),
+                timelineProtectionState = aTimelineProtectionState(mediaVisibility = MediaVisibility(showsByDefault = false), eventSink = eventsRecorder),
+                eventSink = EventsRecorder(expectEvents = false),
+            ),
+        )
+
+        onAllNodes(hasContentDescription("an image", substring = true) and hasClickAction(), useUnmergedTree = true).onFirst().performClick()
+
+        eventsRecorder.assertSingle(TimelineProtectionEvent.ShowReactionPicture(picture))
     }
 }
 

@@ -57,9 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.features.messages.impl.telement.reactions.HiddenReactionPicture
 import io.element.android.features.messages.impl.timeline.a11y.a11yReactionDetails
 import io.element.android.features.messages.impl.timeline.components.REACTION_IMAGE_ASPECT_RATIO
 import io.element.android.features.messages.impl.timeline.model.AggregatedReaction
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
@@ -82,6 +85,7 @@ internal val REACTION_SUMMARY_LINE_HEIGHT = 25.sp
 @Composable
 fun ReactionSummaryView(
     state: ReactionSummaryState,
+    timelineProtectionState: TimelineProtectionState, // Telement: which pictures are hidden (TL-MED-009)
     modifier: Modifier = Modifier,
 ) {
     fun onDismiss() {
@@ -94,7 +98,7 @@ fun ReactionSummaryView(
             modifier = modifier,
             scrollable = false,
         ) {
-            ReactionSummaryViewContent(summary = state.target)
+            ReactionSummaryViewContent(summary = state.target, timelineProtectionState = timelineProtectionState)
         }
     }
 }
@@ -102,6 +106,7 @@ fun ReactionSummaryView(
 @Composable
 private fun ReactionSummaryViewContent(
     summary: ReactionSummaryState.Summary,
+    timelineProtectionState: TimelineProtectionState,
 ) {
     val animationScope = rememberCoroutineScope()
     var selectedReactionKey: String by rememberSaveable { mutableStateOf(summary.selectedKey) }
@@ -135,6 +140,7 @@ private fun ReactionSummaryViewContent(
             items(summary.reactions) { reaction ->
                 AggregatedReactionButton(
                     reaction = reaction,
+                    isPictureHidden = timelineProtectionState.hidesPictureOf(reaction),
                     isHighlighted = selectedReactionKey == reaction.key,
                     onClick = {
                         selectedReactionKey = reaction.key
@@ -164,6 +170,7 @@ private fun ReactionSummaryViewContent(
 @Composable
 private fun AggregatedReactionButton(
     reaction: AggregatedReaction,
+    isPictureHidden: Boolean,
     isHighlighted: Boolean,
     onClick: () -> Unit,
 ) {
@@ -208,8 +215,10 @@ private fun AggregatedReactionButton(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier,
         ) {
-            // Check if this is a custom reaction (MSC4027)
-            if (reaction.key.startsWith("mxc://")) {
+            if (isPictureHidden) {
+                HiddenReactionPicture(size = REACTION_SUMMARY_LINE_HEIGHT.toDp())
+            } else if (reaction.key.startsWith("mxc://")) {
+                // Check if this is a custom reaction (MSC4027)
                 AsyncImage(
                     modifier = Modifier
                         .heightIn(min = REACTION_SUMMARY_LINE_HEIGHT.toDp(), max = REACTION_SUMMARY_LINE_HEIGHT.toDp())
@@ -299,5 +308,5 @@ private fun SenderRow(
 internal fun ReactionSummaryViewContentPreview(
     @PreviewParameter(ReactionSummaryStatePreviewParam::class) state: ReactionSummaryState
 ) = ElementPreview {
-    ReactionSummaryViewContent(summary = state.target as ReactionSummaryState.Summary)
+    ReactionSummaryViewContent(summary = state.target as ReactionSummaryState.Summary, timelineProtectionState = aTimelineProtectionState())
 }

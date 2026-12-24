@@ -46,6 +46,7 @@ import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 
 @ContributesBinding(AppScope::class)
 class DefaultTimelineSampleRenderer : TimelineSampleRenderer {
@@ -59,7 +60,7 @@ class DefaultTimelineSampleRenderer : TimelineSampleRenderer {
 private fun TimelineSample(textSizeSp: Int, modifier: Modifier = Modifier) {
     val timelineItems = rememberSampleTimelineItems()
     val roomInfo = remember { aSampleRoomInfo() }
-    val protectionState = remember { TimelineProtectionState(MediaVisibility(showsByDefault = true)) {} }
+    val protectionState = remember { TimelineProtectionState(MediaVisibility(showsByDefault = true), shownReactionPictures = persistentSetOf()) {} }
     val rendererConfig = remember(textSizeSp) {
         ComposeLocalTimelineEventRendererConfig(
             isComposeRendererEnabled = false,

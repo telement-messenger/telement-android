@@ -646,6 +646,7 @@ private fun TimelineItemEventRowContent(
             TimelineItemReactionsView(
                 reactionsState = event.reactionsState,
                 userCanSendReaction = timelineRoomInfo.userHasPermissionToSendReaction,
+                timelineProtectionState = timelineProtectionState,
                 isOutgoing = event.isMine,
                 onReactionClick = onReactionClick,
                 onReactionLongClick = onReactionLongClick,

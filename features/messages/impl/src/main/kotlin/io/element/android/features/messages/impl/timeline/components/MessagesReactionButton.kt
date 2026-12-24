@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.R
+import io.element.android.features.messages.impl.telement.reactions.HiddenReactionPicture
 import io.element.android.features.messages.impl.timeline.a11y.a11yReactionAction
 import io.element.android.features.messages.impl.timeline.a11y.a11yReactionDetails
 import io.element.android.features.messages.impl.timeline.model.AggregatedReaction
@@ -106,10 +107,14 @@ fun MessagesReactionButton(
                 indication = ripple(focusRingShape = innerShape),
                 onClick = onClick,
                 onClickLabel = (content as? MessagesReactionsButtonContent.Reaction)?.let {
-                    a11yReactionAction(
-                        emoji = content.reaction.key,
-                        userAlreadyReacted = content.isHighlighted
-                    )
+                    if (content.isPictureHidden) {
+                        stringResource(CommonStrings.action_show)
+                    } else {
+                        a11yReactionAction(
+                            emoji = content.reaction.key,
+                            userAlreadyReacted = content.isHighlighted
+                        )
+                    }
                 },
                 onLongClickLabel = stringResource(CommonStrings.action_open_context_menu),
                 onLongClick = onLongClick
@@ -127,7 +132,7 @@ fun MessagesReactionButton(
         when (content) {
             is MessagesReactionsButtonContent.Icon -> IconContent(resourceId = content.resourceId)
             is MessagesReactionsButtonContent.Text -> TextContent(text = content.text)
-            is MessagesReactionsButtonContent.Reaction -> ReactionContent(reaction = content.reaction)
+            is MessagesReactionsButtonContent.Reaction -> ReactionContent(reaction = content.reaction, isPictureHidden = content.isPictureHidden)
         }
     }
 }
@@ -137,7 +142,10 @@ sealed interface MessagesReactionsButtonContent {
     data class Text(val text: String) : MessagesReactionsButtonContent
     data class Icon(@DrawableRes val resourceId: Int) : MessagesReactionsButtonContent
 
-    data class Reaction(val reaction: AggregatedReaction) : MessagesReactionsButtonContent
+    data class Reaction(
+        val reaction: AggregatedReaction,
+        val isPictureHidden: Boolean = false, // Telement: by the room's choice (TL-MED-009)
+    ) : MessagesReactionsButtonContent
 
     val isHighlighted get() = this is Reaction && reaction.isHighlighted
 }
@@ -171,11 +179,14 @@ private fun IconContent(
 @Composable
 private fun ReactionContent(
     reaction: AggregatedReaction,
+    isPictureHidden: Boolean,
 ) = Row(
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    // Check if this is a custom reaction (MSC4027)
-    if (reaction.key.startsWith("mxc://")) {
+    if (isPictureHidden) {
+        HiddenReactionPicture(size = REACTION_EMOJI_LINE_HEIGHT.toDp())
+    } else if (reaction.key.startsWith("mxc://")) {
+        // Check if this is a custom reaction (MSC4027)
         AsyncImage(
             modifier = Modifier
                 .heightIn(min = REACTION_EMOJI_LINE_HEIGHT.toDp(), max = REACTION_EMOJI_LINE_HEIGHT.toDp())

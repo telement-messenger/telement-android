@@ -9,11 +9,15 @@
 package io.element.android.features.messages.impl.timeline.protection
 
 import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 
 fun aTimelineProtectionState(
     mediaVisibility: MediaVisibility = MediaVisibility(showsByDefault = true), // Telement: with the choices for messages (TL-MED-009)
+    shownReactionPictures: ImmutableSet<String> = persistentSetOf(),
     eventSink: (TimelineProtectionEvent) -> Unit = {},
 ) = TimelineProtectionState(
     mediaVisibility = mediaVisibility,
+    shownReactionPictures = shownReactionPictures,
     eventSink = eventSink,
 )

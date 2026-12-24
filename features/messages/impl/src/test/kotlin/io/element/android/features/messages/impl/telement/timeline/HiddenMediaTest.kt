@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
@@ -30,7 +31,11 @@ import io.element.android.features.messages.impl.timeline.aTimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineState
 import io.element.android.features.messages.impl.timeline.components.event.aGalleryItem
 import io.element.android.features.messages.impl.timeline.components.event.aTimelineItemGalleryContent
+import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryState
+import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryView
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.TimelineItemReactions
+import io.element.android.features.messages.impl.timeline.model.anAggregatedReaction
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemAttachmentsContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
@@ -54,14 +59,17 @@ import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
 private const val A_PICTURE = "mxc://example.org/picture"
 private const val ANOTHER_PICTURE = "mxc://example.org/another"
+private const val A_THIRD_PICTURE = "mxc://example.org/third"
 private const val A_QUOTED_PICTURE = "mxc://example.org/quoted"
 
 /** What a chat shows and loads while the room's or the account's choice hides media (TL-MED-009). */
@@ -204,6 +212,103 @@ class HiddenMediaTest : RobolectricTest() {
         assertThat(requestedMedia.urls).isEmpty()
     }
 
+    @Test
+    fun `a picture reaction isn't loaded, except the user's own, whatever was chosen for the message`() = runAndroidComposeUiTest<ComponentActivity> {
+        setTimeline(
+            event = aTimelineItemEvent(eventId = AN_EVENT_ID, timelineItemReactions = TimelineItemReactions(somePictureReactions())),
+            mediaVisibility = MediaVisibility(showsByDefault = false, messageChoices = persistentMapOf(AN_EVENT_ID to true)),
+        )
+        assertThat(requestedMedia.urls).containsExactly(ANOTHER_PICTURE)
+    }
+
+    @Test
+    fun `picture reactions load where media show`() = runAndroidComposeUiTest<ComponentActivity> {
+        setTimeline(
+            event = aTimelineItemEvent(eventId = AN_EVENT_ID, timelineItemReactions = TimelineItemReactions(somePictureReactions())),
+            mediaVisibility = MediaVisibility(showsByDefault = true),
+        )
+        assertThat(requestedMedia.urls).containsExactly(A_PICTURE, ANOTHER_PICTURE, A_THIRD_PICTURE)
+    }
+
+    @Test
+    fun `a tap on a hidden picture reaction shows it and sends nothing`() = runAndroidComposeUiTest<ComponentActivity> {
+        assertTapShowsReaction(userCanReact = true)
+    }
+
+    @Test
+    fun `a tap on a hidden picture reaction shows it to someone who can't react`() = runAndroidComposeUiTest<ComponentActivity> {
+        assertTapShowsReaction(userCanReact = false)
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.assertTapShowsReaction(userCanReact: Boolean) {
+        setTimeline(
+            event = aTimelineItemEvent(eventId = AN_EVENT_ID, timelineItemReactions = TimelineItemReactions(somePictureReactions())),
+            userCanReact = userCanReact,
+            onReactionClick = { error("Reacted") },
+        )
+
+        tapOnPictureReaction(index = 0)
+
+        events.assertSingle(TimelineProtectionEvent.ShowReactionPicture(A_PICTURE))
+    }
+
+    @Test
+    fun `a picture reaction that was shown loads and a tap on it reacts, as on the user's own`() = runAndroidComposeUiTest<ComponentActivity> {
+        val reactions = mutableListOf<String>()
+        setTimeline(
+            event = aTimelineItemEvent(eventId = AN_EVENT_ID, timelineItemReactions = TimelineItemReactions(somePictureReactions())),
+            shownReactionPictures = persistentSetOf(A_PICTURE),
+            onReactionClick = { reactions += it },
+        )
+        assertThat(requestedMedia.urls).containsExactly(A_PICTURE, ANOTHER_PICTURE)
+
+        tapOnPictureReaction(index = 0)
+        tapOnPictureReaction(index = 1)
+
+        assertThat(reactions).containsExactly(A_PICTURE, ANOTHER_PICTURE).inOrder()
+        events.assertEmpty()
+    }
+
+    @Test
+    fun `the list of who reacted loads the user's own picture alone, and reads out no URL`() = runAndroidComposeUiTest<ComponentActivity> {
+        setReactionSummary(shownReactionPictures = persistentSetOf())
+        assertThat(requestedMedia.urls).containsExactly(ANOTHER_PICTURE)
+    }
+
+    @Test
+    fun `the list of who reacted also loads a picture that was shown`() = runAndroidComposeUiTest<ComponentActivity> {
+        setReactionSummary(shownReactionPictures = persistentSetOf(A_PICTURE))
+        assertThat(requestedMedia.urls).containsExactly(A_PICTURE, ANOTHER_PICTURE)
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.setReactionSummary(shownReactionPictures: ImmutableSet<String>) {
+        val reactions = somePictureReactions()
+        setSafeContent(clearAndroidUiDispatcher = true) {
+            ReactionSummaryView(
+                state = ReactionSummaryState(
+                    target = ReactionSummaryState.Summary(reactions = reactions, selectedKey = A_PICTURE, selectedEventId = AN_EVENT_ID),
+                    eventSink = {},
+                ),
+                timelineProtectionState = aTimelineProtectionState(
+                    mediaVisibility = MediaVisibility(showsByDefault = false),
+                    shownReactionPictures = shownReactionPictures,
+                ),
+            )
+        }
+        waitForIdle()
+        onAllNodes(hasContentDescription("mxc://", substring = true), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.tapOnPictureReaction(index: Int) {
+        onAllNodes(hasContentDescription("an image", substring = true) and hasClickAction(), useUnmergedTree = true)[index].performClick()
+    }
+
+    private fun somePictureReactions() = persistentListOf(
+        anAggregatedReaction(key = A_PICTURE),
+        anAggregatedReaction(key = ANOTHER_PICTURE, isHighlighted = true),
+        anAggregatedReaction(key = A_THIRD_PICTURE),
+    )
+
     private fun turnScreenReaderOn() {
         val accessibilityManager = RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java)
         shadowOf(accessibilityManager).setTouchExplorationEnabled(true)
@@ -240,16 +345,20 @@ class HiddenMediaTest : RobolectricTest() {
     private fun AndroidComposeUiTest<ComponentActivity>.setTimeline(
         event: TimelineItem.Event,
         mediaVisibility: MediaVisibility = MediaVisibility(showsByDefault = false),
+        shownReactionPictures: ImmutableSet<String> = persistentSetOf(),
+        userCanReact: Boolean = true,
+        onReactionClick: (String) -> Unit = {},
         onContentClick: (TimelineItem.Event) -> Unit = {},
     ) {
         setSafeContent(clearAndroidUiDispatcher = true) {
             TimelineView(
                 state = aTimelineState(
                     timelineItems = persistentListOf(event),
-                    timelineRoomInfo = aTimelineRoomInfo(currentUserId = A_USER_ID),
+                    timelineRoomInfo = aTimelineRoomInfo(currentUserId = A_USER_ID, userHasPermissionToSendReaction = userCanReact),
                 ),
                 timelineProtectionState = aTimelineProtectionState(
                     mediaVisibility = mediaVisibility,
+                    shownReactionPictures = shownReactionPictures,
                     eventSink = events,
                 ),
                 onUserDataClick = {},
@@ -257,7 +366,7 @@ class HiddenMediaTest : RobolectricTest() {
                 onContentClick = onContentClick,
                 onMessageLongClick = {},
                 onSwipeToReply = {},
-                onReactionClick = { _, _ -> },
+                onReactionClick = { key, _ -> onReactionClick(key) },
                 onReactionLongClick = { _, _ -> },
                 onMoreReactionsClick = {},
                 onReadReceiptClick = {},
