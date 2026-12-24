@@ -62,6 +62,13 @@ interface PushService {
     suspend fun retryFailedRegistration(matrixClient: MatrixClient)
 
     /**
+     * Whether the homeserver sends pushes for this session to the current push provider, as far as this device knows.
+     *
+     * @param sessionId the session to read the pusher of.
+     */
+    suspend fun isPusherRegistered(sessionId: SessionId): Boolean
+
+    /**
      * Store the given push provider as the current one, but do not register.
      * To be used when there is no distributor available.
      *

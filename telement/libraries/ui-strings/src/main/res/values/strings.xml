@@ -18,6 +18,7 @@
     <string name="telement_push_service_failed">%1$s couldn\'t set up notifications for Telement. Check it, then choose it again in the notification settings.</string>
     <string name="telement_push_service_gone">This device gets no notifications until its push service works again. Open Telement to try again, or check the push service in the notification settings.</string>
     <string name="telement_push_service_no_network">%1$s has no network connection. When it\'s back online, choose it again in the notification settings.</string>
+    <string name="telement_push_service_no_pusher">Your homeserver doesn\'t send notifications to this device. Turn notifications off and on again in the notification settings.</string>
     <string name="telement_push_service_none">Telement needs a UnifiedPush app, such as ntfy or NextPush, to receive notifications in the background. Install one and set it up, then choose it in the notification settings.</string>
     <string name="telement_push_service_not_changed">The push app wasn\'t changed, as your homeserver couldn\'t be reached or refused the request. Check your connection, then try again.</string>
     <string name="telement_push_service_not_in_time">Notifications through %1$s couldn\'t be set up in time. Open %1$s, check that it\'s set up and connected, then choose it again in the notification settings.</string>

@@ -135,9 +135,9 @@ class NotificationSettingsPresenter(
         var currentDistributor by remember { mutableStateOf<AsyncData<Distributor>>(AsyncData.Uninitialized) }
 
         LaunchedEffect(refreshPushProvider) {
-            // Telement: a push app stays chosen when setting it up fails, so it counts only once it has a push config (TL-NTF-016)
+            // Telement: a push app stays chosen when setting it up fails, so it counts only once the homeserver has its pusher (TL-NTF-016)
             val distributor = pushService.getCurrentPushProvider(matrixClient.sessionId)
-                ?.takeIf { it.getPushConfig(matrixClient.sessionId) != null }
+                ?.takeIf { pushService.isPusherRegistered(matrixClient.sessionId) }
                 ?.getCurrentDistributor(matrixClient.sessionId)
             currentDistributor = if (distributor != null) {
                 AsyncData.Success(distributor)
@@ -198,7 +198,7 @@ class NotificationSettingsPresenter(
                     if (localCoroutineScope.isActive) {
                         changeNotificationSettingAction.value = AsyncAction.Failure(error)
                     } else if (userPushStore.getNotificationEnabledForDevice().first() &&
-                        pushService.getCurrentPushProvider(matrixClient.sessionId)?.getPushConfig(matrixClient.sessionId) == null
+                        !pushService.isPusherRegistered(matrixClient.sessionId)
                     ) {
                         // Nobody sees the dialog anymore
                         pushService.onServiceUnregistered(matrixClient.sessionId)

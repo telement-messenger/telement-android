@@ -34,6 +34,8 @@ class FakePushService(
     private val onServiceUnregisteredResult: (UserId) -> Unit = { lambdaError() },
     private val ensurePusherIsRegisteredResult: suspend () -> Result<Unit> = { lambdaError() }, // Telement: it may take long (TL-NTF-016)
     private val retryFailedRegistrationResult: () -> Unit = { lambdaError() },
+    /** By default any push config counts. */
+    private val isPusherRegisteredResult: (() -> Boolean)? = null,
 ) : PushService {
     override suspend fun getCurrentPushProvider(sessionId: SessionId): PushProvider? {
         return registeredPushProvider ?: currentPushProvider(sessionId)
@@ -60,6 +62,10 @@ class FakePushService(
 
     override suspend fun ensurePusherIsRegistered(matrixClient: MatrixClient): Result<Unit> {
         return ensurePusherIsRegisteredResult()
+    }
+
+    override suspend fun isPusherRegistered(sessionId: SessionId): Boolean {
+        return isPusherRegisteredResult?.invoke() ?: (getCurrentPushProvider(sessionId)?.getPushConfig(sessionId) != null)
     }
 
     override suspend fun retryFailedRegistration(matrixClient: MatrixClient) {

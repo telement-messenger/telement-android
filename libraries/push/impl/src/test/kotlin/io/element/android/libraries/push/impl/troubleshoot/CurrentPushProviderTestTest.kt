@@ -29,6 +29,7 @@ class CurrentPushProviderTestTest {
                     FakePushProvider(
                         name = "foo",
                         currentDistributorValue = { "aDistributor" },
+                        config = aSessionPushConfig(),
                     )
                 }
             ),
@@ -71,6 +72,29 @@ class CurrentPushProviderTestTest {
     }
 
     // Telement: a push app stays chosen when setting it up fails (TL-NTF-016)
+    @Test
+    fun `test CurrentPushProviderTest with a push config, but without a pusher on the homeserver`() = runTest {
+        for (hasDistributors in listOf(false, true)) {
+            val pushProvider = FakePushProvider(
+                name = "foo",
+                currentDistributorValue = { "aDistributor" },
+                supportMultipleDistributors = hasDistributors,
+                distributors = listOf(Distributor("aDistributor", "aDistributor")),
+                config = aSessionPushConfig(),
+            )
+            val sut = CurrentPushProviderTest(
+                pushService = FakePushService(currentPushProvider = { pushProvider }, isPusherRegisteredResult = { false }),
+                stringProvider = FakeStringProvider(),
+                sessionId = A_SESSION_ID,
+            )
+            sut.runAndTestState {
+                assertThat(awaitItem().status).isEqualTo(NotificationTroubleshootTestState.Status.Idle(true))
+                assertThat(awaitItem().status).isEqualTo(NotificationTroubleshootTestState.Status.InProgress)
+                assertThat(awaitItem().status).isEqualTo(NotificationTroubleshootTestState.Status.Failure())
+            }
+        }
+    }
+
     @Test
     fun `test CurrentPushProviderTest with a push provider supporting multiple distributors, distributor found but not registered`() = runTest {
         val sut = CurrentPushProviderTest(

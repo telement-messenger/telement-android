@@ -545,12 +545,17 @@ class NotificationSettingsPresenterTest {
         testChangePushProviderErrorAfterLeaving(config = aSessionPushConfig(), isNotified = false)
 
     @Test
+    fun `present - change push provider error after the user left the settings - a notification when the homeserver lacks the last one`() =
+        testChangePushProviderErrorAfterLeaving(config = aSessionPushConfig(), isPusherRegistered = false, isNotified = true)
+
+    @Test
     fun `present - change push provider error after the user left the settings - nothing when notifications are off`() =
         testChangePushProviderErrorAfterLeaving(config = null, isNotificationEnabled = false, isNotified = false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun testChangePushProviderErrorAfterLeaving(
         config: Config?,
+        isPusherRegistered: Boolean = config != null,
         isNotificationEnabled: Boolean = true,
         isNotified: Boolean,
     ) = runTest {
@@ -561,11 +566,14 @@ class NotificationSettingsPresenterTest {
                 config = config,
                 registerWithLambda = { _, _, _ -> Result.failure(AN_EXCEPTION) },
                 onServiceUnregisteredResult = { notifiedUsers.add(it) },
+                isPusherRegisteredResult = { isPusherRegistered },
             ),
             userPushStore = userPushStore,
         )
         presenter.test {
-            awaitLastSequentialItem().eventSink(NotificationSettingsEvent.SetPushProvider(1))
+            val initialState = awaitLastSequentialItem()
+            assertThat(initialState.currentPushDistributor.isSuccess()).isEqualTo(isPusherRegistered)
+            initialState.eventSink(NotificationSettingsEvent.SetPushProvider(1))
             cancelAndIgnoreRemainingEvents()
         }
         advanceTimeBy(10.milliseconds)
@@ -613,6 +621,7 @@ class NotificationSettingsPresenterTest {
             Result.success(Unit)
         },
         onServiceUnregisteredResult: (UserId) -> Unit = { lambdaError() },
+        isPusherRegisteredResult: (() -> Boolean)? = null,
     ): PushService {
         val pushProvider1 = FakePushProvider(
             index = 0,
@@ -630,6 +639,7 @@ class NotificationSettingsPresenterTest {
             availablePushProviders = listOf(pushProvider1, pushProvider2),
             registerWithLambda = registerWithLambda,
             onServiceUnregisteredResult = onServiceUnregisteredResult,
+            isPusherRegisteredResult = isPusherRegisteredResult,
         )
     }
 

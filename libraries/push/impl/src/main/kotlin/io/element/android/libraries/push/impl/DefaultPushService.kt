@@ -134,6 +134,15 @@ class DefaultPushService(
         if (removal != null && result.isFailure) onServiceUnregistered(sessionId)
     }
 
+    override suspend fun isPusherRegistered(sessionId: SessionId): Boolean {
+        val userPushStore = userPushStoreFactory.getOrCreate(sessionId)
+        // One from before the pushes were encrypted has no fingerprint, and one that has to be registered again an empty one
+        if (sessionId in failedRegistrations || userPushStore.getRegisteredPusher()?.fingerprint.isNullOrEmpty()) return false
+        // A push config isn't enough: Firebase has one before the homeserver has the pusher, and when it has refused it
+        val pushKey = userPushStore.getCurrentRegisteredPushKey() ?: return false
+        return getCurrentPushProvider(sessionId)?.getPushConfig(sessionId)?.pushKey == pushKey
+    }
+
     /**
      * The push key may be why the homeserver has dropped the pusher, so it isn't used again.
      * @return null when the pusher isn't lost.

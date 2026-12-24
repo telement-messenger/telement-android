@@ -868,6 +868,36 @@ class DefaultPushServiceTest {
         registerWithResult.assertions().isCalledExactly(2)
     }
 
+    @Test
+    fun `a pusher is registered once the homeserver has accepted the push key that the provider has now`() = runTest {
+        val userPushStore = FakeUserPushStore(pushProviderName = "aProvider")
+        val failedRegistrations = FailedRegistrations()
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(FakePushProvider(name = "aProvider", config = aSessionPushConfig(pushKey = "aPushKey"))),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+            userPushStoreFactory = aFactoryOf(userPushStore),
+            failedRegistrations = failedRegistrations,
+        )
+        // From an older version, whose pushes aren't encrypted
+        userPushStore.setCurrentRegisteredPushKey("aPushKey")
+        assertThat(pushService.isPusherRegistered(A_SESSION_ID)).isFalse()
+
+        userPushStore.updateRegisteredPusher { RegisteredPusher(fingerprint = "aFingerprint") }
+        for ((registeredPushKey, isRegistered) in listOf(null to false, "anotherPushKey" to false, "aPushKey" to true)) {
+            userPushStore.setCurrentRegisteredPushKey(registeredPushKey)
+            assertThat(pushService.isPusherRegistered(A_SESSION_ID)).isEqualTo(isRegistered)
+        }
+
+        // The push app has a new endpoint that the homeserver couldn't be told of
+        failedRegistrations.add(A_SESSION_ID)
+        assertThat(pushService.isPusherRegistered(A_SESSION_ID)).isFalse()
+        failedRegistrations.remove(A_SESSION_ID)
+
+        // It couldn't be removed when it should have been
+        userPushStore.updateRegisteredPusher { it?.copy(fingerprint = "") }
+        assertThat(pushService.isPusherRegistered(A_SESSION_ID)).isFalse()
+    }
+
     // A homeserver drops the pusher that the push gateway rejects (TL-NTF-016)
     @Test
     fun `a pusher that the homeserver has dropped is made anew, at a start and when the sync starts`() = runTest {
@@ -1022,6 +1052,37 @@ class DefaultPushServiceTest {
         repeat(2) { pushService.retryFailedRegistration(client) }
 
         registerWithResult.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `a failed pusher doesn't count as registered until another try has worked`() = runTest {
+        val failedRegistrations = FailedRegistrations()
+        val userPushStore = aStoreWithPusher()
+        var registration = Result.failure<Unit>(AN_EXCEPTION)
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(
+                FakePushProvider(
+                    name = "aProvider",
+                    config = aSessionPushConfig(pushKey = "aPushKey"),
+                    // The push app doesn't answer, so nobody asks the homeserver
+                    registerWithResult = { _, _ -> registration },
+                )
+            ),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+            userPushStoreFactory = aFactoryOf(userPushStore),
+            failedRegistrations = failedRegistrations,
+        )
+        val client = aClientWithVerifiedSession(FakePushersService(hasHttpPusherResult = { _, _ -> Result.success(true) }))
+        assertThat(pushService.isPusherRegistered(client.sessionId)).isTrue()
+        // It has an endpoint that the homeserver couldn't be told of
+        failedRegistrations.add(client.sessionId)
+
+        pushService.retryFailedRegistration(client)
+        assertThat(pushService.isPusherRegistered(client.sessionId)).isFalse()
+
+        registration = Result.success(Unit)
+        pushService.retryFailedRegistration(client)
+        assertThat(pushService.isPusherRegistered(client.sessionId)).isTrue()
     }
 
     private suspend fun aStoreWithPusher() = FakeUserPushStore(pushProviderName = "aProvider").apply {

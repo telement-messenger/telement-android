@@ -47,6 +47,11 @@ class CurrentPushProviderTest(
                 description = stringProvider.getString(R.string.troubleshoot_notifications_test_current_push_provider_failure),
                 status = NotificationTroubleshootTestState.Status.Failure()
             )
+        } else if (pushProvider.supportMultipleDistributors.not() && !pushService.isPusherRegistered(sessionId)) {
+            delegate.updateState(
+                description = stringProvider.getString(TelementStrings.telement_push_service_no_pusher),
+                status = NotificationTroubleshootTestState.Status.Failure(false)
+            )
         } else if (pushProvider.supportMultipleDistributors.not()) {
             delegate.updateState(
                 description = stringProvider.getString(
@@ -80,7 +85,7 @@ class CurrentPushProviderTest(
                         ),
                         status = NotificationTroubleshootTestState.Status.Failure(false)
                     )
-                } else if (pushProvider.getPushConfig(sessionId) == null) {
+                } else if (!pushService.isPusherRegistered(sessionId)) {
                     // Telement: a push app stays chosen when setting it up fails (TL-NTF-016)
                     delegate.updateState(
                         description = stringProvider.getString(TelementStrings.telement_push_service_not_registered, distributor.name),
