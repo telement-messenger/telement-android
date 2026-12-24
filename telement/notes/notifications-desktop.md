@@ -214,6 +214,9 @@ Priority: P1 (the push rule writes are P0; the per-chat custom sound is P2)
   own settings, so On and Silent mean the same everywhere.
 - Android: since Android 8 a channel's sound is fixed once created, so use (at least) a noisy and a silent channel and
   post to one by the tweak. Let users change the sound in the system's channel settings.
+- Android writes the chat levels through matrix-rust-sdk, which gives Mentions and Mute an empty `actions` list, not
+  Desktop's `["dont_notify"]`; the two mean the same. When a level changes, it also deletes the room's other custom
+  rules.
 - iOS: in the Notification Service Extension set `content.sound = .default` for noisy and leave it unset for silent.
   Custom sounds must be files the app owns (the app group's `Library/Sounds`, up to 30 s, in aiff, wav or caf), so a
   chat's uploaded `mxc://` sound needs downloading and converting before use; support it as P2.

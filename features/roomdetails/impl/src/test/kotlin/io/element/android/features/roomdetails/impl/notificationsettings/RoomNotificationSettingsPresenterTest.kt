@@ -180,6 +180,24 @@ class RoomNotificationSettingsPresenterTest {
         }
     }
 
+    @Test
+    fun `present - each level is set once, and so is the default`() = runTest {
+        for (mode in RoomNotificationMode.entries) {
+            assertThat(roomModeChangesAfter(RoomNotificationSettingsEvent.ChangeRoomNotificationMode(mode))).containsExactly(mode)
+        }
+        assertThat(roomModeChangesAfter(RoomNotificationSettingsEvent.SetNotificationMode(isDefault = true))).isEqualTo(listOf(null))
+    }
+
+    private suspend fun TestScope.roomModeChangesAfter(event: RoomNotificationSettingsEvent): List<RoomNotificationMode?> {
+        val notificationSettingsService = FakeNotificationSettingsService()
+        createRoomNotificationSettingsPresenter(notificationSettingsService).test {
+            awaitItem().eventSink(event)
+            consumeItemsUntilPredicate { it.setNotificationSettingAction.isSuccess() || it.restoreDefaultAction.isSuccess() }
+            cancelAndIgnoreRemainingEvents()
+        }
+        return notificationSettingsService.roomModeChanges
+    }
+
     private fun TestScope.createRoomNotificationSettingsPresenter(
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
         room: FakeJoinedRoom = aJoinedRoom(notificationSettingsService = notificationSettingsService),

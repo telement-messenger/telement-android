@@ -27,6 +27,9 @@ class FakeNotificationSettingsService(
     private val getRawPushRulesResult: () -> Result<String> = { lambdaError() },
     private val getRoomsWithUserDefinedRulesResult: () -> Result<List<RoomId>> = { lambdaError() },
 ) : NotificationSettingsService {
+    /** Every change of the room's level, in order. Null is the default level. */
+    val roomModeChanges = mutableListOf<RoomNotificationMode?>() // Telement: each one writes push rules (TL-NTF-014)
+
     private val notificationSettingsStateFlow = MutableStateFlow(Unit)
     private var defaultGroupRoomNotificationMode: RoomNotificationMode = initialGroupDefaultMode
     private var defaultEncryptedGroupRoomNotificationMode: RoomNotificationMode = initialEncryptedGroupDefaultMode
@@ -93,6 +96,7 @@ class FakeNotificationSettingsService(
     }
 
     override suspend fun setRoomNotificationMode(roomId: RoomId, mode: RoomNotificationMode): Result<Unit> {
+        roomModeChanges += mode
         val error = setNotificationModeError
         return if (error != null) {
             Result.failure(error)
@@ -105,6 +109,7 @@ class FakeNotificationSettingsService(
     }
 
     override suspend fun restoreDefaultRoomNotificationMode(roomId: RoomId): Result<Unit> {
+        roomModeChanges.add(null)
         val error = restoreDefaultNotificationModeError
         if (error != null) {
             return Result.failure(error)

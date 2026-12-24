@@ -14,6 +14,7 @@ import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiNotificationSettings
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.tests.testutils.lambda.lambdaRecorder
+import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -24,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.matrix.rustcomponents.sdk.NotificationSettings
+import org.matrix.rustcomponents.sdk.RoomNotificationMode as RustRoomNotificationMode
 
 class RustNotificationSettingsServiceTest {
     @Test
@@ -72,6 +74,44 @@ class RustNotificationSettingsServiceTest {
         )
         sut.destroy()
         destroyResult.assertions().isNeverCalled()
+    }
+
+    // Telement: the SDK writes Element's push rules, so each level has to reach it as itself, and once (TL-NTF-014)
+    @Test
+    fun `each notification level of a room is set once`() = runTest {
+        val modes = mapOf(
+            RoomNotificationMode.ALL_MESSAGES to RustRoomNotificationMode.ALL_MESSAGES,
+            RoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY to RustRoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY,
+            RoomNotificationMode.MUTE to RustRoomNotificationMode.MUTE,
+        )
+        assertThat(modes.keys).containsExactlyElementsIn(RoomNotificationMode.entries)
+        for ((mode, rustMode) in modes) {
+            val setMode = lambdaRecorder<String, RustRoomNotificationMode, Unit> { _, _ -> }
+            val sut = createRustNotificationSettingsService(FakeFfiNotificationSettings(setRoomNotificationModeResult = setMode))
+            assertThat(sut.setRoomNotificationMode(A_ROOM_ID, mode).isSuccess).isTrue()
+            setMode.assertions().isCalledOnce().with(value(A_ROOM_ID.value), value(rustMode))
+        }
+    }
+
+    @Test
+    fun `muting a room sets its level, unmuting and the default level have their own calls`() = runTest {
+        val setMode = lambdaRecorder<String, RustRoomNotificationMode, Unit> { _, _ -> }
+        val restoreDefault = lambdaRecorder<String, Unit> { }
+        val unmute = lambdaRecorder<String, Boolean, Boolean, Unit> { _, _, _ -> }
+        val sut = createRustNotificationSettingsService(
+            FakeFfiNotificationSettings(
+                setRoomNotificationModeResult = setMode,
+                restoreDefaultRoomNotificationModeResult = restoreDefault,
+                unmuteRoomResult = unmute,
+            )
+        )
+        assertThat(sut.muteRoom(A_ROOM_ID).isSuccess).isTrue()
+        assertThat(sut.restoreDefaultRoomNotificationMode(A_ROOM_ID).isSuccess).isTrue()
+        assertThat(sut.unmuteRoom(A_ROOM_ID, isEncrypted = true, isOneToOne = false).isSuccess).isTrue()
+
+        setMode.assertions().isCalledOnce().with(value(A_ROOM_ID.value), value(RustRoomNotificationMode.MUTE))
+        restoreDefault.assertions().isCalledOnce().with(value(A_ROOM_ID.value))
+        unmute.assertions().isCalledOnce().with(value(A_ROOM_ID.value), value(true), value(false))
     }
 
     private fun TestScope.createRustNotificationSettingsService(

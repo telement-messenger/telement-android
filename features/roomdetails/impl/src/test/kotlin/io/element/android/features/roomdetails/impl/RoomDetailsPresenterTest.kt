@@ -524,6 +524,7 @@ class RoomDetailsPresenterTest {
             assertThat(updatedState.roomNotificationSettings?.mode).isEqualTo(
                 RoomNotificationMode.MUTE
             )
+            assertThat(notificationSettingsService.roomModeChanges).isEqualTo(listOf(RoomNotificationMode.MUTE))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -550,6 +551,7 @@ class RoomDetailsPresenterTest {
             assertThat(updatedState.roomNotificationSettings?.mode).isEqualTo(
                 RoomNotificationMode.ALL_MESSAGES
             )
+            assertThat(notificationSettingsService.roomModeChanges).isEqualTo(listOf(null))
             cancelAndIgnoreRemainingEvents()
         }
     }
