@@ -219,6 +219,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
 - `:telement:libraries:eventnames` holds the short names of stickers, video messages and verification requests that the
   chat list and notifications share (TL-LST-006, TL-NTF-001). A module like it, with injected classes but no `impl`,
   needs its own line in `app/build.gradle.kts`, as the app's dependency graph has to see them.
+- `:telement:libraries:pushcrypto` holds the keys that pushes are encrypted to and reads what Telement's push gateway
+  writes (TL-NTF-016), with no Matrix code. UnifiedPush's library decrypts its own pushes; these keys are for Firebase.
 - `:telement:libraries:webmsticker` reads WebM stickers and plays them as a Coil decoder (TL-STK-013). Only a sticker's
   own request sets it, so that other pictures never take the phone's video decoders.
 - `:telement:libraries:wire` holds the names Telement reads and writes on the wire beyond Element's

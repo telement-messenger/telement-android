@@ -64,6 +64,9 @@ dependencies {
 
     implementation(projects.libraries.pushstore.api)
     implementation(projects.libraries.pushproviders.api)
+    // The keys that Telement's gateway encrypts pushes to (TL-NTF-016)
+    implementation(projects.libraries.cryptography.api)
+    implementation(projects.telement.libraries.pushcrypto)
 
     api(platform(libs.google.firebase.bom))
     api("com.google.firebase:firebase-messaging") {
@@ -73,6 +76,8 @@ dependencies {
     }
 
     testCommonDependencies(libs)
+    testImplementation(projects.libraries.cryptography.impl)
+    testImplementation(projects.libraries.cryptography.test)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.push.test)
     testImplementation(projects.libraries.pushstore.test)

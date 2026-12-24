@@ -16,5 +16,7 @@ android {
 dependencies {
     implementation(projects.libraries.matrix.api)
     implementation(projects.libraries.pushproviders.api)
+    // Telement: encrypted pushes of its gateway, and the keys to read them (TL-NTF-016)
+    api(projects.telement.libraries.pushcrypto)
     implementation(projects.tests.testutils)
 }
