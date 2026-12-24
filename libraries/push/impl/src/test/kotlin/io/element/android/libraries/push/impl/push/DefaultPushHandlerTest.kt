@@ -241,6 +241,17 @@ class DefaultPushHandlerTest : RobolectricTest() {
     }
 
     @Test
+    fun `when pushes were dropped, missed messages are looked for in the background`() = runTest {
+        val submitWorkLambda = lambdaRecorder<WorkManagerRequestBuilder, Unit> {}
+        createDefaultPushHandler(
+            pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { A_USER_ID }),
+            incrementPushCounterResult = {},
+            workManagerScheduler = FakeWorkManagerScheduler(submitLambda = submitWorkLambda),
+        ).handleCounts(ReceivedPush.Counts(clientSecret = A_SECRET, unread = null), A_PUSHER_INFO)
+        submitWorkLambda.assertions().isCalledOnce()
+    }
+
+    @Test
     fun `when only counts are received, but client secret is not known, nothing happens`() = runTest {
         createDefaultPushHandler(
             pushClientSecret = FakePushClientSecret(getUserIdFromSecretResult = { null }),

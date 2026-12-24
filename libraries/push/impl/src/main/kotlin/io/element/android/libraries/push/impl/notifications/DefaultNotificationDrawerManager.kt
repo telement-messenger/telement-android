@@ -31,7 +31,9 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableRing
 import io.element.android.libraries.push.impl.notifications.model.SimpleNotifiableEvent
 import io.element.android.libraries.push.impl.telement.ReadNotifications
 import io.element.android.libraries.push.impl.telement.ShownMessages
+import io.element.android.libraries.push.impl.telement.UNKNOWN_CHAT
 import io.element.android.libraries.push.impl.telement.eventsHiddenByPin
+import io.element.android.libraries.push.impl.telement.missedIn
 import io.element.android.libraries.push.impl.telement.threadId
 import io.element.android.libraries.sessionstorage.api.observer.SessionListener
 import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
@@ -117,8 +119,9 @@ class DefaultNotificationDrawerManager(
     private fun removeSeenMessages(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?) {
         coroutineScope.launch {
             shownMessages.remove(sessionId, roomId) { it.threadId == threadId }
-            // The general notification doesn't know what is in a thread, so an open thread leaves the chat's messages in it
-            if (threadId == null) shownMessages.removeGeneral(sessionId) { it.roomId == roomId }
+            // The general notification doesn't know what is in a thread, so an open thread leaves the chat's messages in it. Missed messages
+            // that no chat is known for leave as soon as the app is open, as nothing else can take them out
+            shownMessages.removeGeneral(sessionId) { it.roomId == UNKNOWN_CHAT || threadId == null && it.roomId == roomId }
         }
     }
 
@@ -140,11 +143,11 @@ class DefaultNotificationDrawerManager(
         return filter { navigationState?.shouldIgnoreEvent(it) != true }
     }
 
-    /** An event that couldn't be read at first leaves the general notification once it has its own. With an app PIN it never has. */
+    /** An event that couldn't be read at first or a chat with missed ones leaves the general notification once it has its own. With an app PIN it never has. */
     private suspend fun replaceGeneral(notifiableEvents: List<NotifiableEvent>) {
         if (lockScreenService.isPinSetup().first()) return
         notifiableEvents.filter { it !is FallbackNotifiableEvent }.groupBy { it.sessionId }.forEach { (sessionId, events) ->
-            shownMessages.removeGeneral(sessionId, events.map { it.eventId }.toSet())
+            shownMessages.removeGeneral(sessionId, events.flatMap { listOf(it.eventId, missedIn(it.roomId)) }.toSet())
         }
     }
 

@@ -18,11 +18,11 @@ sealed interface ReceivedPush {
      * Only the number of unread chats changed, as after the user reads on another device (TL-NTF-016).
      * @property clientSecret which session the push is for.
      * @property unread the homeserver's number, to which Synapse adds chats with only unread thread messages, so it isn't
-     * the app's badge (TL-NTF-002).
+     * the app's badge (TL-NTF-002). Null when pushes were dropped, which may have been for new messages too.
      */
     data class Counts(
         val clientSecret: String,
-        val unread: Int,
+        val unread: Int?,
     ) : ReceivedPush {
         companion object {
             /**

@@ -47,6 +47,7 @@ import io.element.android.libraries.push.impl.telement.addMessageKeepingTimeline
 import io.element.android.libraries.push.impl.telement.generalEventCount
 import io.element.android.libraries.push.impl.telement.generalEvents
 import io.element.android.libraries.push.impl.telement.setGeneralEvents
+import io.element.android.libraries.push.impl.telement.withoutUnknownChat
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
 
@@ -327,9 +328,10 @@ class DefaultNotificationCreator(
             noisy = fallbackNotifiableEvents.any { it.noisy },
         )
         // An event that is tried again counts once, and leaves once it can be shown or was read (TL-NTF-001)
-        val shownEvents = existingNotification?.generalEvents().orEmpty()
-        val newEvents = fallbackNotifiableEvents.map { GeneralEvent(it.roomId, it.eventId) }.distinct() - shownEvents.toSet()
-        val count = (existingNotification?.generalEventCount() ?: 0) + newEvents.size
+        val eventsBefore = existingNotification?.generalEvents().orEmpty()
+        val newEvents = fallbackNotifiableEvents.map { GeneralEvent(it.roomId, it.eventId) }.distinct() - eventsBefore.toSet()
+        val shownEvents = eventsBefore.withoutUnknownChat(newEvents)
+        val count = (existingNotification?.generalEventCount() ?: 0) - (eventsBefore.size - shownEvents.size) + newEvents.size
         return NotificationCompat.Builder(context, channelId)
             .setOnlyAlertOnce(true)
             .setContentTitle(buildMeta.applicationName.annotateForDebug(7))

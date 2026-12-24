@@ -109,6 +109,17 @@ class SeenChatTest : RobolectricTest() {
         assertThat(drawer.generalNotification()?.generalEvents()).hasSize(1)
     }
 
+    @Test
+    fun `missed messages that no chat is known for leave the general notification when the app comes back on a chat or a thread`() = runTest {
+        for (threadId in listOf(null, A_THREAD_ID)) {
+            drawer.showGeneral(GeneralEvent(UNKNOWN_CHAT, missedIn(UNKNOWN_CHAT)), GeneralEvent(A_ROOM_ID_2, AN_EVENT_ID))
+            appNavigationStateService.emitNavigationState(AppNavigationState(aNavigationState(A_SESSION_ID, A_ROOM_ID, threadId), isInForeground = true))
+            createDrawerManager()
+            runCurrent()
+            assertThat(drawer.generalNotification()?.generalEvents()).containsExactly(GeneralEvent(A_ROOM_ID_2, AN_EVENT_ID))
+        }
+    }
+
     private fun TestScope.createDrawerManager() = createDefaultNotificationDrawerManager(
         notificationDisplayer = drawer,
         activeNotificationsProvider = drawer.activeNotificationsProvider,

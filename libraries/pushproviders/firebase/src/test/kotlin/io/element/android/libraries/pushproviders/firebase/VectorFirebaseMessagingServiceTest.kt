@@ -14,15 +14,23 @@ import android.os.Bundle
 import com.google.firebase.messaging.RemoteMessage
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.push.test.test.FakePushHandler
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+import io.element.android.libraries.pushproviders.firebase.telement.DroppedPushes
 import io.element.android.libraries.pushproviders.firebase.telement.FakeFirebasePushKeys
 import io.element.android.libraries.pushproviders.firebase.telement.FirebasePushKeys
 import io.element.android.libraries.pushproviders.firebase.telement.LostPushKeys
 import io.element.android.libraries.pushproviders.test.telement.GatewayMessages
+import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
+import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
+import io.element.android.libraries.pushstore.test.userpushstore.clientsecret.FakePushClientSecret
+import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
+import io.element.android.libraries.sessionstorage.test.aSessionData
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -219,6 +227,24 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
             advanceUntilIdle()
             registerLambda.assertions().isCalledExactly(2)
         }
+    }
+
+    @Test
+    fun `test dropped messages have all sessions with Firebase look for what was read or missed`() = runTest {
+        val pushProviderNames = mapOf(A_SESSION_ID to FirebaseConfig.NAME, A_SESSION_ID_2 to "Other")
+        val handleCountsResult = lambdaRecorder<ReceivedPush.Counts, String, Unit> { _, _ -> }
+        val vectorFirebaseMessagingService = createVectorFirebaseMessagingService()
+        vectorFirebaseMessagingService.droppedPushes = DroppedPushes(
+            sessionStore = InMemorySessionStore(initialList = pushProviderNames.keys.map { aSessionData(it.value) }),
+            userPushStoreFactory = FakeUserPushStoreFactory { FakeUserPushStore(pushProviderName = pushProviderNames[it]) },
+            pushClientSecret = FakePushClientSecret(getSecretForUserResult = { "secret of $it" }),
+            pushHandler = FakePushHandler(handleCountsResult = handleCountsResult),
+        )
+        vectorFirebaseMessagingService.onDeletedMessages()
+        advanceUntilIdle()
+        handleCountsResult.assertions()
+            .isCalledOnce()
+            .with(value(ReceivedPush.Counts(clientSecret = "secret of $A_SESSION_ID", unread = null)), value(FirebaseConfig.NAME))
     }
 
     @Test

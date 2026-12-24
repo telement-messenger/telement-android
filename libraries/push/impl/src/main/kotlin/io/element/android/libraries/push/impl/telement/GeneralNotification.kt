@@ -9,6 +9,7 @@ package io.element.android.libraries.push.impl.telement
 
 import android.app.Notification
 import androidx.core.app.NotificationCompat
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.push.impl.R
@@ -41,7 +42,7 @@ internal fun Notification.generalEvents(): List<GeneralEvent> {
 /** How many events the general notification stands for, with those it only counts. */
 internal fun Notification.generalEventCount(): Int = extras.getInt(EVENT_COUNT_EXTRA)
 
-/** Says how many messages there are and, for the app's badge, in how many chats (TL-NTF-002). */
+/** Says how many messages there are, when that is known, and, for the app's badge, in how many chats (TL-NTF-002). */
 internal fun NotificationCompat.Builder.setGeneralEvents(
     events: List<GeneralEvent>,
     count: Int,
@@ -51,6 +52,11 @@ internal fun NotificationCompat.Builder.setGeneralEvents(
     extras.putStringArrayList(ROOM_IDS_EXTRA, ArrayList(newest.map { it.roomId.value }))
     extras.putStringArrayList(EVENT_IDS_EXTRA, ArrayList(newest.map { it.eventId.value }))
     extras.putInt(EVENT_COUNT_EXTRA, count)
-    return setContentText(stringProvider.getQuantityString(R.plurals.notification_fallback_n_content, count, count).annotateForDebug(8))
+    val text = if (newest.any { it.isForMissedMessages() }) {
+        stringProvider.getString(TelementStrings.telement_notification_missed_messages)
+    } else {
+        stringProvider.getQuantityString(R.plurals.notification_fallback_n_content, count, count)
+    }
+    return setContentText(text.annotateForDebug(8))
         .setNumber(newest.distinctBy { it.roomId }.size)
 }

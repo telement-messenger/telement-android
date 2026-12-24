@@ -276,6 +276,15 @@ to find deleted ones. With the chat open on Desktop this push comes before the p
 `ClearReadNotificationsScheduler` looks again once a message is shown. An invite or an event that couldn't be read has
 no time of its own, so any earlier push of this kind makes it look again.
 
+When Firebase says that it dropped waiting messages, the same worker syncs for its whole 10 seconds and then has the
+general notification stand for each chat with unread notifications and none of its own (`MissedMessages`). The Rust SDK
+counts them by the push rules, so muted chats have none, but tells no event IDs, also not of a chat's latest event, and
+leaves out threads. For those, `GET /_matrix/client/v3/notifications` has the events, 50 in Synapse without a `limit`.
+Its `read` there goes by the chat's receipt, not the thread's; how long each homeserver keeps them isn't checked.
+Without an answer from the homeserver the notification stands for no chat until the next sync. These runs have a work
+name of their own, as a push with a count replaces the run of the one before. They wait for a network and outlive the
+app's process, so they also register the pusher again, and tell the user when that fails.
+
 See Behavior. Element X already has the push providers and the extension (research §1.2, §1.4); a
 fork changes the app IDs (`BuildTimeConfig.kt` on Android with `PUSH_CONFIG_INCLUDE_FIREBASE`,
 `PUSH_CONFIG_INCLUDE_UNIFIED_PUSH` and the pusher app IDs per build type; `AppSettings.swift` on iOS, research §1.3),

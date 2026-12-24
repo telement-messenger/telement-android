@@ -92,6 +92,8 @@ class DefaultPushHandler(
         val sessionId = pushClientSecret.getUserIdFromSecret(counts.clientSecret)
         if (sessionId == null) {
             Timber.tag(loggerTag.value).w("Unable to get userId from client secret")
+        } else if (counts.unread == null) {
+            clearReadNotificationsScheduler.onDropped(sessionId)
         } else {
             clearReadNotificationsScheduler.onCounts(sessionId)
         }

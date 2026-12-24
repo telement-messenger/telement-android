@@ -107,15 +107,17 @@ class ReadNotifications(
 
     private suspend fun MatrixClient.findRead(roomId: RoomId, messages: List<ShownMessage>, general: Set<EventId>): Set<EventId> {
         // getRoom waits for the whole room list when this device doesn't know the room yet, and then nothing in it is read
-        getRoomInfo(roomId).getOrNull() ?: return emptySet()
-        val room = getRoom(roomId) ?: return emptySet()
+        val roomInfo = getRoomInfo(roomId).getOrNull() ?: return emptySet()
+        // Nothing tells which messages were missed, so all of them are read or none
+        val readMissed = if (roomInfo.hasUnreadNotification()) emptySet() else setOf(missedIn(roomId)) intersect general
+        val room = getRoom(roomId) ?: return readMissed
         return room.use { _ ->
             val readMessages = messages.groupBy { it.threadId }.flatMap { (threadId, messagesOfTimeline) ->
                 room.getOwnReadReceipts(threadId).getOrNull().orEmpty().flatMap { findReadByReceipt(room, it, messagesOfTimeline, messages) }
             }
             // The general notification doesn't know in which thread its messages are, so only a receipt on one of them counts
             val readGeneral = if (general.isEmpty()) emptyList() else room.getOwnReadReceipts(threadId = null).getOrNull().orEmpty()
-            readMessages.map { it.eventId }.toSet() + readGeneral.map { it.eventId }.filter { it in general }
+            readMissed + readMessages.map { it.eventId } + readGeneral.map { it.eventId }.filter { it in general }
         }
     }
 

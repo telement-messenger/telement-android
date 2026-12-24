@@ -18,6 +18,7 @@ import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.push.api.push.FetchPushForegroundServiceManager
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
+import io.element.android.libraries.pushproviders.firebase.telement.DroppedPushes
 import io.element.android.libraries.pushproviders.firebase.telement.LostPushKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -31,6 +32,7 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
     @Inject lateinit var pushHandler: PushHandler
     @Inject lateinit var fetchPushForegroundServiceManager: FetchPushForegroundServiceManager
     @Inject lateinit var lostPushKeys: LostPushKeys
+    @Inject lateinit var droppedPushes: DroppedPushes
     @AppCoroutineScope
     @Inject lateinit var coroutineScope: CoroutineScope
 
@@ -46,6 +48,12 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
         coroutineScope.launch {
             firebaseNewInstallationIdHandler.handle(installationId)
         }
+    }
+
+    override fun onDeletedMessages() {
+        super.onDeletedMessages()
+        Timber.tag(loggerTag.value).w("Firebase has dropped messages")
+        coroutineScope.launch { droppedPushes.handle() }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

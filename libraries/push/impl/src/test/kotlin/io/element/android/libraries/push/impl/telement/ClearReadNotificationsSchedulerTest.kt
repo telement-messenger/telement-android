@@ -69,6 +69,14 @@ class ClearReadNotificationsSchedulerTest : RobolectricTest() {
     }
 
     @Test
+    fun `dropped pushes start a run of their own, also without a message on the screen`() = runTest {
+        scheduler.onDropped(A_SESSION_ID)
+        val work = submitted.single().build().getOrThrow().single()
+        assertThat(work.type).isEqualTo(WorkManagerWorkerType.Unique("dropped-pushes-$A_SESSION_ID", ExistingWorkPolicy.REPLACE))
+        assertThat(work.request.workSpec.input.getBoolean(ClearReadNotificationsWorker.WERE_DROPPED, false)).isTrue()
+    }
+
+    @Test
     fun `counts that come before the message is on the screen start the work once it is`() = runTest {
         val onNotifiableEventReceived = DefaultOnNotifiableEventReceived(
             defaultNotificationDrawerManager = createDefaultNotificationDrawerManager(

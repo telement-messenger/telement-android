@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
-/** Runs [ClearReadNotifications] after a push with only the unread count (TL-NTF-016). */
+/** Runs [ClearReadNotifications] after a push with only the unread count, or once Google has dropped pushes (TL-NTF-016). */
 @AssistedInject
 class ClearReadNotificationsWorker(
     @Assisted private val params: WorkerParameters,
@@ -54,7 +54,7 @@ class ClearReadNotificationsWorker(
     override suspend fun doWork(): Result {
         val sessionId = inputData.getString(SESSION_ID)?.let(::SessionId) ?: return Result.failure()
         // The next push or opening the app looks again, so there is no retry
-        runCatchingExceptions { clearReadNotifications(sessionId) }
+        runCatchingExceptions { clearReadNotifications(sessionId, wereDropped = inputData.getBoolean(WERE_DROPPED, false)) }
             .onFailure { Timber.w(it, "Failed to clear the notifications read on another device") }
         return Result.success()
     }
@@ -66,6 +66,7 @@ class ClearReadNotificationsWorker(
 
     companion object {
         const val SESSION_ID = "session_id"
+        const val WERE_DROPPED = "were_dropped"
     }
 }
 
@@ -90,6 +91,9 @@ class ClearReadNotificationsScheduler(
         if (readNotifications.roomIds(sessionId).isNotEmpty()) schedule(sessionId)
     }
 
+    /** Pushes have been dropped, which may have been for messages that aren't on the screen. */
+    suspend fun onDropped(sessionId: SessionId) = schedule(sessionId, wereDropped = true)
+
     /** These events are on the screen now. Does nothing unless such a push has come since the oldest was sent, or at all when that isn't known. */
     suspend fun onShown(events: List<NotifiableEvent>) {
         events.groupBy { it.sessionId }.forEach { (sessionId, eventsOfSession) ->
@@ -98,8 +102,8 @@ class ClearReadNotificationsScheduler(
         }
     }
 
-    private suspend fun schedule(sessionId: SessionId) {
-        workManagerScheduler.submit(ClearReadNotificationsRequestBuilder(sessionId, networkMonitor))
+    private suspend fun schedule(sessionId: SessionId, wereDropped: Boolean = false) {
+        workManagerScheduler.submit(ClearReadNotificationsRequestBuilder(sessionId, wereDropped, networkMonitor))
     }
 
     /** An invite and an event that couldn't be read only have the time this device handled them, which is after the push. */
@@ -112,19 +116,29 @@ class ClearReadNotificationsScheduler(
     }
 }
 
-/** One run per session: each push starts it anew, as reading several chats on another device sends one for each. */
+/**
+ * One run per session: each push starts it anew, as reading several chats on another device sends one for each. That must not end a run
+ * for dropped pushes, so those have their own.
+ */
 class ClearReadNotificationsRequestBuilder(
     private val sessionId: SessionId,
+    private val wereDropped: Boolean,
     private val networkMonitor: NetworkMonitor,
 ) : WorkManagerRequestBuilder {
     override suspend fun build(): Result<List<WorkManagerRequestWrapper>> {
         // Without the internet the system never sees a usable network
         val networkType = if (networkMonitor.isInAirGappedEnvironment.first()) NetworkType.NOT_REQUIRED else NetworkType.CONNECTED
         val request = OneTimeWorkRequestBuilder<ClearReadNotificationsWorker>()
-            .setInputData(workDataOf(ClearReadNotificationsWorker.SESSION_ID to sessionId.value))
+            .setInputData(
+                workDataOf(
+                    ClearReadNotificationsWorker.SESSION_ID to sessionId.value,
+                    ClearReadNotificationsWorker.WERE_DROPPED to wereDropped,
+                )
+            )
             .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType).build())
             .build()
-        val type = WorkManagerWorkerType.Unique(name = "read-notifications-$sessionId", policy = ExistingWorkPolicy.REPLACE)
+        val name = if (wereDropped) "dropped-pushes-$sessionId" else "read-notifications-$sessionId"
+        val type = WorkManagerWorkerType.Unique(name = name, policy = ExistingWorkPolicy.REPLACE)
         return Result.success(listOf(WorkManagerRequestWrapper(request, type)))
     }
 }

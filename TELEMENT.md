@@ -580,6 +580,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   the network changes, or restores it after killing the app (TL-NTF-016). It waits out the rest of that fetch's retry
   delay, at most 30 seconds at first and about two hours after many failures, unless another push comes. When the fetch
   fails because the session can't be restored, the pushes behind it wait for the next one.
+- After pushes were lost, as when Google drops more than 100 that wait for a phone without a connection, messages in
+  threads aren't told of (TL-NTF-016). One "You have new messages" then stands for the chats and invites without a
+  notification of their own, but the Rust SDK's unread counts, which it goes by, leave out threads. So a chat whose
+  missed messages are all in threads shows nothing, and one with others too leaves the notification once those are read.
+  The homeserver's `GET /_matrix/client/v3/notifications` lists the missed messages one by one and could close this. Its
+  `read` flag can't be used: Synapse sets it by the chat's receipt, not the thread's.
 - Telement doesn't wake a push app that was never opened or was force-stopped (TL-NTF-016). Android leaves such apps out
   of broadcasts, and only the user is meant to bring them back, so Telement asks to open it. Switching to a push app
   that can't be set up leaves the previous one unregistered, as Telement and the UnifiedPush library keep one at a time.

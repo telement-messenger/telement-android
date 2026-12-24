@@ -38,9 +38,17 @@ class InMemoryNotificationDrawer(
     private val shown = linkedMapOf<Pair<String?, Int>, StatusBarNotification>()
     private var lastPostTime = 0L
 
+    /** Whether the system still lists what was shown before, as it does for a moment after each post. */
+    var listsPostsLate = false
+        set(value) {
+            field = value
+            listed = shown.values.toList()
+        }
+    private var listed = emptyList<StatusBarNotification>()
+
     val activeNotificationsProvider: ActiveNotificationsProvider = DefaultActiveNotificationsProvider(
         notificationManager = mockk<NotificationManagerCompat> {
-            every { activeNotifications } answers { shown.values.toList() }
+            every { activeNotifications } answers { if (listsPostsLate) listed else shown.values.toList() }
         }
     )
 
