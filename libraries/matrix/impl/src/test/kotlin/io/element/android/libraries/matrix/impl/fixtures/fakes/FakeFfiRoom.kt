@@ -27,6 +27,7 @@ import org.matrix.rustcomponents.sdk.RoomInfo
 import org.matrix.rustcomponents.sdk.RoomInfoListener
 import org.matrix.rustcomponents.sdk.RoomMembersIterator
 import org.matrix.rustcomponents.sdk.RoomStateEvent
+import org.matrix.rustcomponents.sdk.RoomStateEventsListener
 import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.ThreadListService
 import org.matrix.rustcomponents.sdk.Timeline
@@ -52,6 +53,7 @@ class FakeFfiRoom(
     private val stateEventsLambda: (StateEventType) -> List<RoomStateEvent> = { emptyList() }, // The room's type (TL-LST-023)
     // What was read elsewhere (TL-NTF-001)
     private val loadUserReceiptLambda: (ReceiptType, ReceiptThread, String) -> UserReceipt? = { _, _, _ -> lambdaError() },
+    private val subscribeToStateEventsLambda: (StateEventType, RoomStateEventsListener) -> TaskHandle = { _, _ -> FakeFfiTaskHandle() },
     private val loadOrFetchEventLambda: (String) -> TimelineEvent = { lambdaError() },
     private val timelineLambda: () -> Timeline = { lambdaError() },
 ) : Room(NoHandle) {
@@ -89,6 +91,10 @@ class FakeFfiRoom(
 
     override suspend fun stateEvents(eventType: StateEventType): List<RoomStateEvent> {
         return stateEventsLambda(eventType)
+    }
+
+    override fun subscribeToStateEvents(eventType: StateEventType, listener: RoomStateEventsListener): TaskHandle {
+        return subscribeToStateEventsLambda(eventType, listener)
     }
 
     override suspend fun loadUserReceipt(receiptType: ReceiptType, thread: ReceiptThread, userId: String): UserReceipt? {

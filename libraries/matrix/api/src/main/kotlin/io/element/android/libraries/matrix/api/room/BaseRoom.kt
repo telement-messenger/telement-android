@@ -19,6 +19,7 @@ import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsV
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.telement.room.OwnReadReceipt
+import io.element.android.libraries.matrix.api.telement.room.RawStateEvent
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import kotlinx.coroutines.CoroutineScope
@@ -283,6 +284,19 @@ interface BaseRoom : Closeable {
      * @param eventId the event whose time is requested.
      */
     suspend fun getEventTimestamp(eventId: EventId): Result<Long>
+
+    /**
+     * Emits the room's current state events of the given type, one per state key and in no order, at once and whenever one changes.
+     * None when they can't be read.
+     *
+     * A redaction doesn't count as a change: the redacted event is empty only the next time the flow is collected, once the SDK has the
+     * redaction.
+     *
+     * The SDK knows only the types it asks the homeserver for. Any other type is always empty, `im.ponies.room_emotes` too.
+     *
+     * @param type the type of the state events.
+     */
+    fun rawStateEvents(type: StateEventType): Flow<List<RawStateEvent>> // Telement: sticker packs with all their fields (TL-STK-003)
 
     /**
      * Destroy the room and release all resources associated to it.

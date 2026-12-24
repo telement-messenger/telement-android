@@ -29,6 +29,7 @@ import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsV
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.telement.room.OwnReadReceipt
+import io.element.android.libraries.matrix.api.telement.room.RawStateEvent
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.impl.room.draft.into
 import io.element.android.libraries.matrix.impl.room.member.RoomMemberListFetcher
@@ -39,6 +40,7 @@ import io.element.android.libraries.matrix.impl.room.tombstone.map
 import io.element.android.libraries.matrix.impl.roomdirectory.map
 import io.element.android.libraries.matrix.impl.telement.room.loadOwnReadReceipts
 import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
+import io.element.android.libraries.matrix.impl.telement.room.rawStateEvents
 import io.element.android.libraries.matrix.impl.timeline.toRustReceiptType
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
 import kotlinx.coroutines.CoroutineScope
@@ -339,4 +341,6 @@ class RustBaseRoom(
             innerRoom.loadOrFetchEvent(eventId.value).use { it.timestamp().toLong() }
         }
     }
+
+    override fun rawStateEvents(type: StateEventType): Flow<List<RawStateEvent>> = innerRoom.rawStateEvents(type.map()).flowOn(roomDispatcher)
 }

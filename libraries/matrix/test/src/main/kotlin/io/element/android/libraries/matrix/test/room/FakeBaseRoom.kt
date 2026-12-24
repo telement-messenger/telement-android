@@ -18,12 +18,14 @@ import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
+import io.element.android.libraries.matrix.api.room.StateEventType
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPermissions
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsValues
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.telement.room.OwnReadReceipt
+import io.element.android.libraries.matrix.api.telement.room.RawStateEvent
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
@@ -71,6 +73,7 @@ class FakeBaseRoom(
     // Telement: what was read elsewhere (TL-NTF-001)
     private val getOwnReadReceiptsResult: (ThreadId?) -> Result<List<OwnReadReceipt>> = { Result.success(emptyList()) },
     private val getEventTimestampResult: (EventId) -> Result<Long> = { lambdaError() },
+    private val rawStateEventsResult: (StateEventType) -> Flow<List<RawStateEvent>> = { lambdaError() },
 ) : BaseRoom {
     private val _roomInfoFlow: MutableStateFlow<RoomInfo> = MutableStateFlow(initialRoomInfo)
     override val roomInfoFlow: StateFlow<RoomInfo> = _roomInfoFlow
@@ -234,6 +237,8 @@ class FakeBaseRoom(
     override suspend fun getOwnReadReceipts(threadId: ThreadId?): Result<List<OwnReadReceipt>> = getOwnReadReceiptsResult(threadId)
 
     override suspend fun getEventTimestamp(eventId: EventId): Result<Long> = getEventTimestampResult(eventId)
+
+    override fun rawStateEvents(type: StateEventType): Flow<List<RawStateEvent>> = rawStateEventsResult(type)
 }
 
 fun defaultRoomPowerLevelValues() = RoomPowerLevelsValues(
