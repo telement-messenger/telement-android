@@ -154,7 +154,8 @@ of commits whose history references LFS objects missing locally doesn't fail.
   even an empty one. `.forgejo/workflows/.gitkeep` keeps that directory present, so upstream's GitHub workflows (with
   Element's secrets, Codecov, Sentry, Firebase App Distribution and Localazy) never run on git.hloth.dev
   ([TL-FND-014](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/foundations.md#tl-fnd-014-ci-on-forgejo)).
-  `.github/` stays as upstream has it.
+  `.github/` stays as upstream has it, except for `dependabot.yml`, which GitHub would run on the mirror even with
+  Actions turned off.
 - Telement has no workflows yet; add them (`*.yml`) next to the `.gitkeep`. Every run costs money, so build and test
   locally before pushing.
 
@@ -441,6 +442,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   to the English ones (owner, 2026-12-19), which Element's CI generated after each Localazy sync. Deleted: `screenshots/`
   with its `.gitattributes` entry, `tools/test/generateAllScreenshots.py`, `tools/test/generateWorldScreenshots.py`
   (which only ran it) and the Element X Android Gallery section of `CONTRIBUTING.md`.
+- TL-FND-014: Element's Dependabot settings, with which GitHub would push branches to the mirror. Deleted file:
+  `.github/dependabot.yml`.
 
 ## Known gaps
 
