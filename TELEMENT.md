@@ -606,6 +606,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   reply quotes and the chat list's latest message without their JSON, so there a video note flagged only with
   `m.circle` is an ordinary video, a legacy voice message an audio file, and a location with only stable names the
   sender's position, until ruma reads those names.
+- Telement's own requests to the homeserver (`HomeserverApi`, TL-DAT-013) fail with some homeservers the Rust SDK works
+  with. Android blocks them to plain http, except for `localhost`, onion addresses and the local domains in the app's
+  `network_security_config.xml`; an address like `http://192.168.1.2` isn't among them. And they follow no redirects, so
+  that the access token stays with the homeserver of the session.
 - WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:
   the look, the speed and the behavior of the phones' own decoders are unchecked. `MediaCodecVp9DecoderTest` in
   `:telement:libraries:webmsticker` checks the decoders of a connected phone and is run by hand.
@@ -674,6 +678,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-21 | Fields the Rust SDK doesn't read come from each sticker, video, audio and location item's latest JSON, read once; an edit counts by its `m.new_content`.           | TL-DAT-007 to TL-DAT-010, TL-ROM-022                              |
 | 2026-12-21 | Chat list previews and reply quotes drop plain text reply fallbacks (first line starting `> <@` or `> * <@`), reply or not, unless no text would be left.          | TL-TML-034                                                        |
 | 2026-12-21 | A vote in a poll has one answer and a new one replaces it, whatever another client's `max_selections` says.                                                        | TL-ROM-021                                                        |
+| 2026-12-21 | Telement makes its own requests with the session's token (`HomeserverApi`) for what the Rust SDK's bindings lack. No SDK build of its own (owner).                 | TL-DAT-013, TL-DAT-017                                            |
 | 2026-12-22 | WebM stickers play through Telement's own WebM reader and Android's VP9 decoder, not libvpx. Their alpha is decoded once and kept compressed in memory.            | TL-STK-013                                                        |
 | 2026-12-22 | A video sticker that isn't WebM shows its still, else a file. Transparent stickers lose Element X's white background and their blurhash once they show.            | TL-STK-013                                                        |
 | 2026-12-22 | A received WebM sticker over 1 MiB, 1024px or 600 frames doesn't play; its still shows, else its first picture where that is safe.                                 | TL-STK-013                                                        |

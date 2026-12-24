@@ -475,6 +475,14 @@ interface MatrixClient {
     suspend fun getAccountData(eventType: String): Result<String?>
 
     /**
+     * Fetches the content that [getAccountData] returns from the homeserver, where another device may have changed it since the
+     * last sync. Null only when the homeserver says that it is not set.
+     *
+     * @param eventType the Matrix event type of the account data to read, for instance `m.direct`.
+     */
+    suspend fun fetchAccountData(eventType: String): Result<String?>
+
+    /**
      * Sets the global account data event of type [eventType] to the raw JSON [content].
      *
      * @param eventType the Matrix event type of the account data to write.

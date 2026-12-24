@@ -30,6 +30,7 @@ import io.element.android.libraries.workmanager.api.WorkManagerRequestBuilder
 import io.element.android.libraries.workmanager.api.WorkManagerRequestWrapper
 import io.element.android.libraries.workmanager.test.FakeWorkManagerScheduler
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
+import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -161,5 +162,6 @@ private fun TestScope.createRustMatrixClientInnerFactory(
                 workManagerScheduler = workManagerScheduler,
             )
         },
+        homeserverCallFactory = { lambdaError() }, // Telement: the client makes no requests of its own here (TL-DAT-013)
     )
 }

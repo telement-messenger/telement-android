@@ -89,6 +89,9 @@ import io.element.android.libraries.matrix.impl.search.RustMessageSearchService
 import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
 import io.element.android.libraries.matrix.impl.spaces.RustSpaceService
 import io.element.android.libraries.matrix.impl.sync.RustSyncService
+import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverAccountData
+import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverApi
+import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverCallFactory
 import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import io.element.android.libraries.matrix.impl.telement.room.chatsUnreadCount
 import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
@@ -183,6 +186,7 @@ class RustMatrixClient(
     private val featureFlagService: FeatureFlagService,
     private val workManagerScheduler: WorkManagerScheduler,
     searchBackfillServiceFactory: RustSearchBackfillService.Factory,
+    homeserverCallFactory: HomeserverCallFactory,
 ) : MatrixClient {
     @AssistedFactory
     interface Factory {
@@ -319,6 +323,9 @@ class RustMatrixClient(
         innerClient = innerClient,
         sessionDispatcher = sessionDispatcher,
     )
+
+    // The account data as the homeserver has it, which the SDK's bindings don't give (TL-DAT-013)
+    private val homeserverAccountData = HomeserverAccountData(HomeserverApi(innerClient, homeserverCallFactory), sessionId)
 
     private var clientDelegateTaskHandle: TaskHandle? = innerClient.setDelegate(sessionDelegate)
 
@@ -1008,6 +1015,13 @@ class RustMatrixClient(
     override suspend fun getAccountData(eventType: String): Result<String?> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerClient.accountData(eventType)
+        }
+    }
+
+    override suspend fun fetchAccountData(eventType: String): Result<String?> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            check(!isShuttingDown) { "The session is ending" }
+            homeserverAccountData.get(eventType)
         }
     }
 

@@ -59,7 +59,7 @@ class FakeFfiClient(
     private val notificationClient: NotificationClient = FakeFfiNotificationClient(),
     private val notificationSettings: NotificationSettings = FakeFfiNotificationSettings(),
     private val encryption: Encryption = FakeFfiEncryption(),
-    private val session: Session = aRustSession(),
+    session: Session = aRustSession(),
     private val clearCachesResult: () -> Unit = { lambdaError() },
     private val withUtdHook: (UnableToDecryptDelegate) -> Unit = { lambdaError() },
     private val getProfileResult: (String) -> UserProfile = { aRustUserProfile() },
@@ -88,6 +88,7 @@ class FakeFfiClient(
     private val roomsResult: () -> List<Room> = { lambdaError() },
     private val markAllRoomsAsReadResult: () -> Unit = { lambdaError() },
     private val totalUnreadNotifications: ULong = 0uL, // The total that image pack rooms count toward (TL-NTF-002)
+    private val sessionResult: () -> Session = { session }, // Changes when the SDK refreshes the token (TL-DAT-013)
 ) : Client(NoHandle) {
     override fun userId(): String = userId
     override fun deviceId(): String = deviceId
@@ -96,7 +97,7 @@ class FakeFfiClient(
     override suspend fun notificationClient(processSetup: NotificationProcessSetup) = notificationClient
     override suspend fun getNotificationSettings(): NotificationSettings = notificationSettings
     override fun encryption(): Encryption = encryption
-    override fun session(): Session = session
+    override fun session(): Session = sessionResult()
     override fun setDelegate(delegate: ClientDelegate?): TaskHandle {
         setDelegateResult(delegate)
         return FakeFfiTaskHandle()

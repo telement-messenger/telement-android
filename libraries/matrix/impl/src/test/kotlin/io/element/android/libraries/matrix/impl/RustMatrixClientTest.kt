@@ -18,6 +18,7 @@ import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomInfo
+import io.element.android.libraries.matrix.impl.fixtures.factories.aRustSession
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustUserProfile
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiHomeserverCapabilities
@@ -30,6 +31,8 @@ import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiTimeline
 import io.element.android.libraries.matrix.impl.room.FakeTimelineEventFilterFactory
 import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
 import io.element.android.libraries.matrix.impl.search.workmanager.SearchBackfillRequestBuilder
+import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverCallFactory
+import io.element.android.libraries.matrix.impl.telement.homeserver.TestHomeserver
 import io.element.android.libraries.matrix.impl.telement.room.aRustRoomCreateEvent
 import io.element.android.libraries.matrix.test.AN_AVATAR_URL
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
@@ -50,6 +53,7 @@ import io.element.android.libraries.workmanager.test.FakeWorkManagerScheduler
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.LambdaOneParamRecorder
 import io.element.android.tests.testutils.lambda.any
+import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -333,6 +337,25 @@ class RustMatrixClientTest {
         assertThat(client.getAccountData(AN_ACCOUNT_DATA_EVENT_TYPE).getOrThrow()).isEqualTo(AN_ACCOUNT_DATA_CONTENT)
         accountDataResult.assertions().isCalledOnce().with(value(AN_ACCOUNT_DATA_EVENT_TYPE))
         client.destroy()
+    }
+
+    @Test
+    fun `fetchAccountData gives the homeserver's raw content, unless the session is ending`() = runTest {
+        val homeserver = TestHomeserver(200 to AN_ACCOUNT_DATA_CONTENT)
+        val client = createRustMatrixClient(
+            client = FakeFfiClient(
+                session = aRustSession().copy(homeserverUrl = "https://matrix.example.org"),
+                clearCachesResult = {},
+            ),
+            homeserverCallFactory = homeserver.callFactory,
+        )
+
+        assertThat(client.fetchAccountData(AN_ACCOUNT_DATA_EVENT_TYPE).getOrThrow()).isEqualTo(AN_ACCOUNT_DATA_CONTENT)
+        assertThat(homeserver.requests.single().url.pathSegments.last()).isEqualTo(AN_ACCOUNT_DATA_EVENT_TYPE)
+
+        client.clearCache()
+        assertThat(client.fetchAccountData(AN_ACCOUNT_DATA_EVENT_TYPE).isFailure).isTrue()
+        assertThat(homeserver.requests).hasSize(1)
     }
 
     @Test
@@ -672,6 +695,7 @@ class RustMatrixClientTest {
             updateUserProfileResult = { _, _, _, _ -> },
         ),
         sessionPaths: SessionPaths = SessionPaths(fileDirectory = File("files"), cacheDirectory = File("cache")),
+        homeserverCallFactory: HomeserverCallFactory = HomeserverCallFactory { lambdaError() },
     ) = RustMatrixClient(
         innerClient = client,
         sessionPaths = sessionPaths,
@@ -687,6 +711,7 @@ class RustMatrixClientTest {
         timelineEventFilterFactory = FakeTimelineEventFilterFactory(),
         featureFlagService = FakeFeatureFlagService(),
         workManagerScheduler = FakeWorkManagerScheduler(submitLambda = {}, cancelLambda = { _, _ -> }),
+        homeserverCallFactory = homeserverCallFactory,
         contentScanner = FakeContentScanner(),
         isMessageSearchAvailable = false,
         searchBackfillServiceFactory = object : RustSearchBackfillService.Factory {
