@@ -9,6 +9,7 @@ package dev.hloth.telement.libraries.mediavisibility.api
 
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -27,6 +28,12 @@ interface RoomMediaChoiceStore {
 
     /** Asks the homeserver. When it doesn't answer, what is known stays. */
     suspend fun refresh(roomId: RoomId): Result<Unit>
+
+    /**
+     * Writes the room's own choice, or with null makes it follow the account's again. It counts here at once, and goes on when who asked for it
+     * is gone. When it can't be written, what was known before counts again.
+     */
+    suspend fun set(roomId: RoomId, value: MediaPreviewValue?): Result<Unit>
 
     /** Gives the one store of each session, also to what lives as long as the app, such as notifications. */
     interface Factory {

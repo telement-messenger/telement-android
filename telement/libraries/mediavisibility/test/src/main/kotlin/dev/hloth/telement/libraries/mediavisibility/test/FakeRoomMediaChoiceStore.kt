@@ -11,6 +11,7 @@ import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoice
 import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoiceStore
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,6 +22,7 @@ class FakeRoomMediaChoiceStore(
     private val defaultChoice: RoomMediaChoice = RoomMediaChoice.SameAsAccount,
     /** Asks the homeserver, which may change a choice through [givenChoice]. */
     private val onRefresh: suspend FakeRoomMediaChoiceStore.(RoomId) -> Result<Unit> = { Result.success(Unit) },
+    private val onSet: suspend (RoomId, MediaPreviewValue?) -> Result<Unit> = { _, _ -> Result.success(Unit) },
 ) : RoomMediaChoiceStore, RoomMediaChoiceStore.Factory {
     private val choices = MutableStateFlow(emptyMap<RoomId, RoomMediaChoice>())
 
@@ -38,6 +40,12 @@ class FakeRoomMediaChoiceStore(
     override suspend fun refresh(roomId: RoomId): Result<Unit> {
         refreshedRooms += roomId
         return onRefresh(roomId)
+    }
+
+    override suspend fun set(roomId: RoomId, value: MediaPreviewValue?): Result<Unit> {
+        val choiceBefore = lastKnown(roomId)
+        givenChoice(roomId, value?.let { RoomMediaChoice.Own(it) } ?: RoomMediaChoice.SameAsAccount)
+        return onSet(roomId, value).onFailure { givenChoice(roomId, choiceBefore) }
     }
 
     override fun get(client: MatrixClient): RoomMediaChoiceStore = this

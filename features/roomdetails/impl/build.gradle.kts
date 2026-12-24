@@ -54,6 +54,9 @@ dependencies {
     implementation(projects.features.securityandprivacy.api)
     implementation(projects.features.roomdetailsedit.api)
     implementation(projects.features.invitepeople.api)
+    // Telement: which media the room shows (TL-MED-009)
+    implementation(projects.telement.libraries.mediavisibility.api)
+    implementation(projects.telement.libraries.uiStrings)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)
@@ -69,4 +72,5 @@ dependencies {
     testImplementation(projects.features.poll.test)
     testImplementation(projects.features.reportroom.test)
     testImplementation(projects.features.verifysession.test)
+    testImplementation(projects.telement.libraries.mediavisibility.test)
 }

@@ -8,6 +8,7 @@
 
 package io.element.android.features.roomdetails.impl.notificationsettings
 
+import io.element.android.features.roomdetails.impl.notificationsettings.telement.RoomMediaPreviewState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
@@ -23,6 +24,7 @@ data class RoomNotificationSettingsState(
     val setNotificationSettingAction: AsyncAction<Unit>,
     val restoreDefaultAction: AsyncAction<Unit>,
     val displayMentionsOnlyDisclaimer: Boolean,
+    val mediaPreview: RoomMediaPreviewState?, // Telement: which media the room shows, only in the room's own settings (TL-MED-009)
     val eventSink: (RoomNotificationSettingsEvent) -> Unit
 )
 

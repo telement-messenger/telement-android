@@ -9,15 +9,20 @@
 package io.element.android.features.roomdetails.impl.notificationsettings
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaChoiceStore
 import io.element.android.features.roomdetails.impl.aJoinedRoom
+import io.element.android.features.roomdetails.impl.notificationsettings.telement.RoomMediaPreviewPresenter
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.media.FakeMediaPreviewService
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.test
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -162,14 +167,35 @@ class RoomNotificationSettingsPresenterTest {
         }
     }
 
-    private fun createRoomNotificationSettingsPresenter(
+    // Telement: which media the room shows (TL-MED-009)
+    @Test
+    fun `present - only the room's own settings have the choice of media`() = runTest {
+        createRoomNotificationSettingsPresenter().test {
+            assertThat(awaitItem().mediaPreview).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+        createRoomNotificationSettingsPresenter(showUserDefinedSettingStyle = true).test {
+            assertThat(awaitItem().mediaPreview).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun TestScope.createRoomNotificationSettingsPresenter(
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
         room: FakeJoinedRoom = aJoinedRoom(notificationSettingsService = notificationSettingsService),
+        showUserDefinedSettingStyle: Boolean = false,
     ): RoomNotificationSettingsPresenter {
         return RoomNotificationSettingsPresenter(
             room = room,
             notificationSettingsService = notificationSettingsService,
-            showUserDefinedSettingStyle = false,
+            roomMediaPreviewPresenter = RoomMediaPreviewPresenter(
+                room = room,
+                roomMediaChoiceStore = FakeRoomMediaChoiceStore(),
+                mediaPreviewService = FakeMediaPreviewService(),
+                snackbarDispatcher = SnackbarDispatcher(),
+                sessionCoroutineScope = backgroundScope,
+            ),
+            showUserDefinedSettingStyle = showUserDefinedSettingStyle,
         )
     }
 }

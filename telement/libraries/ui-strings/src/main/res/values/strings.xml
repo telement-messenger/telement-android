@@ -12,6 +12,12 @@
     <string name="telement_notification_missed_messages">You have new messages.</string>
     <string name="telement_notification_spoiler">[Spoiler]</string>
     <string name="telement_media_hide">Hide</string>
+    <string name="telement_media_preview_always_hide">Always hide</string>
+    <string name="telement_media_preview_always_show">Always show</string>
+    <string name="telement_media_preview_help">Hidden media can always be shown by selecting it</string>
+    <string name="telement_media_preview_in_private_rooms">In private rooms</string>
+    <string name="telement_media_preview_same_as_account">Same as account (%1$s)</string>
+    <string name="telement_media_preview_title">Show media in timeline</string>
     <string name="telement_poll_end_message">The poll has ended. Top answer: %1$s</string>
     <string name="telement_poll_end_message_no_votes">The poll has ended. No votes were cast.</string>
     <string name="telement_poll_end_message_votes_unknown">The poll has ended.</string>

@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.roomdetails.impl.notificationsettings.telement.RoomMediaPreviewState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
@@ -42,6 +43,7 @@ import kotlin.time.Duration.Companion.seconds
 class RoomNotificationSettingsPresenter(
     private val room: JoinedRoom,
     private val notificationSettingsService: NotificationSettingsService,
+    private val roomMediaPreviewPresenter: Presenter<RoomMediaPreviewState>, // Telement: which media the room shows (TL-MED-009)
     @Assisted private val showUserDefinedSettingStyle: Boolean,
 ) : Presenter<RoomNotificationSettingsState> {
     @AssistedFactory
@@ -136,6 +138,7 @@ class RoomNotificationSettingsPresenter(
             setNotificationSettingAction = setNotificationSettingAction.value,
             restoreDefaultAction = restoreDefaultAction.value,
             displayMentionsOnlyDisclaimer = shouldDisplayMentionsOnlyDisclaimer,
+            mediaPreview = if (showUserDefinedSettingStyle) null else roomMediaPreviewPresenter.present(),
             eventSink = ::handleEvent,
         )
     }

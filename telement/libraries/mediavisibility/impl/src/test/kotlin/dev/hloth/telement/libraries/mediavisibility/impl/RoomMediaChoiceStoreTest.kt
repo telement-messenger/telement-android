@@ -30,7 +30,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -55,6 +57,10 @@ class RoomMediaChoiceStoreTest {
     private val homeserver = mutableMapOf<Pair<RoomId, String>, String>()
     private val unanswered = mutableSetOf<String>()
     private val requests = mutableListOf<Pair<RoomId, String>>()
+
+    // What was written as type to content, and the types that can't be
+    private val written = mutableListOf<Pair<String, String>>()
+    private val refused = mutableSetOf<String>()
 
     @Test
     fun `reads both types as one`() = runTest {
@@ -169,6 +175,168 @@ class RoomMediaChoiceStoreTest {
     }
 
     @Test
+    fun `writes the unstable type, and the stable one where it exists, even empty`() = runTest {
+        val store = factory.get(createClient(backgroundScope))
+        val contents = mapOf(
+            MediaPreviewValue.On to """{"media_previews":"on"}""",
+            MediaPreviewValue.Off to """{"media_previews":"off"}""",
+            null to "{}",
+        )
+        for ((value, content) in contents) {
+            givenHomeserver(null, """{"media_previews": "private", "invite_avatars": "off"}""")
+            assertThat(store.set(A_ROOM_ID, value).isSuccess).isTrue()
+            assertThat(written).containsExactly(UNSTABLE to content)
+            assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(value?.let { own(it) } ?: RoomMediaChoice.SameAsAccount)
+            written.clear()
+
+            givenHomeserver("{}", OFF)
+            assertThat(store.set(A_ROOM_ID, value).isSuccess).isTrue()
+            assertThat(written).containsExactly(UNSTABLE to content, STABLE to content).inOrder()
+            written.clear()
+        }
+    }
+
+    @Test
+    fun `a failed write keeps what the homeserver has`() = runTest {
+        givenHomeserver("""{"media_previews": "on"}""", null)
+        val store = factory.get(createClient(backgroundScope))
+        store.refresh(A_ROOM_ID)
+
+        // Only the unstable one gets written, which the stable one outweighs
+        refused += STABLE
+        assertThat(store.set(A_ROOM_ID, MediaPreviewValue.Off).isFailure).isTrue()
+        advanceTimeBy(1.seconds)
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.On))
+
+        // Nothing at all is written while the stable one's existence isn't known
+        written.clear()
+        unanswered += STABLE
+        assertThat(store.set(A_ROOM_ID, MediaPreviewValue.Off).isFailure).isTrue()
+        assertThat(written).isEmpty()
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.On))
+    }
+
+    @Test
+    fun `a choice counts while it is being written, and no longer when that fails`() = runTest {
+        val store = factory.get(createClient(backgroundScope))
+        store.refresh(A_ROOM_ID)
+        refused += UNSTABLE
+
+        store.observe(A_ROOM_ID).test {
+            assertThat(awaitItem()).isEqualTo(RoomMediaChoice.SameAsAccount)
+            val write = async { store.set(A_ROOM_ID, MediaPreviewValue.Off) }
+            assertThat(awaitItem()).isEqualTo(own(MediaPreviewValue.Off))
+            assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.Off))
+            assertThat(write.isActive).isTrue()
+
+            assertThat(awaitItem()).isEqualTo(RoomMediaChoice.SameAsAccount)
+            assertThat(write.await().isFailure).isTrue()
+        }
+    }
+
+    @Test
+    fun `of two quick choices the last counts, also when the first is written`() = runTest {
+        val store = factory.get(createClient(backgroundScope))
+        store.refresh(A_ROOM_ID)
+        store.observe(A_ROOM_ID).test {
+            assertThat(awaitItem()).isEqualTo(RoomMediaChoice.SameAsAccount)
+            val writes = listOf(MediaPreviewValue.Off, MediaPreviewValue.On).map { async { store.set(A_ROOM_ID, it) } }
+            assertThat(writes.all { it.await().isSuccess }).isTrue()
+            assertThat(expectMostRecentItem()).isEqualTo(own(MediaPreviewValue.On))
+            advanceTimeBy(1.seconds)
+            expectNoEvents()
+        }
+        assertThat(written.last().second).isEqualTo("""{"media_previews":"on"}""")
+    }
+
+    @Test
+    fun `a choice that the end of the app cut short counts after the restart, and is written then`() = runTest {
+        cutShort(MediaPreviewValue.Off)
+        val store = factory.get(createClient(backgroundScope))
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.Off))
+
+        // Not while the homeserver doesn't answer
+        unanswered += STABLE
+        assertThat(store.refresh(A_ROOM_ID).isFailure).isTrue()
+        assertThat(written).isEmpty()
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.Off))
+
+        unanswered.clear()
+        assertThat(store.refresh(A_ROOM_ID).isSuccess).isTrue()
+        assertThat(written).containsExactly(UNSTABLE to """{"media_previews":"off"}""")
+
+        // It is done with
+        givenHomeserver(null, """{"media_previews":"on"}""")
+        store.refresh(A_ROOM_ID)
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.On))
+        assertThat(written).hasSize(1)
+    }
+
+    @Test
+    fun `a choice that was cut short gives way to a newer one of another device`() = runTest {
+        factory.get(createClient(backgroundScope)).refresh(A_ROOM_ID)
+        cutShort(MediaPreviewValue.On)
+        givenHomeserver(null, OFF)
+        val store = factory.get(createClient(backgroundScope))
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.On))
+
+        assertThat(store.refresh(A_ROOM_ID).isSuccess).isTrue()
+
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.Off))
+        assertThat(written).isEmpty()
+    }
+
+    @Test
+    fun `a refused choice isn't tried again after a restart`() = runTest {
+        refused += UNSTABLE
+        assertThat(factory.get(createClient(backgroundScope)).set(A_ROOM_ID, MediaPreviewValue.Off).isFailure).isTrue()
+
+        assertThat(factory.get(createClient(backgroundScope)).lastKnown(A_ROOM_ID)).isNotEqualTo(own(MediaPreviewValue.Off))
+    }
+
+    /** The app ends while a choice is being written. */
+    private suspend fun TestScope.cutShort(value: MediaPreviewValue) {
+        val sessionScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val write = async { factory.get(createClient(sessionScope)).set(A_ROOM_ID, value) }
+        advanceTimeBy(50.milliseconds)
+        sessionScope.cancel()
+        assertThat(write.await().isFailure).isTrue()
+    }
+
+    @Test
+    fun `an answer from before a write doesn't undo it`() = runTest {
+        val store = factory.get(createClient(backgroundScope))
+        store.refresh(A_ROOM_ID)
+        val write = async { store.set(A_ROOM_ID, MediaPreviewValue.Off) }
+        advanceTimeBy(150.milliseconds)
+        val refresh = async { store.refresh(A_ROOM_ID) }
+
+        store.observe(A_ROOM_ID).test {
+            assertThat(awaitItem()).isEqualTo(own(MediaPreviewValue.Off))
+            assertThat(write.await().isSuccess).isTrue()
+            assertThat(refresh.await().isSuccess).isTrue()
+            advanceTimeBy(10.seconds)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `a write goes on when its screen closes, and the last of two counts`() = runTest {
+        val store = factory.get(createClient(backgroundScope))
+        val screen = launch {
+            launch { store.set(A_ROOM_ID, MediaPreviewValue.Off) }
+            launch { store.set(A_ROOM_ID, MediaPreviewValue.On) }
+        }
+        runCurrent()
+        screen.cancel()
+
+        advanceTimeBy(1.seconds)
+
+        assertThat(written.map { it.second }).containsExactly("""{"media_previews":"off"}""", """{"media_previews":"on"}""").inOrder()
+        assertThat(store.lastKnown(A_ROOM_ID)).isEqualTo(own(MediaPreviewValue.On))
+    }
+
+    @Test
     fun `those who ask at the same time share the requests`() = runTest {
         val client = createClient(backgroundScope)
         val refreshes = List(2) { async { factory.get(client).refresh(A_ROOM_ID) } }
@@ -228,8 +396,19 @@ class RoomMediaChoiceStoreTest {
         sessionCoroutineScope = sessionCoroutineScope,
         fetchRoomAccountDataLambda = { roomId, type ->
             requests += roomId to type
+            val content = homeserver[roomId to type]
             delay(100.milliseconds)
-            if (type in unanswered) Result.failure(IllegalStateException("Offline")) else Result.success(homeserver[roomId to type])
+            if (type in unanswered) Result.failure(IllegalStateException("Offline")) else Result.success(content)
+        },
+        setRoomAccountDataLambda = { roomId, type, content ->
+            delay(100.milliseconds)
+            if (type in refused) {
+                Result.failure(IllegalStateException("Refused"))
+            } else {
+                written += type to content
+                homeserver[roomId to type] = content
+                Result.success(Unit)
+            }
         },
     )
 }
