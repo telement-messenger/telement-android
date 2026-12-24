@@ -1085,6 +1085,30 @@ class DefaultPushServiceTest {
         assertThat(pushService.isPusherRegistered(client.sessionId)).isTrue()
     }
 
+    @Test
+    fun `ensurePusher - if the push app is gone, its pusher is removed`() = runTest {
+        for (unregisterResult in listOf(Result.success(Unit), Result.failure(AN_EXCEPTION))) {
+            val unregisterWithResult = lambdaRecorder<MatrixClient, Result<Unit>> { unregisterResult }
+            val pushService = createDefaultPushService(
+                pushProviders = setOf(
+                    FakePushProvider(
+                        name = "aProvider",
+                        distributors = emptyList(),
+                        currentDistributorValue = { "aPushAppThatIsGone" },
+                        currentDistributor = { null },
+                        unregisterWithResult = unregisterWithResult,
+                    )
+                ),
+                getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+                userPushStoreFactory = aFactoryOf(aStoreWithPusher()),
+            )
+            val client = aClientWithVerifiedSession(FakePushersService(hasHttpPusherResult = { _, _ -> Result.success(true) }))
+            assertThat(pushService.ensurePusherIsRegistered(client).exceptionOrNull())
+                .isInstanceOf(PusherRegistrationFailure.NoDistributorsAvailable::class.java)
+            unregisterWithResult.assertions().isCalledOnce()
+        }
+    }
+
     private suspend fun aStoreWithPusher() = FakeUserPushStore(pushProviderName = "aProvider").apply {
         setCurrentRegisteredPushKey("aPushKey")
         updateRegisteredPusher { RegisteredPusher(fingerprint = "aFingerprint", seenAt = 0) }

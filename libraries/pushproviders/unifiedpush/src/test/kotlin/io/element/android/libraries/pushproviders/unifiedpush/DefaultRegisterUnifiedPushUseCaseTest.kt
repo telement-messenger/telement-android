@@ -13,6 +13,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.appconfig.PushConfig
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.matrix.test.A_SESSION_ID
@@ -20,6 +21,7 @@ import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
+import io.element.android.libraries.pushproviders.unifiedpush.telement.EndpointRefused
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import io.element.android.tests.testutils.fake.FakeAndroidKeyStore
 import io.element.android.tests.testutils.robolectric.RobolectricTest
@@ -92,6 +94,33 @@ class DefaultRegisterUnifiedPushUseCaseTest : RobolectricTest() {
             FailedReason.INTERNAL_ERROR to DistributorFailure.Reason.Failed,
             FailedReason.VAPID_REQUIRED to DistributorFailure.Reason.Failed,
         )
+    }
+
+    @Test
+    fun `test registration with an endpoint that Telement's gateway doesn't take`() = runTest {
+        val endpointRegistrationHandler = EndpointRegistrationHandler()
+        val useCase = createDefaultRegisterUnifiedPushUseCase(endpointRegistrationHandler = endpointRegistrationHandler)
+        launch {
+            delay(100)
+            endpointRegistrationHandler.registrationDone(RegistrationResult(A_SECRET, Result.failure(EndpointRefused())))
+        }
+        val failure = useCase.execute(Distributor("aValue", "aName"), A_SECRET, A_SESSION_ID).exceptionOrNull() as DistributorFailure
+        assertThat(failure.distributorName).isEqualTo("aName")
+        assertThat(failure.reason).isEqualTo(DistributorFailure.Reason.EndpointRefused)
+    }
+
+    @Test
+    fun `test registration sends the gateway's public key to the push app`() = runTest {
+        val vapidKeys = mutableListOf<String?>()
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().context) {
+            override fun sendBroadcast(intent: Intent) {
+                vapidKeys += intent.getStringExtra("vapid")
+            }
+
+            override fun sendBroadcast(intent: Intent, receiverPermission: String?, options: Bundle?) = sendBroadcast(intent)
+        }
+        DefaultRegisterUnifiedPushUseCase(context, EndpointRegistrationHandler()).execute(Distributor("aValue", "aName"), A_SECRET, A_SESSION_ID)
+        assertThat(vapidKeys).containsExactly(PushConfig.VAPID_PUBLIC_KEY)
     }
 
     @Test

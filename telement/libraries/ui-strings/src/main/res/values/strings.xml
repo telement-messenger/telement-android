@@ -15,6 +15,7 @@
     <string name="telement_poll_end_message_no_votes">The poll has ended. No votes were cast.</string>
     <string name="telement_poll_end_message_votes_unknown">The poll has ended.</string>
     <string name="telement_push_service_action_required">%1$s isn\'t ready. Open it, finish its setup or sign in, then choose it again in the notification settings.</string>
+    <string name="telement_push_service_endpoint_refused">%1$s uses a push server that Telement can\'t send notifications to. The server needs an https address on port 443 or on a port from 1024 up.</string>
     <string name="telement_push_service_failed">%1$s couldn\'t set up notifications for Telement. Check it, then choose it again in the notification settings.</string>
     <string name="telement_push_service_gone">This device gets no notifications until its push service works again. Open Telement to try again, or check the push service in the notification settings.</string>
     <string name="telement_push_service_no_network">%1$s has no network connection. When it\'s back online, choose it again in the notification settings.</string>

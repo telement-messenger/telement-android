@@ -66,6 +66,7 @@ dependencies {
     implementation(projects.libraries.pushproviders.api)
     // The keys that Telement's gateway encrypts pushes to (TL-NTF-016)
     implementation(projects.libraries.cryptography.api)
+    implementation(projects.telement.appconfig)
     implementation(projects.telement.libraries.pushcrypto)
 
     api(platform(libs.google.firebase.bom))

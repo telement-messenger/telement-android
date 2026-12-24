@@ -14,8 +14,6 @@ import io.element.android.tests.testutils.lambda.lambdaError
 class FakeUnifiedPushStore(
     private val getEndpointResult: (String) -> String? = { lambdaError() },
     private val storeUpEndpointResult: (String, String?) -> Unit = { _, _ -> lambdaError() },
-    private val getPushGatewayResult: (String) -> String? = { lambdaError() },
-    private val storePushGatewayResult: (String, String?) -> Unit = { _, _ -> lambdaError() },
     private val getDistributorValueResult: (UserId) -> String? = { lambdaError() },
     private val setDistributorValueResult: (UserId, String) -> Unit = { _, _ -> lambdaError() },
 ) : UnifiedPushStore {
@@ -25,14 +23,6 @@ class FakeUnifiedPushStore(
 
     override fun storeUpEndpoint(clientSecret: String, endpoint: String?) {
         storeUpEndpointResult(clientSecret, endpoint)
-    }
-
-    override fun getPushGateway(clientSecret: String): String? {
-        return getPushGatewayResult(clientSecret)
-    }
-
-    override fun storePushGateway(clientSecret: String, gateway: String?) {
-        storePushGatewayResult(clientSecret, gateway)
     }
 
     override fun getDistributorValue(userId: UserId): String? {

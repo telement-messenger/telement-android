@@ -257,9 +257,10 @@ its own pushes to that one's work (`FetchPendingNotificationsWorker`).
 
 A push app that can't be set up stays the chosen one (`UnifiedPushProvider.registerWith`), so each start tries it again
 and an endpoint that comes late counts. Element X stored it only on success, and the next start could pick another one.
-It counts as set up once it has an endpoint: without one, the settings show an error, the troubleshooting check fails,
-and the next attempt asks the push app with a new token, as UnifiedPush wants after a refusal. A registration that works
-keeps its token. Choosing the current push app again registers it again.
+It counts as set up once the homeserver has the pusher of its endpoint (`PushService.isPusherRegistered`): else the
+settings show an error and the troubleshooting check fails. Without an endpoint the next attempt asks the push app with
+a new token, as UnifiedPush wants after a refusal. A registration that works keeps its token. Choosing the
+current push app again registers it again.
 
 A failure names the push app and what to do about it (`DistributorFailure`), in the notification settings and at the
 start; upstream said only that the setting couldn't be updated. The settings always show the push app, so it can be
@@ -288,17 +289,33 @@ endpoint that the push app has replaced while the homeserver couldn't be told, a
 Firebase, and a push that can't be read when it leads to a registration: messages may be missed then, and nobody may be
 looking at the app.
 
-See Behavior. Element X already has the push providers and the extension (research §1.2, §1.4); a
-fork changes the app IDs (`BuildTimeConfig.kt` on Android with `PUSH_CONFIG_INCLUDE_FIREBASE`,
-`PUSH_CONFIG_INCLUDE_UNIFIED_PUSH` and the pusher app IDs per build type; `AppSettings.swift` on iOS, research §1.3),
-points them at Telement's gateway, supplies its own Firebase project and APNs key, and adds the push key pair and the
-decryption step to the Android receiver and the iOS extension. A build without Firebase (for F-Droid) keeps only
-UnifiedPush. Element X Android sets its pusher `app_id` per build type through `BuildTimeConfig.PUSHER_APP_ID_*`,
-falling back to Element's `im.vector.app.android` (`libraries/push/impl/build.gradle.kts`); Telement sets all three to
-`dev.hloth.telement.android`. Element's Firebase project is gone: a Google Play build has Firebase push only with
-Telement's own project (TL-FND-011), else only UnifiedPush, and a session that stored Firebase as its provider
-registers again with the first provider that has a distributor (`DefaultPushService.ensurePusherIsRegistered`). Until
-Telement's gateway runs, UnifiedPush goes through its public gateway, and Firebase's pushers would go to matrix.org's,
-which rejects the unknown `app_id`. Firebase registers a device with Google by itself at the app's first start, so the
-manifest turns that off (`FirebaseAutoInit`): it is on only while an account uses Firebase, and the registration is
-deleted with the last one, as UnifiedPush promises to keep Google out of the loop.
+Android: every pusher names Telement's gateway (`PushConfig`), with the app ID `dev.hloth.telement.android` for every
+build type (`BuildTimeConfig.PUSHER_APP_ID_*`). It carries the client secret and the keys to encrypt to
+(`pusherPayload`), as the gateway gets nothing else of the pusher. UnifiedPush's library makes a key set for each
+account, keeps it and decrypts; Telement wraps its key manager (`SafeKeyManager`), as a Keystore that throws would end
+the app at every start. Firebase's pushes have one key set for all accounts, as they share the installation ID
+(`FirebasePushKeys`); it is encrypted with a Keystore key and goes with the last account that uses it. Neither is in a
+backup. A push is dropped unless it decrypts, names a known account and has a chat and an event or only a count; the
+push history has its size, never its content. An event that was fetched isn't fetched again when its push comes twice.
+
+The pusher is registered again only when the session, its push key, its keys or the gateway change (`RegisteredPusher`),
+as registering turns on a pusher that another session has turned off. A homeserver drops a pusher that the gateway
+rejects without telling anyone, so `LostPusher` asks for it (`GET /pushers`, which the Rust SDK's bindings lack) at most
+once a day and after an update, before a registration and when the sync starts. A lost one gets a new endpoint and new
+keys from UnifiedPush, as its old endpoint may be dead. After a change the pusher of the old push key is removed, and
+that key is remembered until this has worked. So is one whose registration failed, as the homeserver may have the pusher
+all the same. A push app can hand out an endpoint while the homeserver can't be reached: `FailedRegistrations` has it
+registered when the sync starts, whoever tried.
+
+An endpoint is checked by the gateway's rule before it is stored or registered (`pushKeyOf`), as a rejection is silent
+too. A refused one takes the pusher of the endpoint before it along: that one may be dead, or still have the public
+gateway of an older version, which sends IDs unencrypted. The user is told then, as a push app can change its server at
+any time. OkHttp 5 writes the host in Punycode by UTS 46; `java.net.IDN` makes `ß` `ss`, another domain.
+
+Element's Firebase project is gone: a Google Play build has Firebase push only with Telement's own project
+(TL-FND-011), else only UnifiedPush, and a session that stored Firebase as its provider registers again with the first
+provider that has a distributor (`DefaultPushService.ensurePusherIsRegistered`). A build without Firebase (for F-Droid)
+keeps only UnifiedPush. Firebase registers a device with Google by itself at the app's first start, so the manifest
+turns that off (`FirebaseAutoInit`): it is on only while an account uses Firebase, and the registration is deleted with
+the last one, as UnifiedPush promises to keep Google out of the loop. iOS adds its keys and the decryption to the
+notification service extension (research §1.4).

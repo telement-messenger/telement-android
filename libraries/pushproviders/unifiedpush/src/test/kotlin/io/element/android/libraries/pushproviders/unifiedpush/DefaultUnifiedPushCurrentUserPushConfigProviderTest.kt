@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.unifiedpush
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.appconfig.PushConfig
 import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.pushproviders.api.Config
@@ -22,27 +23,12 @@ import org.junit.Test
 
 class DefaultUnifiedPushCurrentUserPushConfigProviderTest {
     @Test
-    fun `getCurrentUserPushConfig no push gateway`() = runTest {
-        val sut = createDefaultUnifiedPushCurrentUserPushConfigProvider(
-            pushClientSecret = FakePushClientSecret(
-                getSecretForUserResult = { A_SECRET }
-            ),
-            unifiedPushStore = FakeUnifiedPushStore(
-                getPushGatewayResult = { null }
-            ),
-        )
-        val result = sut.provide(A_SESSION_ID)
-        assertThat(result).isNull()
-    }
-
-    @Test
     fun `getCurrentUserPushConfig no push key`() = runTest {
         val sut = createDefaultUnifiedPushCurrentUserPushConfigProvider(
             pushClientSecret = FakePushClientSecret(
                 getSecretForUserResult = { A_SECRET }
             ),
             unifiedPushStore = FakeUnifiedPushStore(
-                getPushGatewayResult = { "aPushGateway" },
                 getEndpointResult = { null }
             ),
         )
@@ -57,12 +43,11 @@ class DefaultUnifiedPushCurrentUserPushConfigProviderTest {
                 getSecretForUserResult = { A_SECRET }
             ),
             unifiedPushStore = FakeUnifiedPushStore(
-                getPushGatewayResult = { "aPushGateway" },
                 getEndpointResult = { "aEndpoint" }
             ),
         )
         val result = sut.provide(A_SESSION_ID)
-        assertThat(result).isEqualTo(Config("aPushGateway", "aEndpoint", aPushKeySet()))
+        assertThat(result).isEqualTo(Config(PushConfig.GATEWAY_URL, "aEndpoint", aPushKeySet()))
     }
 
     // Telement: its gateway needs the keys (TL-NTF-016)
@@ -71,7 +56,6 @@ class DefaultUnifiedPushCurrentUserPushConfigProviderTest {
         val sut = createDefaultUnifiedPushCurrentUserPushConfigProvider(
             pushClientSecret = FakePushClientSecret(getSecretForUserResult = { A_SECRET }),
             unifiedPushStore = FakeUnifiedPushStore(
-                getPushGatewayResult = { "aPushGateway" },
                 getEndpointResult = { "aEndpoint" },
             ),
             unifiedPushKeys = FakeUnifiedPushKeys(getResult = { null }),

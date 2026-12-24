@@ -208,15 +208,14 @@ Priority: P1
 - Services a port adds that Desktop doesn't need:
     - A push gateway. A fork with its own app ID needs its own gateway holding its own FCM (Android) and APNs (iOS)
       credentials and pusher app IDs, such as element-hq/sygnal (AGPL-3.0). On Android, UnifiedPush goes through the
-      same gateway (TL-NTF-016). This is Telement's first server of its own besides Forgejo; decide where it runs and
-      what it logs.
+      same gateway (TL-NTF-016). It is `telement-push` at `telement.hloth.dev`, which logs only counts.
     - Map tiles: Element X shows maps only with a MapTiler key from its build. Element X Android doesn't read the
       homeserver's `m.tile_server`; without a key it hides location sharing, so Android needs Telement's own key
       (TL-FND-009, TL-FND-011). Not checked on iOS.
 - Element X Android contacts more of Element's services, which a port removes or replaces (TL-DAT-019):
     - Element's Firebase project `vector-alpha` (sender ID `912726360885`), now removed: a build has Firebase push only
-      with Telement's own project (BUILDING.md). Its gateway `https://matrix.org/_matrix/push/v1/notify` stays until
-      Telement's gateway replaces it (TL-NTF-016);
+      with Telement's own project (BUILDING.md). Its gateway `https://matrix.org/_matrix/push/v1/notify` is replaced by
+      Telement's (TL-NTF-016);
     - Firebase App Distribution, to which nightly builds are uploaded (`app/build.gradle.kts`), and Diawi
       (`i.diawi.com`), to which upstream's GitHub workflows upload pull request builds through `tools/diawi/`; delete
       both, and those workflows;

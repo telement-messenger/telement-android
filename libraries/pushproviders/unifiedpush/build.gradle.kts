@@ -40,6 +40,9 @@ dependencies {
 
     implementation(libs.serialization.json)
 
+    // Telement: its own push gateway (TL-NTF-016)
+    implementation(projects.telement.appconfig)
+
     // UnifiedPush library
     api(libs.unifiedpush)
 

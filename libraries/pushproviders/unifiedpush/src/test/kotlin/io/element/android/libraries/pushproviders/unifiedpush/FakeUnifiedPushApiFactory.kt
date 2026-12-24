@@ -9,7 +9,25 @@
 package io.element.android.libraries.pushproviders.unifiedpush
 
 import io.element.android.libraries.pushproviders.unifiedpush.network.DiscoveryResponse
+import io.element.android.libraries.pushproviders.unifiedpush.network.DiscoveryUnifiedPush
 import io.element.android.libraries.pushproviders.unifiedpush.network.UnifiedPushApi
+
+// Telement: from the test of the gateway resolver, which is gone (TL-NTF-016)
+internal val matrixDiscoveryResponse = {
+    DiscoveryResponse(
+        unifiedpush = DiscoveryUnifiedPush(
+            gateway = "matrix"
+        )
+    )
+}
+
+internal val invalidDiscoveryResponse = {
+    DiscoveryResponse(
+        unifiedpush = DiscoveryUnifiedPush(
+            gateway = ""
+        )
+    )
+}
 
 class FakeUnifiedPushApiFactory(
     private val discoveryResponse: () -> DiscoveryResponse

@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.pushproviders.unifiedpush
 
+import dev.hloth.telement.appconfig.PushConfig
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -27,11 +28,10 @@ class DefaultUnifiedPushPushConfigProvider(
 ) : UnifiedPushSessionPushConfigProvider {
     override suspend fun provide(sessionId: SessionId): Config? {
         val clientSecret = pushClientSecret.getSecretForUser(sessionId)
-        val url = unifiedPushStore.getPushGateway(clientSecret) ?: return null
         val pushKey = unifiedPushStore.getEndpoint(clientSecret) ?: return null
         val keys = unifiedPushKeys.get(clientSecret) ?: return null
         return Config(
-            url = url,
+            url = PushConfig.GATEWAY_URL,
             pushKey = pushKey,
             keys = keys,
         )

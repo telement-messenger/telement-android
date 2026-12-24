@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.firebase
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.appconfig.PushConfig
 import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import dev.hloth.telement.libraries.pushcrypto.WebPushKeys
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -88,8 +89,8 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         registerPusherResult.assertions()
             .isCalledExactly(2)
             .withSequence(
-                listOf(value(aMatrixClient1), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet)),
-                listOf(value(aMatrixClient3), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet)),
+                listOf(value(aMatrixClient1), value("aToken"), value(PushConfig.GATEWAY_URL), value(GatewayMessages.phone().publicKeySet)),
+                listOf(value(aMatrixClient3), value("aToken"), value(PushConfig.GATEWAY_URL), value(GatewayMessages.phone().publicKeySet)),
             )
     }
 
@@ -139,7 +140,7 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         registerPusherResult.assertions()
         registerPusherResult.assertions()
             .isCalledOnce()
-            .with(value(aMatrixClient1), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet))
+            .with(value(aMatrixClient1), value("aToken"), value(PushConfig.GATEWAY_URL), value(GatewayMessages.phone().publicKeySet))
     }
 
     // Telement: the sessions share the keys, so new ones made for one of them have to reach all homeservers (TL-NTF-016)
@@ -198,7 +199,6 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         userPushStoreFactory: UserPushStoreFactory = FakeUserPushStoreFactory(),
         matrixClientProvider: MatrixClientProvider = FakeMatrixClientProvider(),
         firebaseStore: FirebaseStore = InMemoryFirebaseStore(),
-        firebaseGatewayProvider: FirebaseGatewayProvider = FakeFirebaseGatewayProvider(),
         firebasePushKeys: FirebasePushKeys = FakeFirebasePushKeys(),
     ): FirebaseNewInstallationIdHandler {
         return DefaultFirebaseNewInstallationIdHandler(
@@ -207,7 +207,6 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
             userPushStoreFactory = userPushStoreFactory,
             matrixClientProvider = matrixClientProvider,
             firebaseStore = firebaseStore,
-            firebaseGatewayProvider = firebaseGatewayProvider,
             firebasePushKeys = firebasePushKeys,
         )
     }

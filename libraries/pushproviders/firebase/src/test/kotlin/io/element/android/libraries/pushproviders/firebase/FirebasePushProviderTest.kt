@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.firebase
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.appconfig.PushConfig
 import dev.hloth.telement.libraries.pushcrypto.PushKeySet
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
@@ -92,7 +93,7 @@ class FirebasePushProviderTest {
         assertThat(result).isEqualTo(Result.success(Unit))
         registerPusherResultLambda.assertions()
             .isCalledOnce()
-            .with(value(matrixClient), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet))
+            .with(value(matrixClient), value("aToken"), value(PushConfig.GATEWAY_URL), value(GatewayMessages.phone().publicKeySet))
     }
 
     @Test
@@ -147,7 +148,7 @@ class FirebasePushProviderTest {
         registerFirebaseSessionLambda.assertions().isCalledOnce()
         registerPusherResultLambda.assertions()
             .isCalledOnce()
-            .with(value(matrixClient), value("aToken"), value(A_FIREBASE_GATEWAY), value(GatewayMessages.phone().publicKeySet))
+            .with(value(matrixClient), value("aToken"), value(PushConfig.GATEWAY_URL), value(GatewayMessages.phone().publicKeySet))
     }
 
     @Test
@@ -219,7 +220,7 @@ class FirebasePushProviderTest {
         assertThat(result).isEqualTo(Result.success(Unit))
         unregisterPusherResultLambda.assertions()
             .isCalledOnce()
-            .with(value(matrixClient), value("aToken"), value(A_FIREBASE_GATEWAY))
+            .with(value(matrixClient), value("aToken"), value(PushConfig.GATEWAY_URL))
     }
 
     @Test
@@ -266,7 +267,7 @@ class FirebasePushProviderTest {
             ),
         )
         val result = firebasePushProvider.getPushConfig(A_SESSION_ID)
-        assertThat(result).isEqualTo(Config(A_FIREBASE_GATEWAY, "aToken", GatewayMessages.phone().publicKeySet))
+        assertThat(result).isEqualTo(Config(PushConfig.GATEWAY_URL, "aToken", GatewayMessages.phone().publicKeySet))
     }
 
     @Test
@@ -455,7 +456,6 @@ class FirebasePushProviderTest {
         registerFirebaseSession: RegisterFirebaseSession = FakeRegisterFirebaseSession(),
         unregisterFirebaseSession: UnregisterFirebaseSession = UnregisterFirebaseSession { lambdaError() },
         firebaseAutoInit: FirebaseAutoInit = FirebaseAutoInit {},
-        firebaseGatewayProvider: FirebaseGatewayProvider = FakeFirebaseGatewayProvider(),
         firebasePushKeys: FirebasePushKeys = FakeFirebasePushKeys(),
         sessionStore: SessionStore = InMemorySessionStore(),
         userPushStoreFactory: UserPushStoreFactory = FakeUserPushStoreFactory(),
@@ -469,7 +469,6 @@ class FirebasePushProviderTest {
             registerFirebaseSession = registerFirebaseSession,
             unregisterFirebaseSession = unregisterFirebaseSession,
             firebaseAutoInit = firebaseAutoInit,
-            firebaseGatewayProvider = firebaseGatewayProvider,
             firebasePushKeys = firebasePushKeys,
             sessionStore = sessionStore,
             userPushStoreFactory = userPushStoreFactory,

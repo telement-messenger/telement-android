@@ -207,6 +207,8 @@ class DefaultPushService(
                 val distributor = currentPushProvider.getDistributors().firstOrNull()
                     ?: return Result.failure<Unit>(PusherRegistrationFailure.NoDistributorsAvailable())
                         .also { Timber.w("No distributors available") }
+                        // Nobody gets its pushes any more, and from before the pushes were encrypted they have the IDs in the clear
+                        .also { if (userPushStore.getCurrentRegisteredPushKey() != null) unregister(matrixClient) }
                 registerWith(matrixClient, currentPushProvider, distributor)
             } else {
                 Timber.d("Re-register with the current distributor")

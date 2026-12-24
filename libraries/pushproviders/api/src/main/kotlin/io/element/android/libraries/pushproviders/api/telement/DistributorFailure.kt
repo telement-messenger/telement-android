@@ -21,5 +21,6 @@ class DistributorFailure(
         ActionRequired(TelementStrings.telement_push_service_action_required),
         NoNetwork(TelementStrings.telement_push_service_no_network),
         Failed(TelementStrings.telement_push_service_failed),
+        EndpointRefused(TelementStrings.telement_push_service_endpoint_refused),
     }
 }

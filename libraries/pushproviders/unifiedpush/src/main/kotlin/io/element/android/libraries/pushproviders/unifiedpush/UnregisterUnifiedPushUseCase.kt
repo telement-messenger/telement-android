@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.unifiedpush
 
 import android.content.Context
+import dev.hloth.telement.appconfig.PushConfig
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.di.annotations.ApplicationContext
@@ -48,16 +49,15 @@ class DefaultUnregisterUnifiedPushUseCase(
         unregisterUnifiedPush: Boolean,
     ): Result<Unit> {
         val endpoint = unifiedPushStore.getEndpoint(clientSecret)
-        val gateway = unifiedPushStore.getPushGateway(clientSecret)
-        if (endpoint == null || gateway == null) {
-            Timber.w("No endpoint or gateway found for client secret")
+        if (endpoint == null) {
+            Timber.w("No endpoint found for client secret")
             // Ensure we don't have any remaining data, but ignore this error
-            cleanup(clientSecret)
+            cleanup(clientSecret, unregisterUnifiedPush)
             // Telement: the homeserver may have a pusher whose registration seemed to fail (TL-NTF-016)
             pusherSubscriber.removeOldPushers(matrixClient)
             return Result.success(Unit)
         }
-        return pusherSubscriber.unregisterPusher(matrixClient, endpoint, gateway)
+        return pusherSubscriber.unregisterPusher(matrixClient, endpoint, PushConfig.GATEWAY_URL) // Telement: its own gateway (TL-NTF-016)
             .onSuccess {
                 cleanup(clientSecret, unregisterUnifiedPush)
             }
@@ -65,7 +65,6 @@ class DefaultUnregisterUnifiedPushUseCase(
 
     override fun cleanup(clientSecret: String, unregisterUnifiedPush: Boolean) {
         unifiedPushStore.storeUpEndpoint(clientSecret, null)
-        unifiedPushStore.storePushGateway(clientSecret, null)
         if (unregisterUnifiedPush) {
             UnifiedPush.unregister(context, clientSecret)
         }

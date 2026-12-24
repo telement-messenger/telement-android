@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.pushproviders.firebase
 
+import dev.hloth.telement.appconfig.PushConfig
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.extensions.flatMap
@@ -41,7 +42,6 @@ class DefaultFirebaseNewInstallationIdHandler(
     private val userPushStoreFactory: UserPushStoreFactory,
     private val matrixClientProvider: MatrixClientProvider,
     private val firebaseStore: FirebaseStore,
-    private val firebaseGatewayProvider: FirebaseGatewayProvider,
     private val firebasePushKeys: FirebasePushKeys, // Telement: Google can't read the pushes (TL-NTF-016)
 ) : FirebaseNewInstallationIdHandler {
     override suspend fun handle(installationId: String): List<SessionId> {
@@ -64,7 +64,7 @@ class DefaultFirebaseNewInstallationIdHandler(
                                     pusherSubscriber.registerPusher(
                                         matrixClient = client,
                                         pushKey = installationId,
-                                        gateway = firebaseGatewayProvider.getFirebaseGateway(),
+                                        gateway = PushConfig.GATEWAY_URL,
                                         keys = keys.publicKeySet,
                                     )
                                 }

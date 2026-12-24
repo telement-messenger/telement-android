@@ -10,6 +10,7 @@ package io.element.android.libraries.pushproviders.unifiedpush
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.appconfig.PushConfig
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_SECRET
@@ -27,14 +28,11 @@ class DefaultUnregisterUnifiedPushUseCaseTest : RobolectricTest() {
     fun `test un registration successful`() = runTest {
         val lambda = lambdaRecorder { _: MatrixClient, _: String, _: String -> Result.success(Unit) }
         val storeUpEndpointResult = lambdaRecorder { _: String, _: String? -> }
-        val storePushGatewayResult = lambdaRecorder { _: String, _: String? -> }
         val matrixClient = FakeMatrixClient()
         val useCase = createDefaultUnregisterUnifiedPushUseCase(
             unifiedPushStore = FakeUnifiedPushStore(
                 getEndpointResult = { "aEndpoint" },
-                getPushGatewayResult = { "aGateway" },
                 storeUpEndpointResult = storeUpEndpointResult,
-                storePushGatewayResult = storePushGatewayResult,
             ),
             pusherSubscriber = FakePusherSubscriber(
                 unregisterPusherResult = lambda
@@ -44,11 +42,8 @@ class DefaultUnregisterUnifiedPushUseCaseTest : RobolectricTest() {
         assertThat(result.isSuccess).isTrue()
         lambda.assertions()
             .isCalledOnce()
-            .with(value(matrixClient), value("aEndpoint"), value("aGateway"))
+            .with(value(matrixClient), value("aEndpoint"), value(PushConfig.GATEWAY_URL)) // Telement: its own gateway (TL-NTF-016)
         storeUpEndpointResult.assertions()
-            .isCalledOnce()
-            .with(value(A_SECRET), value(null))
-        storePushGatewayResult.assertions()
             .isCalledOnce()
             .with(value(A_SECRET), value(null))
     }
@@ -57,13 +52,10 @@ class DefaultUnregisterUnifiedPushUseCaseTest : RobolectricTest() {
     fun `test un registration error - no endpoint - will not unregister but return success`() = runTest {
         val matrixClient = FakeMatrixClient()
         val storeUpEndpointResult = lambdaRecorder { _: String, _: String? -> }
-        val storePushGatewayResult = lambdaRecorder { _: String, _: String? -> }
         val useCase = createDefaultUnregisterUnifiedPushUseCase(
             unifiedPushStore = FakeUnifiedPushStore(
                 getEndpointResult = { null },
-                getPushGatewayResult = { "aGateway" },
                 storeUpEndpointResult = storeUpEndpointResult,
-                storePushGatewayResult = storePushGatewayResult,
             ),
             // Telement: the homeserver may have one whose registration seemed to fail (TL-NTF-016)
             pusherSubscriber = FakePusherSubscriber(removeOldPushersResult = {}),
@@ -71,33 +63,6 @@ class DefaultUnregisterUnifiedPushUseCaseTest : RobolectricTest() {
         val result = useCase.unregister(matrixClient, A_SECRET)
         assertThat(result.isSuccess).isTrue()
         storeUpEndpointResult.assertions()
-            .isCalledOnce()
-            .with(value(A_SECRET), value(null))
-        storePushGatewayResult.assertions()
-            .isCalledOnce()
-            .with(value(A_SECRET), value(null))
-    }
-
-    @Test
-    fun `test un registration error - no gateway - will not unregister but return success`() = runTest {
-        val matrixClient = FakeMatrixClient()
-        val storeUpEndpointResult = lambdaRecorder { _: String, _: String? -> }
-        val storePushGatewayResult = lambdaRecorder { _: String, _: String? -> }
-        val useCase = createDefaultUnregisterUnifiedPushUseCase(
-            unifiedPushStore = FakeUnifiedPushStore(
-                getEndpointResult = { "aEndpoint" },
-                getPushGatewayResult = { null },
-                storeUpEndpointResult = storeUpEndpointResult,
-                storePushGatewayResult = storePushGatewayResult,
-            ),
-            pusherSubscriber = FakePusherSubscriber(removeOldPushersResult = {}),
-        )
-        val result = useCase.unregister(matrixClient, A_SECRET)
-        assertThat(result.isSuccess).isTrue()
-        storeUpEndpointResult.assertions()
-            .isCalledOnce()
-            .with(value(A_SECRET), value(null))
-        storePushGatewayResult.assertions()
             .isCalledOnce()
             .with(value(A_SECRET), value(null))
     }
@@ -108,7 +73,6 @@ class DefaultUnregisterUnifiedPushUseCaseTest : RobolectricTest() {
         val useCase = createDefaultUnregisterUnifiedPushUseCase(
             unifiedPushStore = FakeUnifiedPushStore(
                 getEndpointResult = { "aEndpoint" },
-                getPushGatewayResult = { "aGateway" },
             ),
             pusherSubscriber = FakePusherSubscriber(
                 unregisterPusherResult = { _, _, _ -> Result.failure(AN_EXCEPTION) }

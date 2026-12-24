@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.unifiedpush
 
 import android.content.Context
+import dev.hloth.telement.appconfig.PushConfig
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.extensions.mapFailure
@@ -18,6 +19,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.telement.DistributorFailure
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
+import io.element.android.libraries.pushproviders.unifiedpush.telement.EndpointRefused
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import io.element.android.libraries.pushproviders.unifiedpush.telement.SafeKeyManager
 import kotlinx.coroutines.flow.first
@@ -45,6 +47,7 @@ class DefaultRegisterUnifiedPushUseCase(
                 context = context,
                 instance = clientSecret,
                 messageForDistributor = sessionId.value,
+                vapid = PushConfig.VAPID_PUBLIC_KEY,
                 keyManager = SafeKeyManager(DefaultKeyManager(context)),
             )
             // Wait for VectorUnifiedPushMessagingReceiver.onNewEndpoint to proceed
@@ -53,7 +56,11 @@ class DefaultRegisterUnifiedPushUseCase(
             } ?: throw DistributorFailure(distributor.name, DistributorFailure.Reason.NotInTime)
             registration.result.getOrThrow()
         }.mapFailure {
-            if (it is RegistrationRefused) it.toDistributorFailure(distributor.name) else it
+            when (it) {
+                is RegistrationRefused -> it.toDistributorFailure(distributor.name)
+                is EndpointRefused -> DistributorFailure(distributor.name, DistributorFailure.Reason.EndpointRefused)
+                else -> it
+            }
         }
     }
 }

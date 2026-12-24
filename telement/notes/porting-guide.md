@@ -117,7 +117,7 @@ Push and notification rules:
 
 - [TL-NTF-016](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/notifications-desktop.md#tl-ntf-016-background-push-on-mobile): pushers with Telement's app IDs
   (`dev.hloth.telement.android` for every Android build type) to Telement's gateway, `event_id_only`, with a
-  per-device public key, and encrypted payloads of one fixed size (design not yet confirmed; open question 8).
+  per-device public key, and encrypted payloads of one fixed size (open question 8, settled).
 - [TL-NTF-014](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/notifications-desktop.md#tl-ntf-014-notification-sounds) (P0 part): each chat notification level
   writes exactly Element's push rules (room rules, the mute override, the sound tweak), which every client reads.
 
@@ -320,7 +320,7 @@ picker, permissions and notification grouping.
 
 ## Push notifications
 
-The recommended design, not yet confirmed by the owner (open question 8). The details are in
+The design as first recommended (open question 8). What was settled since is at the end. The details are in
 [TL-NTF-016](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/notifications-desktop.md#tl-ntf-016-background-push-on-mobile).
 
 Desktop and the browser build don't use push: they sync while they run and notify locally (TL-NTF-001). Phones need
@@ -343,9 +343,8 @@ holds the FCM and APNs credentials for Element's app IDs. Telement's app IDs nee
 Count-only updates, which the homeserver sends when the unread count changes, need their own handling on iOS until
 Telement has the filtering entitlement; TL-NTF-016 says how.
 
-Still to settle: where the gateway runs and what it logs (recommended: on the owner's server beside Forgejo, logging
-only counts and errors, never pushkeys or IDs), the key's field names from MSC3013's current text, and the padded size
-(1024 bytes of plaintext fits the longest room and event IDs).
+Settled: the gateway is `telement-push` at `telement.hloth.dev`, which has been running since 2026-12-24 and logs only
+counts. The keys have the form of MSC4174, as MSC3013 was rejected, and the padded plaintext is 1024 bytes.
 
 ## Open questions
 
@@ -373,8 +372,7 @@ follow Desktop or the entry's stated default.
    Telement adds no code; say so in the privacy text. (TL-FND-016)
 7. **Store signing keys.** Recommendation: Google Play App Signing with an upload key kept offline like the minisign
    key, and the Apple distribution certificate only on the owner's Mac; neither in CI. (TL-FND-014, TL-NTF-007)
-8. **Push design and gateway.** Confirm the design in [Push notifications](#push-notifications) and where the gateway
-   runs. Recommendation: as written there. (TL-NTF-016, TL-DAT-018)
+8. **Push design and gateway.** Settled, see [Push notifications](#push-notifications). (TL-NTF-016, TL-DAT-018)
 9. **Links to the apps.** Should `telement.hloth.dev` serve `apple-app-site-association` and `assetlinks.json`, so
    links on it, and the mobile guide's sign-in button, open the app? Recommendation: yes; iOS sign-in needs the
    `webcredentials` entry there anyway. Fix the site root's 404 first, as the consent page links to it. (TL-FND-007,
@@ -387,9 +385,8 @@ follow Desktop or the entry's stated default.
 
 For the Android port:
 
-46. **Push before Telement's gateway.** Decided: no interim design. Android releases nothing before the last milestone
-    ([Milestones](#milestones)), so push stays as Element X has it, its Firebase and UnifiedPush providers untouched,
-    until milestone 2 builds Telement's gateway. (TL-NTF-016, TL-FND-010)
+46. **Push before Telement's gateway.** Decided: no interim design. Settled: milestone 2 built the gateway, and all
+    pushers of Android name it. (TL-NTF-016, TL-FND-010)
 47. **Android pusher app ID.** Decided: `dev.hloth.telement.android` for every build type, one ID per platform as
     Element X Android has `im.vector.app.android`. (TL-NTF-016)
 48. **Element Classic session import.** Element X Android can sign in by importing Element Classic's session from the

@@ -19,8 +19,6 @@ import io.element.android.libraries.matrix.api.core.UserId
 interface UnifiedPushStore {
     fun getEndpoint(clientSecret: String): String?
     fun storeUpEndpoint(clientSecret: String, endpoint: String?)
-    fun getPushGateway(clientSecret: String): String?
-    fun storePushGateway(clientSecret: String, gateway: String?)
     fun getDistributorValue(userId: UserId): String?
     fun setDistributorValue(userId: UserId, value: String)
 }
@@ -52,28 +50,6 @@ class SharedPreferencesUnifiedPushStore(
         }
     }
 
-    /**
-     * Retrieves the Push Gateway.
-     *
-     * @param clientSecret the client secret, to identify the session
-     * @return the Push Gateway or null if not defined
-     */
-    override fun getPushGateway(clientSecret: String): String? {
-        return sharedPreferences.getString(PREFS_PUSH_GATEWAY + clientSecret, null)
-    }
-
-    /**
-     * Store Push Gateway to the SharedPrefs.
-     *
-     * @param clientSecret the client secret, to identify the session
-     * @param gateway the push gateway to store
-     */
-    override fun storePushGateway(clientSecret: String, gateway: String?) {
-        sharedPreferences.edit {
-            putString(PREFS_PUSH_GATEWAY + clientSecret, gateway)
-        }
-    }
-
     override fun getDistributorValue(userId: UserId): String? {
         return sharedPreferences.getString(PREFS_DISTRIBUTOR + userId, null)
     }
@@ -86,7 +62,6 @@ class SharedPreferencesUnifiedPushStore(
 
     companion object {
         private const val PREFS_ENDPOINT_OR_TOKEN = "UP_ENDPOINT_OR_TOKEN"
-        private const val PREFS_PUSH_GATEWAY = "PUSH_GATEWAY"
         private const val PREFS_DISTRIBUTOR = "DISTRIBUTOR"
     }
 }

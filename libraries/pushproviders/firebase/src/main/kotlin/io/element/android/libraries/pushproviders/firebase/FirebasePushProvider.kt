@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.pushproviders.firebase
 
+import dev.hloth.telement.appconfig.PushConfig
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
@@ -48,7 +49,6 @@ class FirebasePushProvider(
     private val registerFirebaseSession: RegisterFirebaseSession,
     private val unregisterFirebaseSession: UnregisterFirebaseSession,
     private val firebaseAutoInit: FirebaseAutoInit,
-    private val firebaseGatewayProvider: FirebaseGatewayProvider,
     private val firebasePushKeys: FirebasePushKeys, // Telement: Google can't read the pushes (TL-NTF-016)
     private val sessionStore: SessionStore,
     private val userPushStoreFactory: UserPushStoreFactory,
@@ -78,7 +78,7 @@ class FirebasePushProvider(
             pusherSubscriber.registerPusher(
                 matrixClient = matrixClient,
                 pushKey = pushKey,
-                gateway = firebaseGatewayProvider.getFirebaseGateway(),
+                gateway = PushConfig.GATEWAY_URL,
                 keys = keys.publicKeySet,
             )
         }
@@ -119,7 +119,7 @@ class FirebasePushProvider(
             Timber.tag(loggerTag.value).w("Unable to unregister pusher, Firebase token is not known.")
             Result.success(Unit)
         } else {
-            pusherSubscriber.unregisterPusher(matrixClient, pushKey, firebaseGatewayProvider.getFirebaseGateway())
+            pusherSubscriber.unregisterPusher(matrixClient, pushKey, PushConfig.GATEWAY_URL)
         }
     }
 
@@ -150,7 +150,7 @@ class FirebasePushProvider(
         val keys = firebasePushKeys.get() ?: return null
         return firebaseStore.getInstallationId()?.let { fcmToken ->
             Config(
-                url = firebaseGatewayProvider.getFirebaseGateway(),
+                url = PushConfig.GATEWAY_URL,
                 pushKey = fcmToken,
                 keys = keys.publicKeySet,
             )

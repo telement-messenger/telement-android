@@ -144,9 +144,8 @@ Priority: P1
   In TL-NTF-016's design, UnifiedPush goes through Telement's gateway too: Element X's default UnifiedPush gateway, the
   public `https://matrix.gateway.unifiedpush.org/_matrix/push/v1/notify` (research §1.2), forwards the homeserver's
   notify body as it is.
-- Until Telement's gateway runs, only UnifiedPush can deliver, through its public gateway, on a device with a
-  distributor app. Firebase push is built only with Telement's own Firebase project (TL-FND-011); its pushers would
-  still go to matrix.org's gateway, which doesn't know the pusher `app_id` `dev.hloth.telement.android`.
+- Firebase push is built only with Telement's own Firebase project (TL-FND-011). Without one, only UnifiedPush delivers,
+  on a device with a distributor app.
 - GIPHY needs a key per platform (TL-FND-011).
 
 ### TL-FND-011 Build-time keys kept out of git

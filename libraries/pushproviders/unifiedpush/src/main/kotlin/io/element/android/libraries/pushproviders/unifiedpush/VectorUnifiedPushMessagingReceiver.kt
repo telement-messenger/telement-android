@@ -10,6 +10,7 @@ package io.element.android.libraries.pushproviders.unifiedpush
 
 import android.content.Context
 import android.content.Intent
+import dev.hloth.telement.appconfig.PushConfig
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.architecture.bindings
 import io.element.android.libraries.core.log.logger.LoggerTag
@@ -19,9 +20,11 @@ import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.api.telement.ReceivedPush
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.RegistrationResult
+import io.element.android.libraries.pushproviders.unifiedpush.telement.EndpointRefused
 import io.element.android.libraries.pushproviders.unifiedpush.telement.RegistrationRefused
 import io.element.android.libraries.pushproviders.unifiedpush.telement.SafeKeyManager
 import io.element.android.libraries.pushproviders.unifiedpush.telement.UnifiedPushKeys
+import io.element.android.libraries.pushproviders.unifiedpush.telement.pushKeyOf
 import io.element.android.libraries.pushproviders.unifiedpush.telement.toPushKeySet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -38,8 +41,6 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
     @Inject lateinit var pushParser: UnifiedPushParser
     @Inject lateinit var pushHandler: PushHandler
     @Inject lateinit var unifiedPushStore: UnifiedPushStore
-    @Inject lateinit var unifiedPushGatewayResolver: UnifiedPushGatewayResolver
-    @Inject lateinit var unifiedPushGatewayUrlResolver: UnifiedPushGatewayUrlResolver
     @Inject lateinit var newGatewayHandler: UnifiedPushNewGatewayHandler
     @Inject lateinit var removedGatewayHandler: UnifiedPushRemovedGatewayHandler
     @Inject lateinit var endpointRegistrationHandler: EndpointRegistrationHandler
@@ -111,28 +112,26 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
     override fun onNewEndpoint(context: Context, endpoint: PushEndpoint, instance: String) {
         Timber.tag(loggerTag.value).w("onNewEndpoint: $endpoint")
         coroutineScope.launch {
-            val gateway = unifiedPushGatewayResolver.getGateway(endpoint.url)
-                .let { gatewayResult ->
-                    unifiedPushGatewayUrlResolver.resolve(gatewayResult, instance)
-                }
-            unifiedPushStore.storePushGateway(instance, gateway)
+            val pushKey = pushKeyOf(endpoint.url)
             val keys = endpoint.pubKeySet?.toPushKeySet() ?: unifiedPushKeys.renew(instance)
-            val registration = if (keys == null) {
-                Result.failure(IllegalStateException("No keys to encrypt pushes to"))
-            } else {
-                newGatewayHandler.handle(endpoint.url, gateway, instance, keys)
+            val registration = when {
+                // A temporary one is from a push app that stands in for the chosen one, whose endpoint may still work
+                pushKey == null -> if (endpoint.temporary) Result.failure(EndpointRefused()) else newGatewayHandler.refuse(instance)
+                keys == null -> Result.failure(IllegalStateException("No keys to encrypt pushes to"))
+                else -> newGatewayHandler.handle(pushKey, PushConfig.GATEWAY_URL, instance, keys)
             }
             val result = registration
                 .onFailure {
                     Timber.tag(loggerTag.value).e(it, "Failed to handle new gateway")
                     val lastEndpoint = unifiedPushStore.getEndpoint(instance)
-                    if (lastEndpoint != null && lastEndpoint != endpoint.url) {
-                        // The homeserver has an endpoint that the push app has replaced, and nobody may be waiting for this one
+                    if (pushKey != null && lastEndpoint != null && lastEndpoint != pushKey) {
+                        // The homeserver has an endpoint that the push app has replaced, and nobody may be waiting for this one.
+                        // Trying again doesn't help one that is refused
                         pushHandler.handleCounts(ReceivedPush.Counts(instance, unread = null), "${UnifiedPushConfig.NAME} - $instance")
                     }
                 }
                 .onSuccess {
-                    unifiedPushStore.storeUpEndpoint(instance, endpoint.url)
+                    unifiedPushStore.storeUpEndpoint(instance, pushKey)
                 }
             endpointRegistrationHandler.registrationDone(
                 RegistrationResult(

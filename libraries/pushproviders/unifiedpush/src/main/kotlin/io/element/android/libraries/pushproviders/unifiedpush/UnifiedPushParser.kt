@@ -20,7 +20,7 @@ import org.unifiedpush.android.connector.data.PushMessage
 class UnifiedPushParser(
     private val json: JsonProvider,
 ) {
-    // Telement: its gateway encrypts pushes. The others' are plain, and come until Telement's pushers use its own (TL-NTF-016)
+    // Telement: its gateway encrypts pushes. The one of an older version sends plain ones until the app is opened (TL-NTF-016)
     fun parse(message: PushMessage, clientSecret: String): ReceivedPush? {
         if (message.decrypted) {
             // The keys are this account's, so a push for another one is a mistake

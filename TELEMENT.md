@@ -154,6 +154,8 @@ login. The mirror's SSH key can't carry LFS files, and GitHub refuses a push who
 - Tag the released `main` commit `telement-android-v<version>` (owner, 2026-12-20,
   [open question 5](https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions)),
   for example `git tag -s -u 299E9A450132A28C -m "Telement Android v26.12.3-1" telement-android-v26.12.3-1`.
+- Every build keeps the push gateway's VAPID key pair (`PushConfig.VAPID_PUBLIC_KEY`, TL-NTF-016), and the owner has a
+  backup of the private key. With another pair, UnifiedPush would stop until every phone has an update.
 - Plain `vX.Y.Z` names belong to upstream: `git fetch upstream` puts its tags in the same local namespace. Push tags by
   name; `git push --tags` would also push every upstream tag to origin.
 
@@ -316,6 +318,12 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - TL-NTF-002, TL-NTF-001: the separate notification of each thread, with its own title. A chat has one notification; the
   messages of its threads are in it, and leave it when their thread is read.
 - TL-NTF-016: the fallback to Element's pusher app ID `im.vector.app.android`.
+- TL-NTF-016, TL-DAT-018: Element's push gateway at matrix.org, UnifiedPush's public gateway
+  (`matrix.gateway.unifiedpush.org`) and the look for a gateway on the UnifiedPush server, with the stored gateway
+  (`UnifiedPushStore`). All pushers name Telement's (`PushConfig.GATEWAY_URL`). Deleted files, with their fakes and
+  tests: `libraries/pushproviders/firebase/…/FirebaseGatewayProvider.kt`, and in
+  `libraries/pushproviders/unifiedpush/…/` `DefaultPushGatewayHttpUrlProvider.kt`, `UnifiedPushGatewayResolver.kt` and
+  `UnifiedPushGatewayUrlResolver.kt`.
 - TL-NTF-016: the plain push that Element's gateway sends through Firebase (`FirebasePushParser`). Telement's gateway
   encrypts it. Deleted file: `libraries/pushproviders/firebase/…/PushDataFirebase.kt`.
 - TL-NTF-016: the way from the start's push error to the troubleshooting screen
@@ -511,9 +519,10 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 
 ## Known gaps
 
-- Push doesn't go through Telement's gateway yet (TL-NTF-016). UnifiedPush goes through the distributor's gateway or
-  `matrix.gateway.unifiedpush.org`. Telement has no Firebase project yet, so Google Play builds have only UnifiedPush; a
-  build with one would register its pushers with matrix.org's gateway, which knows only Element's app IDs.
+- Telement's push gateway doesn't send to UnifiedPush servers on http, on a port below 1024 other than 443, or in a
+  private network (TL-NTF-016). Telement refuses the first two when a push app is chosen. It can't tell the third, so a
+  push app with a server at home seems to work and gets nothing.
+- Telement has no Firebase project yet, so Google Play builds have only UnifiedPush (TL-NTF-016).
 - The keys that pushes through UnifiedPush are encrypted to are the UnifiedPush library's (TL-NTF-016). It keeps the
   private key encrypted with the Keystore, but the authentication secret in the clear in the app's private database,
   while the spec asks for secure storage for both. The homeserver and the gateway know that secret too, and alone it
@@ -739,6 +748,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-23 | Release files come from `telement/reproducible/build.sh`, which must give the same ones on every machine. Plain Gradle builds differ, such as in the branch name.  | TL-FND-012                                                        |
 | 2026-12-23 | A caption goes with the first of several picked files. Android's own choice, as Desktop sends files without captions. Default, owner may revise.                   | TL-CMP-002                                                        |
 | 2026-12-24 | Whoever sets a device's notification switch last counts, on the device or elsewhere, and a tap made offline is told later. Default, owner may revise.              | TL-NTF-001                                                        |
+| 2026-12-24 | Every pusher names Telement's gateway at `telement.hloth.dev`, with the keys that pushes are encrypted to. A push app needs a server on https that it can reach.   | TL-NTF-016, TL-DAT-018                                            |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

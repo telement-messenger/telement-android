@@ -14,6 +14,12 @@ mkdir "$source"
 tar -x -C "$source"
 cd "$source"
 
+# With another value no push app would hand out an endpoint, so nobody with UnifiedPush would be notified
+grep -Eq 'VAPID_PUBLIC_KEY = "B[A-Za-z0-9_-]{86}"' telement/appconfig/src/main/kotlin/dev/hloth/telement/appconfig/PushConfig.kt || {
+    echo "VAPID_PUBLIC_KEY in PushConfig.kt isn't the push gateway's public key" >&2
+    exit 1
+}
+
 # The build asks git for its commit. A repository with only a detached HEAD answers like a checkout of the commit
 git init --quiet
 echo "$COMMIT" > .git/HEAD

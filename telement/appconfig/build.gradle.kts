@@ -12,3 +12,8 @@ plugins {
 android {
     namespace = "dev.hloth.telement.appconfig"
 }
+
+dependencies {
+    testImplementation(libs.test.junit)
+    testImplementation(libs.test.truth)
+}
