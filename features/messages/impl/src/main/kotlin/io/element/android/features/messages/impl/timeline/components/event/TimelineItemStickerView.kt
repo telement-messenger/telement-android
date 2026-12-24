@@ -57,7 +57,11 @@ fun TimelineItemStickerView(
     contentValidationState: ContentValidationState,
     modifier: Modifier = Modifier,
 ) {
-    val description = content.bestDescription.takeIf { it.isNotEmpty() } ?: stringResource(CommonStrings.common_image)
+    val description = if (hideMediaContent) {
+        stringResource(CommonStrings.common_sticker)
+    } else {
+        content.bestDescription.takeIf { it.isNotEmpty() } ?: stringResource(CommonStrings.common_image)
+    }
 
     val eventContentValidation by contentValidationState.collectOverallState()
     val isContentBeingValidated = !eventContentValidation.isValidated()

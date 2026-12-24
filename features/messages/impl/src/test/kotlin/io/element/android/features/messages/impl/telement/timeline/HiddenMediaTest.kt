@@ -7,12 +7,17 @@
 
 package io.element.android.features.messages.impl.telement.timeline
 
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.timeline.TimelineView
@@ -25,10 +30,12 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemAttachmentsContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
+import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.anAttachmentItem
 import io.element.android.features.messages.impl.timeline.protection.ProtectionState
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
+import io.element.android.libraries.designsystem.preview.USER_NAME_SENDER
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
@@ -47,6 +54,8 @@ import io.element.android.tests.testutils.setSafeContent
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 private const val A_PICTURE = "mxc://example.org/picture"
 private const val ANOTHER_PICTURE = "mxc://example.org/another"
@@ -134,6 +143,59 @@ class HiddenMediaTest : RobolectricTest() {
         assertShowButtons(0)
     }
 
+    @Test
+    fun `a screen reader's tap on a message shows its hidden picture and opens nothing`() = runAndroidComposeUiTest<ComponentActivity> {
+        turnScreenReaderOn()
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, content = aPicture()), onContentClick = { error("Opened") })
+
+        tapOnMessage()
+
+        events.assertSingle(TimelineProtectionEvent.ShowContent(AN_EVENT_ID))
+    }
+
+    @Test
+    fun `a screen reader's tap on a message opens a picture that shows`() = runAndroidComposeUiTest<ComponentActivity> {
+        turnScreenReaderOn()
+        val opened = mutableListOf<TimelineItem.Event>()
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, isMine = true, content = aPicture()), onContentClick = { opened += it })
+
+        tapOnMessage()
+
+        assertThat(opened).hasSize(1)
+        events.assertEmpty()
+    }
+
+    @Test
+    fun `a screen reader's tap on files without thumbnails shows nothing, as nothing is hidden`() = runAndroidComposeUiTest<ComponentActivity> {
+        turnScreenReaderOn()
+        val opened = mutableListOf<TimelineItem.Event>()
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, content = aTimelineItemAttachmentsContent()), onContentClick = { opened += it })
+
+        tapOnMessage()
+
+        assertThat(opened).hasSize(1)
+        events.assertEmpty()
+    }
+
+    @Test
+    fun `a screen reader doesn't hear what a hidden sticker shows`() = runAndroidComposeUiTest<ComponentActivity> {
+        val content = aTimelineItemStickerContent(mediaSource = MediaSource(A_PICTURE))
+        setTimeline(aTimelineItemEvent(eventId = AN_EVENT_ID, content = content))
+
+        onAllNodes(hasContentDescription(content.bestDescription), useUnmergedTree = true).assertCountEquals(0)
+        assertShowButtons(1)
+        assertThat(requestedMedia.urls).isEmpty()
+    }
+
+    private fun turnScreenReaderOn() {
+        val accessibilityManager = RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java)
+        shadowOf(accessibilityManager).setTouchExplorationEnabled(true)
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.tapOnMessage() {
+        onNode(hasContentDescription(USER_NAME_SENDER) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     private fun aGallery(): TimelineItemEventContent = aTimelineItemGalleryContent(
         items = listOf(A_PICTURE, ANOTHER_PICTURE).map { aGalleryItem(mediaSource = MediaSource(it)) },
     )
@@ -158,7 +220,10 @@ class HiddenMediaTest : RobolectricTest() {
         onAllNodesWithText(checkNotNull(activity).getString(CommonStrings.action_show)).assertCountEquals(count)
     }
 
-    private fun AndroidComposeUiTest<ComponentActivity>.setTimeline(event: TimelineItem.Event) {
+    private fun AndroidComposeUiTest<ComponentActivity>.setTimeline(
+        event: TimelineItem.Event,
+        onContentClick: (TimelineItem.Event) -> Unit = {},
+    ) {
         setSafeContent(clearAndroidUiDispatcher = true) {
             TimelineView(
                 state = aTimelineState(
@@ -171,7 +236,7 @@ class HiddenMediaTest : RobolectricTest() {
                 ),
                 onUserDataClick = {},
                 onLinkClick = {},
-                onContentClick = {},
+                onContentClick = onContentClick,
                 onMessageLongClick = {},
                 onSwipeToReply = {},
                 onReactionClick = { _, _ -> },

@@ -51,7 +51,9 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.timeline.protection.mustBeProtected
 import io.element.android.libraries.designsystem.colors.gradientSubtleColors
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -260,6 +262,9 @@ private fun TimelineItemRowContent(
                     TimelineItemUnknownContent -> {
                         val a11yVoiceMessage = stringResource(CommonStrings.a11y_voice_message)
                         val isSelectionToggle = selectionData.isSelectionModeActive && selectionData.canBeSelected
+                        val hasNoThumbnails = timelineItem.content is TimelineItemAttachmentsContent && !timelineItem.content.hasPreviews
+                        val isMediaHidden = timelineItem.mustBeProtected() && !hasNoThumbnails &&
+                            timelineProtectionState.hideMediaContent(timelineItem.eventId, timelineItem.isMine)
                         TimelineItemEventRow(
                             modifier = Modifier
                                 .semantics(mergeDescendants = true) {
@@ -291,7 +296,14 @@ private fun TimelineItemRowContent(
                                         isSelectionToggle -> Modifier.clickable { onContentClick(timelineItem) }
                                         else -> Modifier
                                             .combinedClickable(
-                                                onClick = { onContentClick(timelineItem) },
+                                                // Opening hidden media would show them, and all the others in the viewer
+                                                onClick = {
+                                                    if (isMediaHidden) {
+                                                        timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(timelineItem.eventId))
+                                                    } else {
+                                                        onContentClick(timelineItem)
+                                                    }
+                                                },
                                                 onLongClick = { onLongClick(timelineItem) },
                                                 onLongClickLabel = stringResource(CommonStrings.action_open_context_menu),
                                             )
