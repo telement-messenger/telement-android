@@ -21,7 +21,7 @@ fun interface GetRecentEmojis {
 
 /**
  * A [GetRecentEmojis] that never returns any recent emojis. Handy for pickers that don't want
- * a "Recent" tab (e.g. the user-status picker).
+ * a "Recent" tab.
  */
 object EmptyGetRecentEmojis : GetRecentEmojis {
     override suspend fun invoke(): Result<ImmutableList<String>> = Result.success(persistentListOf())

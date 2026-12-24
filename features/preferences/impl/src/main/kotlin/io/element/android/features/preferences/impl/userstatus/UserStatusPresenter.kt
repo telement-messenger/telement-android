@@ -22,16 +22,20 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.runUpdatingState
 import io.element.android.libraries.emoji.api.picker.EmojiPickerPresenter
-import io.element.android.libraries.emoji.api.recentemojis.EmptyGetRecentEmojis
+import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
+import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.matrix.api.MatrixClient
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @Inject
 class UserStatusPresenter(
     private val matrixClient: MatrixClient,
     emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
+    getRecentEmojis: GetRecentEmojis, // Telement: the status picker offers and counts emoji like the others (TL-SEC-011)
+    private val addRecentEmoji: AddRecentEmoji,
 ) : Presenter<UserStatusState> {
-    private val emojiPickerPresenter = emojiPickerPresenterFactory.create(EmptyGetRecentEmojis)
+    private val emojiPickerPresenter = emojiPickerPresenterFactory.create(getRecentEmojis)
 
     @Composable
     override fun present(): UserStatusState {
@@ -79,6 +83,9 @@ class UserStatusPresenter(
                     isEmojiPickerVisible = false
                     val current = pickerState as? UserStatusPickerState.CustomInput ?: return
                     pickerState = current.copy(emoji = event.emoji)
+                    coroutineScope.launch {
+                        addRecentEmoji(event.emoji).onFailure { Timber.e(it, "Failed to count the emoji of the status") }
+                    }
                 }
                 // Emoji-picker visibility (only meaningful within CustomInput mode)
                 UserStatusEvent.OpenEmojiPicker -> isEmojiPickerVisible = true

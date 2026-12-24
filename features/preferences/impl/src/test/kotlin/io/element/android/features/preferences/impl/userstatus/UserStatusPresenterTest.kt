@@ -9,20 +9,30 @@ package io.element.android.features.preferences.impl.userstatus
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
+import io.element.android.libraries.emoji.api.recentemojis.EmptyGetRecentEmojis
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.api.user.UserStatus
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.tests.testutils.lambda.lambdaError
+import io.element.android.tests.testutils.lambda.lambdaRecorder
+import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class UserStatusPresenterTest {
-    private fun createPresenter(client: FakeMatrixClient = FakeMatrixClient()) =
+    private fun createPresenter(
+        client: FakeMatrixClient = FakeMatrixClient(),
+        addRecentEmoji: AddRecentEmoji = AddRecentEmoji { lambdaError() }, // Telement: only the picker counts, not a status that is offered (TL-SEC-011)
+    ) =
         UserStatusPresenter(
             matrixClient = client,
             emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
+            getRecentEmojis = EmptyGetRecentEmojis,
+            addRecentEmoji = addRecentEmoji,
         )
 
     @Test
@@ -112,12 +122,14 @@ class UserStatusPresenterTest {
     }
 
     @Test
-    fun `UpdateCustomEmoji updates emoji in CustomInput state`() = runTest {
-        createPresenter().test {
+    fun `UpdateCustomEmoji updates emoji in CustomInput state and counts it`() = runTest {
+        val addRecentEmoji = lambdaRecorder { _: String -> Result.success(Unit) }
+        createPresenter(addRecentEmoji = { addRecentEmoji(it) }).test {
             awaitItem().eventSink(UserStatusEvent.OpenCustomInput)
             awaitItem().eventSink(UserStatusEvent.UpdateCustomEmoji("🚀"))
             val state = awaitItem()
             assertThat((state.pickerState as UserStatusPickerState.CustomInput).emoji).isEqualTo("🚀")
+            addRecentEmoji.assertions().isCalledOnce().with(value("🚀"))
         }
     }
 
