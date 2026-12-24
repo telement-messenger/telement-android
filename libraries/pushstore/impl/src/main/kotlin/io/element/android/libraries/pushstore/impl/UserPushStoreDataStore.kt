@@ -22,7 +22,9 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.preferences.api.store.PreferenceDataStoreFactory
 import io.element.android.libraries.pushstore.api.UserPushStore
 import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
+import io.element.android.libraries.pushstore.api.telement.RegisteredPusher
 import io.element.android.libraries.pushstore.impl.telement.NotificationTapPreferences
+import io.element.android.libraries.pushstore.impl.telement.RegisteredPusherPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -58,6 +60,7 @@ class UserPushStoreDataStore(
     private val currentPushKey = stringPreferencesKey("currentPushKey")
     private val notificationEnabled = booleanPreferencesKey("notificationEnabled")
     private val notificationTap = NotificationTapPreferences() // Telement: the user's last tap on the switch (TL-NTF-001)
+    private val registeredPusher = RegisteredPusherPreferences()
     private val ignoreRegistrationError = booleanPreferencesKey("ignoreRegistrationError")
     override suspend fun getPushProviderName(): String? {
         return store.data.first()[pushProviderName]
@@ -80,6 +83,16 @@ class UserPushStoreDataStore(
             } else {
                 it[currentPushKey] = value
             }
+        }
+    }
+
+    override suspend fun getRegisteredPusher(): RegisteredPusher? {
+        return registeredPusher.read(store.data.first())
+    }
+
+    override suspend fun updateRegisteredPusher(change: (RegisteredPusher?) -> RegisteredPusher?) {
+        store.edit {
+            registeredPusher.write(it, change(registeredPusher.read(it)))
         }
     }
 

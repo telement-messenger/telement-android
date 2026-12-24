@@ -13,6 +13,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.appconfig.ApplicationConfig
+import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.core.extensions.mapFailure
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -20,13 +21,16 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.matrix.api.pusher.SetHttpPusherData
 import io.element.android.libraries.matrix.api.pusher.UnsetHttpPusherData
+import io.element.android.libraries.push.impl.telement.FailedRegistrations
 import io.element.android.libraries.push.impl.telement.pusherPayload
 import io.element.android.libraries.pushproviders.api.PusherSubscriber
 import io.element.android.libraries.pushproviders.api.RegistrationFailure
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
+import io.element.android.libraries.pushstore.api.telement.RegisteredPusher
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.api.toUserList
+import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,6 +45,8 @@ class DefaultPusherSubscriber(
     private val pushClientSecret: PushClientSecret,
     private val userPushStoreFactory: UserPushStoreFactory,
     private val sessionStore: SessionStore,
+    private val clock: SystemClock,
+    private val failedRegistrations: FailedRegistrations,
 ) : PusherSubscriber {
     /**
      * Ensure that pushers are registered one at a time, so that the value of `append` is computed
@@ -64,19 +70,43 @@ class DefaultPusherSubscriber(
             return Result.success(Unit)
         }
         val isRegisteringAgain = userDataStore.getCurrentRegisteredPushKey() == pushKey
-        if (isRegisteringAgain) {
-            Timber.tag(loggerTag.value)
-                .d("Unnecessary to register again the same pusher, but do it in case the pusher has been removed from the server")
-        }
+        val payload = Json.encodeToString(pusherPayload(pushClientSecret.getSecretForUser(matrixClient.sessionId), keys))
+        // The homeserver deletes a session's pusher with it, and the next session of the account can find this store as the last one left it
+        val fingerprint = listOf(matrixClient.deviceId.value, pushKey, gateway, payload).joinToString("\n").hash()
         return registerMutex
             .withLock {
+                if (userDataStore.getRegisteredPusher()?.fingerprint == fingerprint) {
+                    // Another session may have turned it off, and registering it would turn it on
+                    Timber.tag(loggerTag.value).d("The homeserver has this pusher")
+                    failedRegistrations.remove(matrixClient.sessionId)
+                    unsetOldPushers(matrixClient)
+                    return@withLock Result.success(Unit)
+                }
+                val oldPushKey = userDataStore.getCurrentRegisteredPushKey()
+                if (pushKey != oldPushKey) {
+                    // The homeserver may accept it though its answer gets lost, and the next try can have another push key
+                    userDataStore.updateRegisteredPusher { registered ->
+                        val pusher = registered ?: RegisteredPusher()
+                        pusher.copy(oldPushKeys = pusher.oldPushKeys + pushKey)
+                    }
+                }
                 matrixClient.pushersService
                     .setHttpPusher(
-                        createHttpPusher(pushKey, gateway, keys, matrixClient.sessionId)
+                        createHttpPusher(pushKey, gateway, payload, matrixClient.sessionId)
                     )
                     .onSuccess {
+                        userDataStore.updateRegisteredPusher { registered ->
+                            RegisteredPusher(
+                                fingerprint = fingerprint,
+                                seenAt = clock.epochMillis(),
+                                oldPushKeys = registered?.oldPushKeys.orEmpty() + setOfNotNull(oldPushKey) - pushKey,
+                            )
+                        }
                         userDataStore.setCurrentRegisteredPushKey(pushKey)
+                        failedRegistrations.remove(matrixClient.sessionId)
+                        unsetOldPushers(matrixClient)
                     }
+                    .onFailure { failedRegistrations.add(matrixClient.sessionId) }
             }
             .mapFailure { throwable ->
                 Timber.tag(loggerTag.value).e(throwable, "Unable to register the pusher")
@@ -92,7 +122,7 @@ class DefaultPusherSubscriber(
     private suspend fun createHttpPusher(
         pushKey: String,
         gateway: String,
-        keys: PushKeySet,
+        payload: String,
         userId: SessionId,
     ): SetHttpPusherData =
         SetHttpPusherData(
@@ -105,9 +135,22 @@ class DefaultPusherSubscriber(
             // The Rust SDK doesn't give the session's own name
             deviceDisplayName = "${ApplicationConfig.PRODUCTION_APPLICATION_NAME} Android",
             url = gateway,
-            defaultPayload = Json.encodeToString(pusherPayload(pushClientSecret.getSecretForUser(userId), keys)),
+            defaultPayload = payload,
             append = isPushKeyUsedByOtherSessionsOnSameServer(pushKey, userId),
         )
+
+    /** Not while one is registered, whose push key counts as an old one until the homeserver has accepted it. */
+    override suspend fun removeOldPushers(matrixClient: MatrixClient) = registerMutex.withLock { unsetOldPushers(matrixClient) }
+
+    private suspend fun unsetOldPushers(matrixClient: MatrixClient) {
+        val userPushStore = userPushStoreFactory.getOrCreate(matrixClient.sessionId)
+        userPushStore.getRegisteredPusher()?.oldPushKeys.orEmpty().forEach { oldPushKey ->
+            matrixClient.pushersService
+                .unsetHttpPusher(UnsetHttpPusherData(pushKey = oldPushKey, appId = BuildConfig.PUSHER_APP_ID))
+                .onSuccess { userPushStore.updateRegisteredPusher { pusher -> pusher?.copy(oldPushKeys = pusher.oldPushKeys - oldPushKey) } }
+                .onFailure { Timber.tag(loggerTag.value).w(it, "Unable to remove the pusher of an old push key") }
+        }
+    }
 
     /**
      * The push key (e.g. the Firebase token) can be shared by several sessions of the application.
@@ -134,6 +177,7 @@ class DefaultPusherSubscriber(
         gateway: String,
     ): Result<Unit> {
         val userDataStore = userPushStoreFactory.getOrCreate(matrixClient.sessionId)
+        removeOldPushers(matrixClient)
         return matrixClient.pushersService
             .unsetHttpPusher(
                 unsetHttpPusherData = UnsetHttpPusherData(
@@ -143,9 +187,14 @@ class DefaultPusherSubscriber(
             )
             .onSuccess {
                 userDataStore.setCurrentRegisteredPushKey(null)
+                userDataStore.updateRegisteredPusher { pusher -> pusher?.removed() }
+                failedRegistrations.remove(matrixClient.sessionId)
             }
             .onFailure { throwable ->
                 Timber.tag(loggerTag.value).e(throwable, "Unable to unregister the pusher")
+                // The next registration has to reach the homeserver, which may have a pusher that another session has turned off
+                userDataStore.updateRegisteredPusher { it?.copy(fingerprint = "") }
+                failedRegistrations.add(matrixClient.sessionId)
             }
     }
 }

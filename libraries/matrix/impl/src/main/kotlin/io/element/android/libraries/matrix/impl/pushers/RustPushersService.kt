@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.api.pusher.PushersService
 import io.element.android.libraries.matrix.api.pusher.SetHttpPusherData
 import io.element.android.libraries.matrix.api.pusher.UnsetHttpPusherData
 import io.element.android.libraries.matrix.impl.exception.mapClientException
+import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverPushers
 import kotlinx.coroutines.withContext
 import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.HttpPusherData
@@ -22,9 +23,10 @@ import org.matrix.rustcomponents.sdk.PushFormat
 import org.matrix.rustcomponents.sdk.PusherIdentifiers
 import org.matrix.rustcomponents.sdk.PusherKind
 
-class RustPushersService(
+internal class RustPushersService(
     private val client: Client,
-    private val dispatchers: CoroutineDispatchers
+    private val dispatchers: CoroutineDispatchers,
+    private val homeserverPushers: HomeserverPushers,
 ) : PushersService {
     override suspend fun setHttpPusher(setHttpPusherData: SetHttpPusherData): Result<Unit> {
         return withContext(dispatchers.io) {
@@ -63,6 +65,12 @@ class RustPushersService(
                 )
             }
                 .mapFailure { it.mapClientException() } // Telement: as for setting one, so the settings can say why (TL-NTF-016)
+        }
+    }
+
+    override suspend fun hasHttpPusher(pushKey: String, appId: String): Result<Boolean> {
+        return withContext(dispatchers.io) {
+            runCatchingExceptions { homeserverPushers.has(pushKey = pushKey, appId = appId) }
         }
     }
 }

@@ -303,6 +303,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         val endpointRegistrationHandler = EndpointRegistrationHandler()
         val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
             unifiedPushStore = FakeUnifiedPushStore(
+                getEndpointResult = { null },
                 storePushGatewayResult = { _, _ -> },
                 storeUpEndpointResult = { _, _ -> },
             ),
@@ -322,11 +323,34 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
     }
 
     @Test
+    fun `onNewEndpoint, if registration fails and the homeserver has another endpoint, a run in the background tries again`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        for ((lastEndpoint, isTriedAgain) in listOf(null to false, "anEndpoint" to false, "aReplacedEndpoint" to true)) {
+            val handleCountsResult = lambdaRecorder<ReceivedPush.Counts, String, Unit> { _, _ -> }
+            createVectorUnifiedPushMessagingReceiver(
+                pushHandler = FakePushHandler(handleCountsResult = handleCountsResult),
+                unifiedPushStore = FakeUnifiedPushStore(getEndpointResult = { lastEndpoint }, storePushGatewayResult = { _, _ -> }),
+                unifiedPushGatewayResolver = FakeUnifiedPushGatewayResolver(getGatewayResult = { UnifiedPushGatewayResolverResult.NoMatrixGateway }),
+                unifiedPushGatewayUrlResolver = FakeUnifiedPushGatewayUrlResolver(resolveResult = { _, _ -> "aGatewayUrl" }),
+                unifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(handleResult = { _, _, _, _ -> Result.failure(AN_EXCEPTION) }),
+            ).onNewEndpoint(context, aPushEndpoint("anEndpoint"), A_SECRET)
+            advanceUntilIdle()
+            if (isTriedAgain) {
+                handleCountsResult.assertions().isCalledOnce()
+                    .with(value(ReceivedPush.Counts(A_SECRET, unread = null)), value(UnifiedPushConfig.NAME + " - " + A_SECRET))
+            } else {
+                handleCountsResult.assertions().isNeverCalled()
+            }
+        }
+    }
+
+    @Test
     fun `onNewEndpoint, if registration fails, the endpoint should not be stored`() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().context
         val storePushGatewayResult = lambdaRecorder<String, String?, Unit> { _, _ -> }
         val storeUpEndpointResult = lambdaRecorder<String, String?, Unit> { _, _ -> }
         val unifiedPushStore = FakeUnifiedPushStore(
+            getEndpointResult = { null },
             storePushGatewayResult = storePushGatewayResult,
             storeUpEndpointResult = storeUpEndpointResult,
         )

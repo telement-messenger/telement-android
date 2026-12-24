@@ -26,6 +26,7 @@ import io.element.android.libraries.pushproviders.firebase.telement.FakeFirebase
 import io.element.android.libraries.pushproviders.firebase.telement.FirebasePushKeys
 import io.element.android.libraries.pushproviders.test.telement.GatewayMessages
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
+import io.element.android.libraries.pushstore.api.telement.RegisteredPusher
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -164,6 +165,31 @@ class DefaultFirebaseNewInstallationIdHandlerTest {
         firebaseNewTokenHandler.handle("aToken")
 
         assertThat(registered).containsExactly(A_USER_ID, newKeys.publicKeySet, A_USER_ID_2, newKeys.publicKeySet)
+    }
+
+    @Test
+    fun `sessions whose pusher has changed or can't be registered may have missed pushes`() = runTest {
+        val fingerprint = "aFingerprint"
+        for ((newFingerprint, mayHaveMissed) in listOf(fingerprint to false, "aNewFingerprint" to true, null to true)) {
+            for (hadPusher in listOf(true, false)) {
+                val userPushStore = FakeUserPushStore(pushProviderName = FirebaseConfig.NAME)
+                if (hadPusher) userPushStore.updateRegisteredPusher { RegisteredPusher(fingerprint = fingerprint) }
+                val firebaseNewTokenHandler = createDefaultFirebaseNewTokenHandler(
+                    sessionStore = InMemorySessionStore(initialList = listOf(aSessionData(A_USER_ID.value))),
+                    matrixClientProvider = FakeMatrixClientProvider { Result.success(FakeMatrixClient(it)) },
+                    userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
+                    pusherSubscriber = object : PusherSubscriber by FakePusherSubscriber() {
+                        override suspend fun registerPusher(matrixClient: MatrixClient, pushKey: String, gateway: String, keys: PushKeySet): Result<Unit> {
+                            if (newFingerprint == null) return Result.failure(AN_EXCEPTION)
+                            userPushStore.updateRegisteredPusher { RegisteredPusher(fingerprint = newFingerprint) }
+                            return Result.success(Unit)
+                        }
+                    },
+                )
+                val sessionIds = firebaseNewTokenHandler.handle("aToken")
+                assertThat(sessionIds).isEqualTo(if (hadPusher && mayHaveMissed) listOf(A_USER_ID) else emptyList<SessionId>())
+            }
+        }
     }
 
     private fun createDefaultFirebaseNewTokenHandler(

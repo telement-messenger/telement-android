@@ -27,7 +27,11 @@ private val loggerTag = LoggerTag("FirebaseNewInstallationIdHandler", LoggerTag.
  * Handle new installationId received from Firebase. Will update all the sessions which are using Firebase as a push provider.
  */
 interface FirebaseNewInstallationIdHandler {
-    suspend fun handle(installationId: String)
+    /**
+     * Telement: also with the same installation ID, when the keys may have changed (TL-NTF-016).
+     * @return the sessions that may have missed pushes: their homeserver had something else until now, or couldn't be told.
+     */
+    suspend fun handle(installationId: String): List<SessionId>
 }
 
 @ContributesBinding(AppScope::class)
@@ -40,15 +44,16 @@ class DefaultFirebaseNewInstallationIdHandler(
     private val firebaseGatewayProvider: FirebaseGatewayProvider,
     private val firebasePushKeys: FirebasePushKeys, // Telement: Google can't read the pushes (TL-NTF-016)
 ) : FirebaseNewInstallationIdHandler {
-    override suspend fun handle(installationId: String) {
+    override suspend fun handle(installationId: String): List<SessionId> {
         firebaseStore.storeInstallationId(installationId)
         // Register the pusher for all the sessions
-        sessionStore.getAllSessions().toUserList()
+        return sessionStore.getAllSessions().toUserList()
             .map { SessionId(it) }
-            .forEach { sessionId ->
+            .filter { sessionId ->
                 val userDataStore = userPushStoreFactory.getOrCreate(sessionId)
                 if (userDataStore.getPushProviderName() == FirebaseConfig.NAME) {
-                    matrixClientProvider
+                    val lastPusher = userDataStore.getRegisteredPusher()
+                    val result = matrixClientProvider
                         .getOrRestore(sessionId)
                         .onFailure {
                             Timber.tag(loggerTag.value).e(it, "Failed to restore session $sessionId")
@@ -67,8 +72,11 @@ class DefaultFirebaseNewInstallationIdHandler(
                                     Timber.tag(loggerTag.value).e(it, "Failed to register pusher for session $sessionId")
                                 }
                         }
+                    // The first registration has missed nothing
+                    lastPusher != null && (result.isFailure || userDataStore.getRegisteredPusher()?.fingerprint != lastPusher.fingerprint)
                 } else {
                     Timber.tag(loggerTag.value).d("This session is not using Firebase pusher")
+                    false
                 }
             }
     }

@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.MessagingStyle
 import androidx.core.app.Person
 import coil3.ImageLoader
+import dev.hloth.telement.libraries.uistrings.TelementStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.meta.BuildMeta
@@ -405,7 +406,7 @@ class DefaultNotificationCreator(
         notificationAccountParams: NotificationAccountParams,
     ): Notification {
         val userId = notificationAccountParams.user.userId
-        val text = stringProvider.getString(R.string.notification_error_unified_push_unregistered_android)
+        val text = stringProvider.getString(TelementStrings.telement_push_service_gone) // Telement: also for Firebase (TL-NTF-016)
         return NotificationCompat.Builder(context, notificationChannels.getChannelIdForTest())
             .setSubText(userId.value)
             // The text is long and can be truncated so use BigTextStyle.

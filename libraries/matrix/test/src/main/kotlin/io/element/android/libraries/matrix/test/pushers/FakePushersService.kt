@@ -16,7 +16,9 @@ import io.element.android.tests.testutils.lambda.lambdaError
 class FakePushersService(
     private val setHttpPusherResult: (SetHttpPusherData) -> Result<Unit> = { lambdaError() },
     private val unsetHttpPusherResult: (UnsetHttpPusherData) -> Result<Unit> = { lambdaError() },
+    private val hasHttpPusherResult: (String, String) -> Result<Boolean> = { _, _ -> lambdaError() }, // Telement: TL-NTF-016
 ) : PushersService {
     override suspend fun setHttpPusher(setHttpPusherData: SetHttpPusherData) = setHttpPusherResult(setHttpPusherData)
     override suspend fun unsetHttpPusher(unsetHttpPusherData: UnsetHttpPusherData): Result<Unit> = unsetHttpPusherResult(unsetHttpPusherData)
+    override suspend fun hasHttpPusher(pushKey: String, appId: String): Result<Boolean> = hasHttpPusherResult(pushKey, appId)
 }

@@ -39,6 +39,7 @@ import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
 import io.element.android.libraries.matrix.api.paths.SessionPaths
+import io.element.android.libraries.matrix.api.pusher.PushersService
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -92,6 +93,7 @@ import io.element.android.libraries.matrix.impl.sync.RustSyncService
 import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverAccountData
 import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverApi
 import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverCallFactory
+import io.element.android.libraries.matrix.impl.telement.homeserver.HomeserverPushers
 import io.element.android.libraries.matrix.impl.telement.room.ImagePackRoomTypes
 import io.element.android.libraries.matrix.impl.telement.room.chatsUnreadCount
 import io.element.android.libraries.matrix.impl.telement.room.markMainTimelineAsRead
@@ -219,9 +221,10 @@ class RustMatrixClient(
         dispatcher = sessionDispatcher,
         sessionCoroutineScope = sessionCoroutineScope
     )
-    override val pushersService = RustPushersService(
+    override val pushersService: PushersService = RustPushersService(
         client = innerClient,
         dispatchers = dispatchers,
+        homeserverPushers = HomeserverPushers(HomeserverApi(innerClient, homeserverCallFactory), isSessionEnding = { isShuttingDown }),
     )
 
     // Which rooms hold image packs, for everything that lists, counts or notifies for rooms (TL-LST-023)

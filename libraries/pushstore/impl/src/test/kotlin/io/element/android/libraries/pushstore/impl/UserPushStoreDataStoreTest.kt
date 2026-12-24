@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.preferences.test.FakePreferenceDataStoreFactory
 import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
+import io.element.android.libraries.pushstore.api.telement.RegisteredPusher
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -63,6 +64,22 @@ class UserPushStoreDataStoreTest : RobolectricTest() {
     }
 
     @Test
+    fun `test the registered pusher`() = runTest {
+        val sut = createUserPushStoreDataStore()
+        assertThat(sut.getRegisteredPusher()).isNull()
+        val pusher = RegisteredPusher(fingerprint = "aFingerprint", seenAt = 123, oldPushKeys = setOf("anOldKey"))
+        sut.updateRegisteredPusher { pusher }
+        assertThat(sut.getRegisteredPusher()).isEqualTo(pusher)
+        sut.updateRegisteredPusher { it?.copy(oldPushKeys = emptySet()) }
+        assertThat(sut.getRegisteredPusher()).isEqualTo(pusher.copy(oldPushKeys = emptySet()))
+        // The homeserver has accepted none, but may have one
+        sut.updateRegisteredPusher { RegisteredPusher(oldPushKeys = setOf("anOldKey")) }
+        assertThat(sut.getRegisteredPusher()).isEqualTo(RegisteredPusher(fingerprint = "", seenAt = 0, oldPushKeys = setOf("anOldKey")))
+        sut.updateRegisteredPusher { null }
+        assertThat(sut.getRegisteredPusher()).isNull()
+    }
+
+    @Test
     fun `test useCompleteNotificationFormat`() = runTest {
         val sut = createUserPushStoreDataStore()
         assertThat(sut.useCompleteNotificationFormat()).isTrue()
@@ -85,7 +102,9 @@ class UserPushStoreDataStoreTest : RobolectricTest() {
         sut.setCurrentRegisteredPushKey("aKey")
         sut.updateNotificationSwitch { it.copy(isOnHere = false) }
         sut.setIgnoreRegistrationError(true)
+        sut.updateRegisteredPusher { RegisteredPusher(fingerprint = "aFingerprint", seenAt = 123) }
         sut.reset()
+        assertThat(sut.getRegisteredPusher()).isNull()
         assertThat(sut.getPushProviderName()).isNull()
         assertThat(sut.getCurrentRegisteredPushKey()).isNull()
         assertThat(sut.getNotificationEnabledForDevice().first()).isTrue()

@@ -16,6 +16,7 @@ import io.element.android.tests.testutils.lambda.lambdaError
 class FakePusherSubscriber(
     private val registerPusherResult: (MatrixClient, String, String, PushKeySet) -> Result<Unit> = { _, _, _, _ -> lambdaError() },
     private val unregisterPusherResult: (MatrixClient, String, String) -> Result<Unit> = { _, _, _ -> lambdaError() },
+    private val removeOldPushersResult: (MatrixClient) -> Unit = { lambdaError() },
 ) : PusherSubscriber {
     // Telement: with the keys that pushes are encrypted to (TL-NTF-016)
     override suspend fun registerPusher(matrixClient: MatrixClient, pushKey: String, gateway: String, keys: PushKeySet): Result<Unit> {
@@ -25,4 +26,6 @@ class FakePusherSubscriber(
     override suspend fun unregisterPusher(matrixClient: MatrixClient, pushKey: String, gateway: String): Result<Unit> {
         return unregisterPusherResult(matrixClient, pushKey, gateway)
     }
+
+    override suspend fun removeOldPushers(matrixClient: MatrixClient) = removeOldPushersResult(matrixClient)
 }

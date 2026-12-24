@@ -574,7 +574,14 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   devices then show the switch as the tap set it. The other way round, a request that the homeserver carries out only
   minutes after this device gave it up counts as set by another device.
 - On a homeserver with MSC3881, which is off by default in Synapse, Desktop turns this device's pusher off instead of
-  its switch (TL-NTF-016). The switch here still shows on, and the next start turns the pusher on again.
+  its switch (TL-NTF-016). It stays off, while the switch here still shows on, until Desktop turns it on again or the
+  user turns the switch here off and on. New push keys, a new endpoint and another gateway turn it on too, as the Rust
+  SDK can't register a pusher that is off.
+- A pusher that the homeserver has dropped, as it does when the push gateway rejects it, comes back only once the app is
+  opened with that account, and at most a day after it was last seen (TL-NTF-016). Until then nothing arrives.
+- With several accounts, an experimental setting, all have to use the same push app (TL-NTF-016), as the UnifiedPush
+  library keeps one for the whole phone. Choosing another one for one account takes it from the others without a word,
+  and each time an account is opened it takes it back.
 - A missed call on a silenced device leaves a silent notification, where Desktop shows nothing, on purpose (TL-NTF-001).
 - A new push, a call's too, can still wait behind an older one's fetch when the system stops that fetch, as it does when
   the network changes, or restores it after killing the app (TL-NTF-016). It waits out the rest of that fetch's retry

@@ -27,14 +27,19 @@ class DroppedPushes(
 ) {
     /** Any account may have lost some. So each one syncs, closes what was read on another device meanwhile and tells of what is unread. */
     suspend fun handle() {
-        sessionStore.getAllSessions().toUserList()
+        val sessionIds = sessionStore.getAllSessions().toUserList()
             .map { SessionId(it) }
             .filter { userPushStoreFactory.getOrCreate(it).getPushProviderName() == FirebaseConfig.NAME }
-            .forEach { sessionId ->
-                pushHandler.handleCounts(
-                    counts = ReceivedPush.Counts(clientSecret = pushClientSecret.getSecretForUser(sessionId), unread = null),
-                    providerInfo = FirebaseConfig.NAME,
-                )
-            }
+        lookForMissed(sessionIds)
+    }
+
+    /** For accounts whose homeserver may have sent pushes to an old installation ID or old keys, or does so still. That is put right too. */
+    suspend fun lookForMissed(sessionIds: List<SessionId>) {
+        sessionIds.forEach { sessionId ->
+            pushHandler.handleCounts(
+                counts = ReceivedPush.Counts(clientSecret = pushClientSecret.getSecretForUser(sessionId), unread = null),
+                providerInfo = FirebaseConfig.NAME,
+            )
+        }
     }
 }

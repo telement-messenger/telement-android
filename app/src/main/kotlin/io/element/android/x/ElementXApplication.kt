@@ -19,7 +19,9 @@ import dev.zacsweers.metro.createGraphFactory
 import io.element.android.call.ui.ElementCallActivity
 import io.element.android.features.rageshake.api.logs.ApplicationInfoLogger
 import io.element.android.libraries.architecture.bindings
+import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.DependencyInjectionGraphOwner
+import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.workmanager.api.di.MetroWorkerFactory
 import io.element.android.x.call.ElementCallActivityHostDelegate
 import io.element.android.x.di.AppBindings
@@ -28,6 +30,8 @@ import io.element.android.x.di.ApplicationBindings
 import io.element.android.x.initializer.CacheCleanerInitializer
 import io.element.android.x.initializer.CrashInitializer
 import io.element.android.x.initializer.PlatformInitializer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 // The private constructor is there so the native call screen's host can be a delegate: Android instantiates
 // the Application through the public no-arg one.
@@ -47,6 +51,10 @@ class ElementXApplication private constructor(
 
     @Inject lateinit var applicationInfoLogger: ApplicationInfoLogger
 
+    @AppCoroutineScope
+    @Inject lateinit var appCoroutineScope: CoroutineScope
+    @Inject lateinit var coroutineDispatchers: CoroutineDispatchers
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate() {
         super.onCreate()
@@ -62,6 +70,9 @@ class ElementXApplication private constructor(
         bindings<ApplicationBindings>().inject(this)
         elementCallActivityHost.bind { bindings<AppBindings>().nativeCallScreenHost() }
         applicationInfoLogger.log()
+        // Telement: the push service exists once something asks for it, and has to hear of a sign-out to forget the account's pusher, also of one
+        // on the signed-out or the PIN screen, where nothing else needs it (TL-NTF-016). It opens a database, so not on the main thread
+        appCoroutineScope.launch(coroutineDispatchers.io) { bindings<AppBindings>().pushService() }
 
         // Disable the strict offset check for anchored draggable components, as it can cause issues with bottom sheets.
         // Remove once https://issuetracker.google.com/issues/477038695 is fixed.

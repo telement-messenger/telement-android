@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.pushstore.api
 import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
+import io.element.android.libraries.pushstore.api.telement.RegisteredPusher
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,6 +30,11 @@ interface UserPushStore {
      * @param value the push key that has just been registered, or `null` to forget it after unregistering.
      */
     suspend fun setCurrentRegisteredPushKey(value: String?)
+
+    /** The pusher that the homeserver has accepted. Null when there is none, or when it is from before this was stored. */
+    suspend fun getRegisteredPusher(): RegisteredPusher?
+
+    suspend fun updateRegisteredPusher(change: (RegisteredPusher?) -> RegisteredPusher?)
 
     /** Whether the user has enabled notifications on this device. */
     fun getNotificationEnabledForDevice(): Flow<Boolean>

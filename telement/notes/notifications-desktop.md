@@ -283,7 +283,10 @@ leaves out threads. For those, `GET /_matrix/client/v3/notifications` has the ev
 Its `read` there goes by the chat's receipt, not the thread's; how long each homeserver keeps them isn't checked.
 Without an answer from the homeserver the notification stands for no chat until the next sync. These runs have a work
 name of their own, as a push with a count replaces the run of the one before. They wait for a network and outlive the
-app's process, so they also register the pusher again, and tell the user when that fails.
+app's process, so they also register the pusher again, and tell the user when that fails. The same run follows an
+endpoint that the push app has replaced while the homeserver couldn't be told, a new installation ID or new keys from
+Firebase, and a push that can't be read when it leads to a registration: messages may be missed then, and nobody may be
+looking at the app.
 
 See Behavior. Element X already has the push providers and the extension (research §1.2, §1.4); a
 fork changes the app IDs (`BuildTimeConfig.kt` on Android with `PUSH_CONFIG_INCLUDE_FIREBASE`,

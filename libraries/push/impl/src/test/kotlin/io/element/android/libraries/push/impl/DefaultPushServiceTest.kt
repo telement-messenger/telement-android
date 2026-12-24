@@ -10,22 +10,31 @@ package io.element.android.libraries.push.impl
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.pusher.PushersService
 import io.element.android.libraries.matrix.api.verification.SessionVerifiedStatus
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
+import io.element.android.libraries.matrix.test.pushers.FakePushersService
 import io.element.android.libraries.matrix.test.verification.FakeSessionVerificationService
 import io.element.android.libraries.push.api.GetCurrentPushProvider
 import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.push.api.gateway.PushGatewayFailure
 import io.element.android.libraries.push.api.history.PushHistoryItem
 import io.element.android.libraries.push.impl.push.FakeMutableBatteryOptimizationStore
 import io.element.android.libraries.push.impl.push.MutableBatteryOptimizationStore
 import io.element.android.libraries.push.impl.store.InMemoryPushDataStore
 import io.element.android.libraries.push.impl.store.PushDataStore
+import io.element.android.libraries.push.impl.telement.FailedRegistrations
+import io.element.android.libraries.push.impl.telement.LostPusher
 import io.element.android.libraries.push.impl.test.FakeTestPush
 import io.element.android.libraries.push.impl.test.TestPush
 import io.element.android.libraries.push.impl.unregistration.FakeServiceUnregisteredHandler
@@ -38,11 +47,14 @@ import io.element.android.libraries.pushproviders.test.FakePushProvider
 import io.element.android.libraries.pushproviders.test.aSessionPushConfig
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecretStore
+import io.element.android.libraries.pushstore.api.telement.RegisteredPusher
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.libraries.pushstore.test.userpushstore.clientsecret.InMemoryPushClientSecretStore
 import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
+import io.element.android.libraries.sessionstorage.test.observer.FakeSessionObserver
 import io.element.android.libraries.sessionstorage.test.observer.NoOpSessionObserver
+import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -290,6 +302,26 @@ class DefaultPushServiceTest {
         assertThat(userPushStore.getPushProviderName()).isNull()
         assertThat(pushClientSecretStore.getSecret(A_SESSION_ID)).isNull()
         onSessionDeletedLambda.assertions().isCalledOnce().with(value(A_SESSION_ID))
+    }
+
+    @Test
+    fun `from its creation on, the service hears of a sign-out and forgets the account's pusher`() = runTest {
+        val onSessionDeletedLambda = lambdaRecorder<SessionId, Unit> { }
+        val userPushStore = aStoreWithPusher()
+        val pushClientSecretStore = InMemoryPushClientSecretStore()
+        pushClientSecretStore.storeSecret(A_SESSION_ID, "aSecret")
+        val sessionObserver = FakeSessionObserver()
+        createDefaultPushService(
+            pushProviders = setOf(FakePushProvider(name = "aProvider", onSessionDeletedLambda = onSessionDeletedLambda)),
+            userPushStoreFactory = aFactoryOf(userPushStore),
+            pushClientSecretStore = pushClientSecretStore,
+            sessionObserver = sessionObserver,
+        )
+        sessionObserver.onSessionDeleted(A_SESSION_ID.value)
+        onSessionDeletedLambda.assertions().isCalledOnce().with(value(A_SESSION_ID))
+        assertThat(pushClientSecretStore.getSecret(A_SESSION_ID)).isNull()
+        assertThat(userPushStore.getCurrentRegisteredPushKey()).isNull()
+        assertThat(userPushStore.getRegisteredPusher()).isNull()
     }
 
     @Test
@@ -836,6 +868,182 @@ class DefaultPushServiceTest {
         registerWithResult.assertions().isCalledExactly(2)
     }
 
+    // A homeserver drops the pusher that the push gateway rejects (TL-NTF-016)
+    @Test
+    fun `a pusher that the homeserver has dropped is made anew, at a start and when the sync starts`() = runTest {
+        val starts = listOf<suspend DefaultPushService.(MatrixClient) -> Unit>({ ensurePusherIsRegistered(it) }, { retryFailedRegistration(it) })
+        for (start in starts) {
+            val calls = mutableListOf<String>()
+            val userPushStore = aStoreWithPusher()
+            val pushService = createDefaultPushService(
+                pushProviders = setOf(aProviderThatRecords(calls, userPushStore)),
+                getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+                userPushStoreFactory = aFactoryOf(userPushStore),
+            )
+            var isThere = true
+            val client = aClientWithVerifiedSession(FakePushersService(hasHttpPusherResult = { _, _ -> Result.success(isThere) }))
+            pushService.start(client)
+            assertThat(calls).doesNotContain("unregister")
+
+            calls.clear()
+            isThere = false
+            userPushStore.updateRegisteredPusher { it?.copy(seenAt = 0) }
+            pushService.start(client)
+            assertThat(calls).containsExactly("unregister", "register").inOrder()
+        }
+    }
+
+    @Test
+    fun `a test push that is rejected makes the pusher anew, and still fails`() = runTest {
+        val calls = mutableListOf<String>()
+        val userPushStore = aStoreWithPusher()
+        val client = aClientWithVerifiedSession(FakePushersService(hasHttpPusherResult = { _, _ -> Result.success(true) }))
+        val pushService = createDefaultPushService(
+            testPush = FakeTestPush(executeResult = { _, _ -> throw PushGatewayFailure.PusherRejected() }),
+            pushProviders = setOf(aProviderThatRecords(calls, userPushStore)),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+            userPushStoreFactory = aFactoryOf(userPushStore),
+            matrixClientProvider = FakeMatrixClientProvider { Result.success(client) },
+        )
+
+        val result = runCatchingExceptions { pushService.testPush(A_SESSION_ID) }
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(PushGatewayFailure.PusherRejected::class.java)
+        assertThat(calls).containsExactly("unregister", "register").inOrder()
+    }
+
+    @Test
+    fun `a dropped pusher that can't be removed isn't registered with the same push key, and is tried again`() = runTest {
+        var unregisterResult = Result.failure<Unit>(AN_EXCEPTION)
+        val registerWithResult = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val userPushStore = aStoreWithPusher()
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(FakePushProvider(name = "aProvider", registerWithResult = registerWithResult, unregisterWithResult = { unregisterResult })),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+            userPushStoreFactory = aFactoryOf(userPushStore),
+            serviceUnregisteredHandler = FakeServiceUnregisteredHandler {},
+        )
+        val client = aClientWithVerifiedSession(FakePushersService(hasHttpPusherResult = { _, _ -> Result.success(false) }))
+
+        assertThat(pushService.ensurePusherIsRegistered(client).isFailure).isTrue()
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isNeverCalled()
+
+        unregisterResult = Result.success(Unit)
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `a new endpoint that the homeserver couldn't be told of is registered when the sync starts`() = runTest {
+        val registerWithResult = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val failedRegistrations = FailedRegistrations()
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(FakePushProvider(registerWithResult = registerWithResult)),
+            failedRegistrations = failedRegistrations,
+        )
+        val client = aClientWithVerifiedSession()
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isNeverCalled()
+
+        // As the push app's receiver does, which the push service doesn't hear of
+        failedRegistrations.add(client.sessionId)
+        repeat(2) { pushService.retryFailedRegistration(client) }
+
+        registerWithResult.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `a pusher that couldn't be removed when notifications were turned off is removed when the sync starts`() = runTest {
+        val failedRegistrations = FailedRegistrations()
+        var unregisterResult = Result.failure<Unit>(AN_EXCEPTION)
+        val unregisterWithResult = lambdaRecorder<MatrixClient, Result<Unit>> { matrixClient ->
+            // As the subscriber does
+            unregisterResult
+                .onSuccess { failedRegistrations.remove(matrixClient.sessionId) }
+                .onFailure { failedRegistrations.add(matrixClient.sessionId) }
+        }
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(FakePushProvider(name = "aProvider", unregisterWithResult = unregisterWithResult)),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+            userPushStoreFactory = aFactoryOf(aStoreWithPusher().apply { updateNotificationSwitch { it.copy(isOnHere = false) } }),
+            failedRegistrations = failedRegistrations,
+        )
+        val client = aClientWithVerifiedSession(FakePushersService(hasHttpPusherResult = { _, _ -> Result.success(true) }))
+        failedRegistrations.add(client.sessionId)
+
+        pushService.retryFailedRegistration(client)
+        unregisterResult = Result.success(Unit)
+        repeat(2) { pushService.retryFailedRegistration(client) }
+
+        unregisterWithResult.assertions().isCalledExactly(2)
+    }
+
+    @Test
+    fun `the user is told when a dropped pusher can't be registered again`() = runTest {
+        for (failsAt in listOf("removal", "registration", null)) {
+            val told = mutableListOf<UserId>()
+            val userPushStore = aStoreWithPusher()
+            val pushService = createDefaultPushService(
+                pushProviders = setOf(
+                    object : PushProvider by FakePushProvider(name = "aProvider") {
+                        override suspend fun registerWith(matrixClient: MatrixClient, distributor: Distributor): Result<Unit> {
+                            return if (failsAt == "registration") Result.failure(AN_EXCEPTION) else Result.success(Unit)
+                        }
+
+                        override suspend fun unregister(matrixClient: MatrixClient): Result<Unit> {
+                            if (failsAt == "removal") return Result.failure(AN_EXCEPTION)
+                            userPushStore.setCurrentRegisteredPushKey(null)
+                            return Result.success(Unit)
+                        }
+                    }
+                ),
+                getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = "aProvider"),
+                userPushStoreFactory = aFactoryOf(userPushStore),
+                serviceUnregisteredHandler = FakeServiceUnregisteredHandler { told.add(it) },
+            )
+            val client = aClientWithVerifiedSession(FakePushersService(hasHttpPusherResult = { _, _ -> Result.success(false) }))
+
+            pushService.retryFailedRegistration(client)
+            assertThat(told).isEqualTo(if (failsAt == null) emptyList<UserId>() else listOf(client.sessionId))
+        }
+    }
+
+    @Test
+    fun `a push service that is gone is registered again when the sync starts`() = runTest {
+        val registerWithResult = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(FakePushProvider(registerWithResult = registerWithResult)),
+            serviceUnregisteredHandler = FakeServiceUnregisteredHandler {},
+        )
+        val client = aClientWithVerifiedSession()
+        pushService.onServiceUnregistered(client.sessionId)
+
+        repeat(2) { pushService.retryFailedRegistration(client) }
+
+        registerWithResult.assertions().isCalledOnce()
+    }
+
+    private suspend fun aStoreWithPusher() = FakeUserPushStore(pushProviderName = "aProvider").apply {
+        setCurrentRegisteredPushKey("aPushKey")
+        updateRegisteredPusher { RegisteredPusher(fingerprint = "aFingerprint", seenAt = 0) }
+    }
+
+    private fun aProviderThatRecords(calls: MutableList<String>, userPushStore: FakeUserPushStore) =
+        object : PushProvider by FakePushProvider(name = "aProvider", config = aSessionPushConfig()) {
+            override suspend fun registerWith(matrixClient: MatrixClient, distributor: Distributor): Result<Unit> {
+                calls += "register"
+                return Result.success(Unit)
+            }
+
+            override suspend fun unregister(matrixClient: MatrixClient): Result<Unit> {
+                calls += "unregister"
+                userPushStore.setCurrentRegisteredPushKey(null)
+                userPushStore.updateRegisteredPusher { null }
+                return Result.success(Unit)
+            }
+        }
+
     private fun aUnifiedPushProviderWithoutDistributor() = FakePushProvider(
         index = 1,
         name = "UnifiedPush",
@@ -844,7 +1052,8 @@ class DefaultPushServiceTest {
         unregisterWithResult = { Result.success(Unit) },
     )
 
-    private fun aClientWithVerifiedSession() = FakeMatrixClient(
+    private fun aClientWithVerifiedSession(pushersService: PushersService = FakePushersService()) = FakeMatrixClient(
+        pushersService = pushersService,
         sessionVerificationService = FakeSessionVerificationService(
             initialSessionVerifiedStatus = SessionVerifiedStatus.Verified
         ),
@@ -860,6 +1069,8 @@ class DefaultPushServiceTest {
         pushDataStore: PushDataStore = InMemoryPushDataStore(),
         mutableBatteryOptimizationStore: MutableBatteryOptimizationStore = FakeMutableBatteryOptimizationStore(),
         serviceUnregisteredHandler: ServiceUnregisteredHandler = FakeServiceUnregisteredHandler(),
+        matrixClientProvider: MatrixClientProvider = FakeMatrixClientProvider(),
+        failedRegistrations: FailedRegistrations = FailedRegistrations(),
     ): DefaultPushService {
         return DefaultPushService(
             testPush = testPush,
@@ -871,6 +1082,9 @@ class DefaultPushServiceTest {
             pushDataStore = pushDataStore,
             mutableBatteryOptimizationStore = mutableBatteryOptimizationStore,
             serviceUnregisteredHandler = serviceUnregisteredHandler,
+            lostPusher = LostPusher(userPushStoreFactory, appInstallTime = { 1 }, clock = FakeSystemClock(epochMillisResult = 2)),
+            matrixClientProvider = matrixClientProvider,
+            failedRegistrations = failedRegistrations,
         )
     }
 }

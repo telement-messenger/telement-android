@@ -117,7 +117,7 @@ interface PushService {
     suspend fun resetBatteryOptimizationState()
 
     /**
-     * Notify the user that the service is un-registered.
+     * Notify the user that the service is un-registered. Registering it is tried again when the sync starts.
      *
      * @param userId the user whose push service is no longer registered.
      */

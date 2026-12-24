@@ -125,6 +125,11 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
             val result = registration
                 .onFailure {
                     Timber.tag(loggerTag.value).e(it, "Failed to handle new gateway")
+                    val lastEndpoint = unifiedPushStore.getEndpoint(instance)
+                    if (lastEndpoint != null && lastEndpoint != endpoint.url) {
+                        // The homeserver has an endpoint that the push app has replaced, and nobody may be waiting for this one
+                        pushHandler.handleCounts(ReceivedPush.Counts(instance, unread = null), "${UnifiedPushConfig.NAME} - $instance")
+                    }
                 }
                 .onSuccess {
                     unifiedPushStore.storeUpEndpoint(instance, endpoint.url)

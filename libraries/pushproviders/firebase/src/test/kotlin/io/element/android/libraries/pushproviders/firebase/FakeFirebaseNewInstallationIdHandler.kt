@@ -8,12 +8,12 @@
 
 package io.element.android.libraries.pushproviders.firebase
 
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeFirebaseNewInstallationIdHandler(
-    private val handleResult: (String) -> Unit = { lambdaError() }
+    private val handleResult: (String) -> List<SessionId> = { lambdaError() }
 ) : FirebaseNewInstallationIdHandler {
-    override suspend fun handle(installationId: String) {
-        handleResult(installationId)
-    }
+    // Telement: who may have missed pushes (TL-NTF-016)
+    override suspend fun handle(installationId: String): List<SessionId> = handleResult(installationId)
 }

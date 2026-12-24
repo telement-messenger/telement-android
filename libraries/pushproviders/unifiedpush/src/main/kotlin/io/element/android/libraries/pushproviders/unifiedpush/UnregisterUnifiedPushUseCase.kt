@@ -53,6 +53,8 @@ class DefaultUnregisterUnifiedPushUseCase(
             Timber.w("No endpoint or gateway found for client secret")
             // Ensure we don't have any remaining data, but ignore this error
             cleanup(clientSecret)
+            // Telement: the homeserver may have a pusher whose registration seemed to fail (TL-NTF-016)
+            pusherSubscriber.removeOldPushers(matrixClient)
             return Result.success(Unit)
         }
         return pusherSubscriber.unregisterPusher(matrixClient, endpoint, gateway)

@@ -13,15 +13,19 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.verification.SessionVerifiedStatus
 import io.element.android.libraries.push.api.GetCurrentPushProvider
 import io.element.android.libraries.push.api.PushService
 import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.push.api.gateway.PushGatewayFailure
 import io.element.android.libraries.push.api.history.PushHistoryItem
 import io.element.android.libraries.push.impl.push.MutableBatteryOptimizationStore
 import io.element.android.libraries.push.impl.store.PushDataStore
+import io.element.android.libraries.push.impl.telement.FailedRegistrations
+import io.element.android.libraries.push.impl.telement.LostPusher
 import io.element.android.libraries.push.impl.test.TestPush
 import io.element.android.libraries.push.impl.unregistration.ServiceUnregisteredHandler
 import io.element.android.libraries.pushproviders.api.Distributor
@@ -50,6 +54,9 @@ class DefaultPushService(
     private val pushDataStore: PushDataStore,
     private val mutableBatteryOptimizationStore: MutableBatteryOptimizationStore,
     private val serviceUnregisteredHandler: ServiceUnregisteredHandler,
+    private val lostPusher: LostPusher,
+    private val failedRegistrations: FailedRegistrations,
+    private val matrixClientProvider: MatrixClientProvider,
 ) : PushService, SessionListener {
     // Telement: two registrations at once break each other off, as UnifiedPush starts anew while it has no endpoint (TL-NTF-016)
     private val pusherLock = Mutex()
@@ -106,13 +113,41 @@ class DefaultPushService(
 
     private inline fun rememberFailure(sessionId: SessionId, register: () -> Result<Unit>): Result<Unit> {
         sessionsWithoutPusher -= sessionId
-        return register().onFailure { sessionsWithoutPusher += sessionId }
+        val hadFailed = sessionId in failedRegistrations
+        failedRegistrations.remove(sessionId)
+        return register().onFailure {
+            sessionsWithoutPusher += sessionId
+            // This time it may not even have come to asking the homeserver, as when the push app doesn't answer
+            if (hadFailed) failedRegistrations.add(sessionId)
+        }
     }
 
     override suspend fun retryFailedRegistration(matrixClient: MatrixClient) {
-        if (matrixClient.sessionId in sessionsWithoutPusher) {
-            ensurePusherIsRegistered(matrixClient)
+        val sessionId = matrixClient.sessionId
+        val removal = pusherLock.withLock { removeLostPusher(matrixClient) }
+        val result = when {
+            removal?.isFailure == true -> removal.also { sessionsWithoutPusher += sessionId }
+            removal != null || sessionId in sessionsWithoutPusher || sessionId in failedRegistrations -> ensurePusherIsRegistered(matrixClient)
+            else -> return
         }
+        // The user knows of what failed before, but not that the homeserver has dropped the pusher
+        if (removal != null && result.isFailure) onServiceUnregistered(sessionId)
+    }
+
+    /**
+     * The push key may be why the homeserver has dropped the pusher, so it isn't used again.
+     * @return null when the pusher isn't lost.
+     */
+    private suspend fun removeLostPusher(matrixClient: MatrixClient): Result<Unit>? {
+        if (!lostPusher.isLost(matrixClient)) return null
+        Timber.w("The homeserver has dropped the pusher")
+        return unregister(matrixClient)
+    }
+
+    /** Where the provider has an endpoint and keys for each session, the next registration gets new ones. */
+    private suspend fun unregister(matrixClient: MatrixClient): Result<Unit> {
+        val pushProvider = getCurrentPushProvider(matrixClient.sessionId) ?: return Result.success(Unit)
+        return pushProvider.unregister(matrixClient).onFailure { Timber.w(it, "Failed to unregister the pusher") }
     }
 
     override suspend fun ensurePusherIsRegistered(matrixClient: MatrixClient): Result<Unit> = pusherLock.withLock {
@@ -123,10 +158,7 @@ class DefaultPushService(
         val userPushStore = userPushStoreFactory.getOrCreate(matrixClient.sessionId)
         if (!userPushStore.getNotificationEnabledForDevice().first()) {
             Timber.d("Notifications are off on this device, keep its pusher off")
-            if (userPushStore.getCurrentRegisteredPushKey() != null) {
-                getCurrentPushProvider(matrixClient.sessionId)?.unregister(matrixClient)
-                    ?.onFailure { Timber.w(it, "Failed to unregister the pusher") }
-            }
+            if (userPushStore.getCurrentRegisteredPushKey() != null) unregister(matrixClient)
             return Result.success(Unit)
         }
         val verificationStatus = matrixClient.sessionVerificationService.sessionVerifiedStatus.first()
@@ -134,6 +166,7 @@ class DefaultPushService(
             return Result.failure<Unit>(PusherRegistrationFailure.AccountNotVerified())
                 .also { Timber.w("Account is not verified") }
         }
+        removeLostPusher(matrixClient)?.onFailure { return Result.failure(it) }
         Timber.d("Ensure pusher is registered")
         val currentPushProvider = getCurrentPushProvider(matrixClient.sessionId)?.takeUnless { provider ->
             // Telement: a build without a Firebase project stores UnifiedPush even without a distributor, and a later build may have
@@ -207,7 +240,16 @@ class DefaultPushService(
     override suspend fun testPush(sessionId: SessionId): Boolean {
         val pushProvider = getCurrentPushProvider(sessionId) ?: return false
         val config = pushProvider.getPushConfig(sessionId) ?: return false
-        testPush.execute(sessionId, config)
+        try {
+            testPush.execute(sessionId, config)
+        } catch (e: PushGatewayFailure.PusherRejected) {
+            // The homeserver would drop the pusher for the same answer
+            matrixClientProvider.getOrRestore(sessionId).onSuccess { matrixClient ->
+                pusherLock.withLock { unregister(matrixClient) }
+                ensurePusherIsRegistered(matrixClient)
+            }
+            throw e
+        }
         return true
     }
 
@@ -249,6 +291,7 @@ class DefaultPushService(
     }
 
     override suspend fun onServiceUnregistered(userId: UserId) {
+        failedRegistrations.add(userId)
         serviceUnregisteredHandler.handle(userId)
     }
 }

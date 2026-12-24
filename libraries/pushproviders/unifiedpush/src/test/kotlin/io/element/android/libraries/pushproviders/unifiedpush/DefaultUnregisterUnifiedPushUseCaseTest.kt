@@ -65,6 +65,8 @@ class DefaultUnregisterUnifiedPushUseCaseTest : RobolectricTest() {
                 storeUpEndpointResult = storeUpEndpointResult,
                 storePushGatewayResult = storePushGatewayResult,
             ),
+            // Telement: the homeserver may have one whose registration seemed to fail (TL-NTF-016)
+            pusherSubscriber = FakePusherSubscriber(removeOldPushersResult = {}),
         )
         val result = useCase.unregister(matrixClient, A_SECRET)
         assertThat(result.isSuccess).isTrue()
@@ -88,6 +90,7 @@ class DefaultUnregisterUnifiedPushUseCaseTest : RobolectricTest() {
                 storeUpEndpointResult = storeUpEndpointResult,
                 storePushGatewayResult = storePushGatewayResult,
             ),
+            pusherSubscriber = FakePusherSubscriber(removeOldPushersResult = {}),
         )
         val result = useCase.unregister(matrixClient, A_SECRET)
         assertThat(result.isSuccess).isTrue()

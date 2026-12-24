@@ -12,6 +12,7 @@ package io.element.android.libraries.pushproviders.firebase
 
 import android.os.Bundle
 import com.google.firebase.messaging.RemoteMessage
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
@@ -48,7 +49,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
     fun `test receiving invalid data`() = runTest {
         val lambda = lambdaRecorder<String, String, Unit> { _, _ -> }
         val vectorFirebaseMessagingService = createVectorFirebaseMessagingService(
-            firebaseNewInstallationIdHandler = FakeFirebaseNewInstallationIdHandler(handleResult = {}),
+            firebaseNewInstallationIdHandler = FakeFirebaseNewInstallationIdHandler(handleResult = { emptyList() }),
             pushHandler = FakePushHandler(handleInvalidResult = lambda)
         )
         vectorFirebaseMessagingService.onMessageReceived(
@@ -208,11 +209,13 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
     fun `test a message that can't be read registers the pushers again, at most once an hour`() = runTest {
         // The homeservers may have other keys than this device, also when it has some
         for (firebasePushKeys in listOf(FakeFirebasePushKeys(keys = null), FakeFirebasePushKeys())) {
-            val registerLambda = lambdaRecorder<String, Unit> { }
+            // The other accounts' homeservers had the right keys
+            val registerLambda = lambdaRecorder<String, List<SessionId>> { listOf(A_SESSION_ID) }
+            val handleCountsResult = lambdaRecorder<ReceivedPush.Counts, String, Unit> { _, _ -> }
             val clock = FakeSystemClock()
             val vectorFirebaseMessagingService = createVectorFirebaseMessagingService(
                 firebaseNewInstallationIdHandler = FakeFirebaseNewInstallationIdHandler(handleResult = registerLambda),
-                pushHandler = FakePushHandler(handleInvalidResult = { _, _ -> }),
+                pushHandler = FakePushHandler(handleInvalidResult = { _, _ -> }, handleCountsResult = handleCountsResult),
                 firebasePushKeys = firebasePushKeys,
                 clock = clock,
             )
@@ -221,6 +224,9 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
             repeat(2) { vectorFirebaseMessagingService.onMessageReceived(message) }
             advanceUntilIdle()
             registerLambda.assertions().isCalledOnce().with(value("anInstallationId"))
+            handleCountsResult.assertions()
+                .isCalledOnce()
+                .with(value(ReceivedPush.Counts(clientSecret = "secret of $A_SESSION_ID", unread = null)), value(FirebaseConfig.NAME))
 
             clock.epochMillisResult += 60 * 60 * 1000 + 1
             repeat(2) { vectorFirebaseMessagingService.onMessageReceived(message) }
@@ -249,7 +255,7 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
 
     @Test
     fun `test new token is forwarded to the handler`() = runTest {
-        val lambda = lambdaRecorder<String, Unit> { }
+        val lambda = lambdaRecorder<String, List<SessionId>> { emptyList() }
         val vectorFirebaseMessagingService = createVectorFirebaseMessagingService(
             firebaseNewInstallationIdHandler = FakeFirebaseNewInstallationIdHandler(handleResult = lambda)
         )
@@ -274,6 +280,12 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
             this.coroutineScope = this@createVectorFirebaseMessagingService
             this.fetchPushForegroundServiceManager = pushHandlingWakeLock
             this.lostPushKeys = LostPushKeys(InMemoryFirebaseStore("anInstallationId"), firebaseNewInstallationIdHandler, clock)
+            this.droppedPushes = DroppedPushes(
+                sessionStore = InMemorySessionStore(),
+                userPushStoreFactory = FakeUserPushStoreFactory(),
+                pushClientSecret = FakePushClientSecret(getSecretForUserResult = { "secret of $it" }),
+                pushHandler = pushHandler,
+            )
         }
     }
 }

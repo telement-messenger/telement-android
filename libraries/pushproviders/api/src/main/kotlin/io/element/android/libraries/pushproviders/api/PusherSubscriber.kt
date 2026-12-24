@@ -39,6 +39,13 @@ interface PusherSubscriber {
      * @param gateway the gateway of the registration to remove.
      */
     suspend fun unregisterPusher(matrixClient: MatrixClient, pushKey: String, gateway: String): Result<Unit>
+
+    /**
+     * Remove the pushers of earlier push keys that the homeserver may still have. Those that can't be removed now are tried again later.
+     *
+     * @param matrixClient the session to remove them of.
+     */
+    suspend fun removeOldPushers(matrixClient: MatrixClient)
 }
 
 class RegistrationFailure(

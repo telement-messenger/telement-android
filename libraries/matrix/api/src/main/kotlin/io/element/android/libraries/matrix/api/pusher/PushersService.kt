@@ -25,4 +25,12 @@ interface PushersService {
      * @param unsetHttpPusherData the push key and app id identifying the registration to remove.
      */
     suspend fun unsetHttpPusher(unsetHttpPusherData: UnsetHttpPusherData): Result<Unit>
+
+    /**
+     * Whether the homeserver has the pusher, also when another session has turned it off.
+     *
+     * @param pushKey the push key it was registered with.
+     * @param appId the app id it was registered with.
+     */
+    suspend fun hasHttpPusher(pushKey: String, appId: String): Result<Boolean> // Telement: it may have dropped it (TL-NTF-016)
 }

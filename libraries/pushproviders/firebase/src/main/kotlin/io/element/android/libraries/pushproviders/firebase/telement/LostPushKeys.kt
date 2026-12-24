@@ -10,6 +10,7 @@ package io.element.android.libraries.pushproviders.firebase.telement
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.firebase.FirebaseNewInstallationIdHandler
 import io.element.android.libraries.pushproviders.firebase.FirebaseStore
 import io.element.android.services.toolbox.api.systemclock.SystemClock
@@ -34,13 +35,14 @@ class LostPushKeys(
     /**
      * For a push that couldn't be read: registers all accounts again, with new keys if there are none. Also when there are, as new
      * ones may not have reached every homeserver. The others don't hear of it.
+     * @return the accounts that may have missed more than this push.
      */
-    suspend fun replace() {
-        val installationId = firebaseStore.getInstallationId() ?: return
+    suspend fun replace(): List<SessionId> {
+        val installationId = firebaseStore.getInstallationId() ?: return emptyList()
         val now = clock.epochMillis()
         val lastTry = lastTry
-        if (lastTry != null && now - lastTry in 0..INTERVAL.inWholeMilliseconds) return
+        if (lastTry != null && now - lastTry in 0..INTERVAL.inWholeMilliseconds) return emptyList()
         this.lastTry = now
-        firebaseNewInstallationIdHandler.handle(installationId)
+        return firebaseNewInstallationIdHandler.handle(installationId)
     }
 }

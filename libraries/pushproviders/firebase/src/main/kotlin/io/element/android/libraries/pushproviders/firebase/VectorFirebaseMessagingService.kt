@@ -46,7 +46,7 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
 
         Timber.tag(loggerTag.value).w("New Firebase installation id")
         coroutineScope.launch {
-            firebaseNewInstallationIdHandler.handle(installationId)
+            droppedPushes.lookForMissed(firebaseNewInstallationIdHandler.handle(installationId))
         }
     }
 
@@ -73,7 +73,7 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
                         providerInfo = FirebaseConfig.NAME,
                         data = message.data.entries.joinToString("\n") { (key, value) -> "$key: ${value.length} characters" },
                     )
-                    lostPushKeys.replace()
+                    droppedPushes.lookForMissed(lostPushKeys.replace())
                     if (isHighPriority) {
                         fetchPushForegroundServiceManager.stop()
                     }
