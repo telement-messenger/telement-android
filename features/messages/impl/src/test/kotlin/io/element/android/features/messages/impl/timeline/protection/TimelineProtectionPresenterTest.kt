@@ -9,17 +9,12 @@
 package io.element.android.features.messages.impl.timeline.protection
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaVisibility
+import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaVisibility
 import io.element.android.features.contentscanner.api.ContentScannerService
-import io.element.android.libraries.matrix.api.media.MediaPreviewConfig
-import io.element.android.libraries.matrix.api.media.MediaPreviewService
-import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.media.MediaSource
-import io.element.android.libraries.matrix.api.room.BaseRoom
-import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
-import io.element.android.libraries.matrix.test.media.FakeMediaPreviewService
-import io.element.android.libraries.matrix.test.room.FakeBaseRoom
-import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.DefaultContentValidationState
@@ -28,7 +23,6 @@ import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -47,11 +41,10 @@ class TimelineProtectionPresenterTest {
         }
     }
 
+    // Telement: RoomMediaVisibility combines the choices of the room and the account (TL-MED-009)
     @Test
-    fun `present - media preview value off`() = runTest {
-        val mediaPreviewConfig = MediaPreviewConfig(mediaPreviewValue = MediaPreviewValue.Off, hideInviteAvatar = false)
-        val mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfigFlow = MutableStateFlow(mediaPreviewConfig))
-        val presenter = createPresenter(mediaPreviewService = mediaPreviewService)
+    fun `present - media are hidden`() = runTest {
+        val presenter = createPresenter(roomMediaVisibility = FakeRoomMediaVisibility(MediaVisibility(showsByDefault = false)))
         presenter.test {
             val initialState = awaitItem()
             assertThat(initialState.protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf()))
@@ -64,34 +57,17 @@ class TimelineProtectionPresenterTest {
     }
 
     @Test
-    fun `present - media preview value private in public room`() = runTest {
-        val mediaPreviewConfig = MediaPreviewConfig(mediaPreviewValue = MediaPreviewValue.Private, hideInviteAvatar = false)
-        val mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfigFlow = MutableStateFlow(mediaPreviewConfig))
-        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(joinRule = JoinRule.Public))
-        val presenter = createPresenter(mediaPreviewService = mediaPreviewService, room = room)
+    fun `present - media follow the choices of the room and the account while the chat is open`() = runTest {
+        val roomMediaVisibility = FakeRoomMediaVisibility(MediaVisibility(showsByDefault = false))
+        val presenter = createPresenter(roomMediaVisibility = roomMediaVisibility)
         presenter.test {
-            val initialState = awaitItem()
-            assertThat(initialState.protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf()))
-            // ShowContent with null should have no effect.
-            initialState.eventSink(TimelineProtectionEvent.ShowContent(eventId = null))
-            initialState.eventSink(TimelineProtectionEvent.ShowContent(eventId = AN_EVENT_ID))
-            val finalState = awaitItem()
-            assertThat(finalState.protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf(AN_EVENT_ID)))
-        }
-    }
+            assertThat(awaitItem().protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf()))
 
-    @Test
-    fun `present - media preview value private in non public room`() = runTest {
-        val mediaPreviewConfig = MediaPreviewConfig(mediaPreviewValue = MediaPreviewValue.Private, hideInviteAvatar = false)
-        val mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfigFlow = MutableStateFlow(mediaPreviewConfig))
-        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(joinRule = JoinRule.Invite))
-        val presenter = createPresenter(mediaPreviewService = mediaPreviewService, room = room)
-        presenter.test {
-            val initialState = awaitItem()
-            assertThat(initialState.protectionState).isEqualTo(ProtectionState.RenderAll)
-            // ShowContent with null should have no effect.
-            initialState.eventSink(TimelineProtectionEvent.ShowContent(eventId = null))
-            initialState.eventSink(TimelineProtectionEvent.ShowContent(eventId = AN_EVENT_ID))
+            roomMediaVisibility.visibility.value = MediaVisibility(showsByDefault = true)
+            assertThat(awaitItem().protectionState).isEqualTo(ProtectionState.RenderAll)
+
+            roomMediaVisibility.visibility.value = MediaVisibility(showsByDefault = false)
+            assertThat(awaitItem().protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf()))
         }
     }
 
@@ -100,17 +76,10 @@ class TimelineProtectionPresenterTest {
     fun `present - validate media scans the media source`() = runTest {
         val url = "https://example.com/media"
 
-        val mediaPreviewConfig = MediaPreviewConfig(mediaPreviewValue = MediaPreviewValue.Private, hideInviteAvatar = false)
-        val mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfigFlow = MutableStateFlow(mediaPreviewConfig))
-        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(joinRule = JoinRule.Invite), roomCoroutineScope = backgroundScope)
         val contentScannerService = lambdaRecorder { _: List<MediaSource>, state: ContentValidationState ->
             state.update(url, ContentValidationValue.Valid)
         }
-        val presenter = createPresenter(
-            mediaPreviewService = mediaPreviewService,
-            room = room,
-            contentScannerService = contentScannerService,
-        )
+        val presenter = createPresenter(contentScannerService = contentScannerService)
         presenter.test {
             val validationState = DefaultContentValidationState(initial = mapOf(url to ContentValidationValue.Unknown))
             assertThat(validationState.getCurrentOverallState().isValid()).isFalse()
@@ -131,12 +100,10 @@ class TimelineProtectionPresenterTest {
     }
 
     private fun createPresenter(
-        room: BaseRoom = FakeBaseRoom(),
-        mediaPreviewService: MediaPreviewService = FakeMediaPreviewService(),
+        roomMediaVisibility: RoomMediaVisibility = FakeRoomMediaVisibility(),
         contentScannerService: ContentScannerService = ContentScannerService { _: List<MediaSource>, _: ContentValidationState -> },
     ) = TimelineProtectionPresenter(
-        mediaPreviewService = mediaPreviewService,
-        room = room,
+        roomMediaVisibility = roomMediaVisibility,
         contentScannerService = contentScannerService,
     )
 }

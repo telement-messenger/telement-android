@@ -76,7 +76,8 @@ dependencies {
     implementation(libs.matrix.emojibase.bindings)
     implementation(projects.features.knockrequests.api)
     implementation(projects.features.roommembermoderation.api)
-    // Telement: which stickers show as stickers (TL-DAT-007), and playing WebM ones (TL-STK-013)
+    // Telement: which media show (TL-MED-009), which stickers show as stickers (TL-DAT-007), and playing WebM ones (TL-STK-013)
+    implementation(projects.telement.libraries.mediavisibility.api)
     implementation(projects.telement.libraries.webmsticker)
     implementation(projects.telement.libraries.wire)
 
@@ -108,4 +109,5 @@ dependencies {
     testImplementation(projects.libraries.emoji.test)
     testImplementation(projects.libraries.slashcommands.test)
     testImplementation(projects.libraries.htmlrenderer.test)
+    testImplementation(projects.telement.libraries.mediavisibility.test)
 }

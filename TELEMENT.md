@@ -673,6 +673,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - Element X, also its newest version, knows only the older emoji history, `io.element.recent_emoji` (TL-DAT-017). On the
   same account it shows and counts its own, without the emoji picked in Telement. Telement shows both, but takes the
   higher total of an emoji and not the sum, as the older history was copied from the same uses.
+- A room's choice of which media show (TL-MED-009) that was made on another device reaches an open chat only when the
+  app returns to the foreground, the network changes or the chat opens again, as the Rust SDK's bindings don't sync a
+  room's account data. Until the homeserver answers, usually within a second, the last known choice counts, so media
+  hidden elsewhere can still show that long. On the homeservers where Telement's own requests fail (above), a room's
+  choice stays unknown and its media stay hidden, except the user's own and those shown one by one.
 - Hidden media show Element X's dark box with a Show button (TL-MED-009). The gray placeholder that names what it hides,
   `Show image` and so on, comes with Milestones 3 and 4.
 - WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:
@@ -756,6 +761,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-23 | A caption goes with the first of several picked files. Android's own choice, as Desktop sends files without captions. Default, owner may revise.                   | TL-CMP-002                                                        |
 | 2026-12-24 | Whoever sets a device's notification switch last counts, on the device or elsewhere, and a tap made offline is told later. Default, owner may revise.              | TL-NTF-001                                                        |
 | 2026-12-24 | Every pusher names Telement's gateway at `telement.hloth.dev`, with the keys that pushes are encrypted to. A push app needs a server on https that it can reach.   | TL-NTF-016, TL-DAT-018                                            |
+| 2026-12-24 | Media stay hidden while the room's own choice of which media show isn't known, instead of following the account's. Owner's decision.                               | TL-MED-009                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions
