@@ -99,6 +99,21 @@ object WireKeys {
     /** The history of Element X and of older versions of Element Web, read too (TL-DAT-017). */
     const val RECENT_EMOJI_LEGACY = "io.element.recent_emoji"
 
+    /** The account data with the packs the user turned on for every room (spec v1.19, TL-DAT-002). */
+    const val IMAGE_PACK_ROOMS = "m.image_pack.rooms"
+
+    /** MSC2545's name for it, the only one Cinny knows (TL-DAT-002). */
+    const val IMAGE_PACK_ROOMS_UNSTABLE = "im.ponies.emote_rooms"
+
+    /** MSC4377's position of such a pack, a text that is compared as text (TL-DAT-002). */
+    const val PACK_ORDER = "com.enovale.msc4377.order"
+
+    /** MSC4389's position of an image in its pack (TL-DAT-001). */
+    const val IMAGE_ORDER = "fi.mau.msc4389.order"
+
+    /** The pack that a copy of a pack was made from, in the copy's `pack` part (TL-DAT-003). */
+    const val PACK_SOURCE = "dev.hloth.telement.source"
+
     /** MSC4476's type of a room that holds image packs, the only one Telement writes (TL-LST-023). */
     const val IMAGE_PACK_ROOM_TYPE_UNSTABLE = "com.beeper.image_pack"
 

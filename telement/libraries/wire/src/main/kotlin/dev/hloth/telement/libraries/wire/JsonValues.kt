@@ -24,6 +24,9 @@ internal fun JsonElement?.isTrue(): Boolean = this is JsonPrimitive && !isString
 /** The value as a JSON string, if it is one. */
 internal fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
+/** The value as an `mxc://` URL, if it is one. */
+internal fun JsonElement?.mxcUrlOrNull(): String? = stringOrNull()?.takeIf { it.startsWith("mxc://") }
+
 /** Whether the value is truthy as JavaScript, and so Element, tells it: anything but `false`, `0`, `""`, `null` or nothing. */
 internal fun JsonElement?.isTruthy(): Boolean = when (this) {
     null, JsonNull -> false

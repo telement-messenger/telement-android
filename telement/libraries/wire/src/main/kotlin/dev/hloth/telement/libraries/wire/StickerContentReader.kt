@@ -59,7 +59,7 @@ object StickerContentReader {
             stateKey = stateKey,
             shortcode = get("shortcode").stringOrNull(),
             via = get("via").stringList(),
-            snapshotUrl = get(WireKeys.PACK_SNAPSHOT).stringOrNull()?.takeIf { it.startsWith("mxc://") },
+            snapshotUrl = get(WireKeys.PACK_SNAPSHOT).mxcUrlOrNull(),
         )
     }
 }
