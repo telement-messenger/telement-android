@@ -12,15 +12,15 @@ import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
-import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.emoji.impl.telement.RecentEmojiStore
 import kotlinx.coroutines.withContext
 
 @ContributesBinding(SessionScope::class)
 class DefaultAddRecentEmoji(
-    private val client: MatrixClient,
+    private val recentEmojiStore: RecentEmojiStore, // Telement: the history is the one of Element Web, not the SDK's (TL-DAT-017)
     private val dispatchers: CoroutineDispatchers,
 ) : AddRecentEmoji {
     override suspend operator fun invoke(emoji: String): Result<Unit> = withContext(dispatchers.io) {
-        client.addRecentEmoji(emoji)
+        recentEmojiStore.add(emoji)
     }
 }

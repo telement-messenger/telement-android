@@ -84,6 +84,12 @@ object WireKeys {
      */
     const val LOCAL_NOTIFICATION_SETTINGS_PREFIX = "org.matrix.msc3890.local_notification_settings."
 
+    /** The emoji history in the account data (spec v1.18), the only one Telement writes (TL-DAT-017). */
+    const val RECENT_EMOJI = "m.recent_emoji"
+
+    /** The history of Element X and of older versions of Element Web, read too (TL-DAT-017). */
+    const val RECENT_EMOJI_LEGACY = "io.element.recent_emoji"
+
     /** MSC4476's type of a room that holds image packs, the only one Telement writes (TL-LST-023). */
     const val IMAGE_PACK_ROOM_TYPE_UNSTABLE = "com.beeper.image_pack"
 

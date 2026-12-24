@@ -193,7 +193,8 @@ Priority: P0
 
 - Recent emoji mismatch: matrix-rust-sdk's `add_recent_emoji` and `get_recent_emojis` use `io.element.recent_emoji`.
   A port must read `m.recent_emoji` (merging the legacy event) and write `m.recent_emoji`, through raw account data,
-  or its quick reactions and Desktop's drift apart.
+  or its quick reactions and Desktop's drift apart. On Android `RecentEmojiStore` (`libraries/emoji/impl`) does it, as
+  it needs the picker's forms of the emoji.
 - matrix-rust-sdk has `set_is_favourite`, `set_is_low_priority`, `set_unread_flag`, `mark_as_read`, and composer draft
   storage (`save_composer_draft`); check that pinning writes no `order` and clears low priority, as Desktop does.
 - Element X's support for MSC4278 media preview settings wasn't checked for this spec.

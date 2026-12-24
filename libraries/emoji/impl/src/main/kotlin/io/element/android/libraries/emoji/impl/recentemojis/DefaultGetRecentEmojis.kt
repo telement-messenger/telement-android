@@ -12,27 +12,17 @@ import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
-import io.element.android.libraries.emoji.impl.EmojibaseProvider
-import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.emoji.impl.telement.RecentEmojiStore
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
 
 @ContributesBinding(SessionScope::class)
 class DefaultGetRecentEmojis(
-    private val client: MatrixClient,
+    private val recentEmojiStore: RecentEmojiStore, // Telement: the history is the one of Element Web, not the SDK's (TL-DAT-017)
     private val dispatchers: CoroutineDispatchers,
-    private val emojibaseProvider: EmojibaseProvider,
 ) : GetRecentEmojis {
     override suspend operator fun invoke(): Result<ImmutableList<String>> = withContext(dispatchers.io) {
-        val allEmojis = emojibaseProvider.getStore().allEmojis
-        client.getRecentEmojis()
-            .map { emojis ->
-                // Remove any possible duplicates
-                emojis.distinct()
-                    // Return only those emojis that are valid
-                    .filter { recent -> allEmojis.any { recent == it.unicode } }
-                    .toImmutableList()
-            }
+        recentEmojiStore.mostUsed().map { it.toImmutableList() }
     }
 }

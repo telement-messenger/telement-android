@@ -1000,18 +1000,6 @@ class RustMatrixClient(
         runCatchingExceptions { innerClient.getMaxMediaUploadSize().toLong() }
     }
 
-    override suspend fun addRecentEmoji(emoji: String): Result<Unit> = withContext(sessionDispatcher) {
-        runCatchingExceptions {
-            innerClient.addRecentEmoji(emoji)
-        }
-    }
-
-    override suspend fun getRecentEmojis(): Result<List<String>> = withContext(sessionDispatcher) {
-        runCatchingExceptions {
-            innerClient.getRecentEmojis().map { it.emoji }
-        }
-    }
-
     override suspend fun getAccountData(eventType: String): Result<String?> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerClient.accountData(eventType)

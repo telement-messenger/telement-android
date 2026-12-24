@@ -29,11 +29,13 @@ dependencies {
     implementation(projects.libraries.core)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.di)
-    implementation(projects.libraries.matrix.api)
+    // Telement: the emoji history is account data the SDK doesn't know (TL-DAT-017)
+    implementation(projects.telement.libraries.accountdata.api)
+    implementation(projects.telement.libraries.wire)
 
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.matrix.emojibase.bindings)
 
-    testImplementation(projects.libraries.matrix.test)
+    testImplementation(projects.telement.libraries.accountdata.test)
     testCommonDependencies(libs, includeTestComposeView = true)
 }

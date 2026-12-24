@@ -9,61 +9,29 @@
 package io.element.android.libraries.emoji.impl.recentemojis
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.emojibasebindings.Emoji
-import io.element.android.emojibasebindings.EmojibaseCategory
-import io.element.android.emojibasebindings.EmojibaseCategory.People
-import io.element.android.libraries.emoji.impl.fixtures.FakeEmojibaseProvider
-import io.element.android.libraries.matrix.test.FakeMatrixClient
+import dev.hloth.telement.libraries.accountdata.test.FakeGlobalAccountData
+import dev.hloth.telement.libraries.wire.WireKeys
+import io.element.android.libraries.emoji.impl.telement.FIRE
+import io.element.android.libraries.emoji.impl.telement.HEART
+import io.element.android.libraries.emoji.impl.telement.RecentEmojiStore
+import io.element.android.libraries.emoji.impl.telement.aPickerWithFewEmoji
 import io.element.android.tests.testutils.testCoroutineDispatchers
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class DefaultGetRecentEmojisTest {
+    // Telement: the history is the one of Element Web (TL-DAT-017)
     @Test
-    fun `invoke - deduplicates results`() = runTest {
-        val recentEmojiResult = persistentListOf(":)", ":D", ":)")
-        val getRecentEmojis = createDefaultGetRecentEmojis(
-            recentEmojis = { Result.success(recentEmojiResult) },
-            emojibaseContents = persistentMapOf(People to recentEmojiResult.map { emoji(it) }.toImmutableList())
+    fun `invoke - the most used first, and only those of the picker`() = runTest {
+        val accountData = FakeGlobalAccountData(
+            WireKeys.RECENT_EMOJI to """{"recent_emoji":[{"emoji":"$FIRE","total":1},{"emoji":"$HEART","total":2},{"emoji":"Custom reaction","total":3}]}""",
+        )
+        val getRecentEmojis = DefaultGetRecentEmojis(
+            recentEmojiStore = RecentEmojiStore(accountData, aPickerWithFewEmoji()),
+            dispatchers = testCoroutineDispatchers(),
         )
 
-        assertThat(getRecentEmojis()).isEqualTo(Result.success(persistentListOf(":)", ":D")))
+        assertThat(getRecentEmojis()).isEqualTo(Result.success(persistentListOf(HEART, FIRE)))
     }
-
-    @Test
-    fun `invoke - removes non-standard emojis`() = runTest {
-        val recentEmojiResult = persistentListOf(":)", ":D", "Custom reaction")
-        val getRecentEmojis = createDefaultGetRecentEmojis(
-            recentEmojis = { Result.success(recentEmojiResult) },
-            emojibaseContents = persistentMapOf(
-                People to persistentListOf(emoji(":)"), emoji(":D"))
-            )
-        )
-
-        assertThat(getRecentEmojis()).isEqualTo(Result.success(persistentListOf(":)", ":D")))
-    }
-
-    private fun emoji(unicode: String) = Emoji(
-        hexcode = "",
-        label = "",
-        tags = null,
-        shortcodes = persistentListOf(),
-        unicode = unicode,
-        skins = null,
-    )
-
-    private fun TestScope.createDefaultGetRecentEmojis(
-        recentEmojis: () -> Result<List<String>> = { Result.success(emptyList()) },
-        emojibaseContents: ImmutableMap<EmojibaseCategory, ImmutableList<Emoji>> = persistentMapOf(People to persistentListOf(emoji(":)"))),
-    ) = DefaultGetRecentEmojis(
-        client = FakeMatrixClient(getRecentEmojisLambda = recentEmojis),
-        dispatchers = testCoroutineDispatchers(),
-        emojibaseProvider = FakeEmojibaseProvider(emojibaseContents),
-    )
 }

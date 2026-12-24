@@ -125,8 +125,6 @@ class FakeMatrixClient(
     private val getMaxUploadSizeResult: () -> Result<Long> = { lambdaError() },
     private val getJoinedRoomIdsResult: () -> Result<Set<RoomId>> = { Result.success(emptySet()) },
     private val hasEncryptedRoomsResult: () -> Result<Boolean> = { Result.success(true) },
-    private val getRecentEmojisLambda: () -> Result<List<String>> = { Result.success(emptyList()) },
-    private val addRecentEmojiLambda: (String) -> Result<Unit> = { Result.success(Unit) },
     private val getAccountDataLambda: (String) -> Result<String?> = { lambdaError() },
     private val fetchAccountDataLambda: suspend (String) -> Result<String?> = { lambdaError() },
     private val setAccountDataLambda: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
@@ -425,14 +423,6 @@ class FakeMatrixClient(
 
     override suspend fun getMaxFileUploadSize(): Result<Long> {
         return getMaxUploadSizeResult()
-    }
-
-    override suspend fun addRecentEmoji(emoji: String): Result<Unit> {
-        return addRecentEmojiLambda(emoji)
-    }
-
-    override suspend fun getRecentEmojis(): Result<List<String>> {
-        return getRecentEmojisLambda()
     }
 
     override suspend fun getAccountData(eventType: String): Result<String?> {

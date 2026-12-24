@@ -481,6 +481,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - TL-ROM-021: the number of votes allowed per person when creating a poll, and voting for several answers, with its
   checkboxes. A vote has one answer whatever the poll allows, also in an older poll that is edited; other people's votes
   with several answers still count. Starting a poll in a thread is gone too; polls already in one can still be edited.
+- TL-DAT-017: the Rust SDK's emoji history (`MatrixClient.getRecentEmojis` and `addRecentEmoji`), which reads and writes
+  `io.element.recent_emoji`. Telement has Element Web's, `m.recent_emoji`, in `RecentEmojiStore`.
 - TL-FND-013: licensee's exception for Element's own libraries (`ignoreDependencies(groupId = "io.element.android")`),
   which left them out of Open source licenses.
 - TL-FND-005, TL-FND-013: Element X's README (its badges, store links, Element Classic and bug reporting text and
@@ -616,7 +618,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - Telement's own requests to the homeserver (`HomeserverApi`, TL-DAT-013) fail with some homeservers the Rust SDK works
   with. Android blocks them to plain http, except for `localhost`, onion addresses and the local domains in the app's
   `network_security_config.xml`; an address like `http://192.168.1.2` isn't among them. And they follow no redirects, so
-  that the access token stays with the homeserver of the session.
+  that the access token stays with the homeserver of the session. There, emoji picked on Android don't go into the emoji
+  history (TL-DAT-017).
+- Element X, also its newest version, knows only the older emoji history, `io.element.recent_emoji` (TL-DAT-017). On the
+  same account it shows and counts its own, without the emoji picked in Telement. Telement shows both, but takes the
+  higher total of an emoji and not the sum, as the older history was copied from the same uses.
 - WebM stickers (TL-STK-013) haven't played on a device or an emulator yet, only against fake decoders in unit tests:
   the look, the speed and the behavior of the phones' own decoders are unchecked. `MediaCodecVp9DecoderTest` in
   `:telement:libraries:webmsticker` checks the decoders of a connected phone and is run by hand.

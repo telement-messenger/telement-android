@@ -456,18 +456,6 @@ interface MatrixClient {
     suspend fun getMaxFileUploadSize(): Result<Long>
 
     /**
-     * Returns the list of shared recent emoji reactions for this account.
-     */
-    suspend fun getRecentEmojis(): Result<List<String>>
-
-    /**
-     * Adds an emoji to the list of recent emoji reactions for this account.
-     *
-     * @param emoji the emoji that was just used.
-     */
-    suspend fun addRecentEmoji(emoji: String): Result<Unit>
-
-    /**
      * Returns the raw JSON content of the global account data event of type [eventType], or null if it is not set.
      *
      * @param eventType the Matrix event type of the account data to read, for instance `m.direct`.
