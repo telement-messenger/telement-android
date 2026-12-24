@@ -26,6 +26,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailure
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailureFactory
 import io.element.android.features.messages.impl.telement.reactions.quickReactions
+import io.element.android.features.messages.impl.telement.timeline.hasPicturesOrVideos
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
@@ -45,6 +46,7 @@ import io.element.android.features.messages.impl.timeline.model.event.canBeCopie
 import io.element.android.features.messages.impl.timeline.model.event.canBeForwarded
 import io.element.android.features.messages.impl.timeline.model.event.canReact
 import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
@@ -84,6 +86,7 @@ class DefaultActionListPresenter(
     private val dateFormatter: DateFormatter,
     private val featureFlagService: FeatureFlagService,
     private val getRecentEmojis: GetRecentEmojis,
+    private val timelineProtectionPresenter: Presenter<TimelineProtectionState>,
 ) : ActionListPresenter {
     @AssistedFactory
     @ContributesBinding(RoomScope::class)
@@ -111,6 +114,8 @@ class DefaultActionListPresenter(
             room.roomInfoFlow.map { it.pinnedEventIds }
         }.collectAsState(initial = persistentListOf())
 
+        val timelineProtectionState = timelineProtectionPresenter.present()
+
         val isThreadsEnabled = featureFlagService.isFeatureEnabledFlow(FeatureFlags.Threads).collectAsState(false)
 
         fun handleEvent(event: ActionListEvent) {
@@ -123,6 +128,7 @@ class DefaultActionListPresenter(
                     pinnedEventIds = pinnedEventIds,
                     target = target,
                     isThreadsEnabled = isThreadsEnabled.value,
+                    timelineProtectionState = timelineProtectionState,
                 )
             }
         }
@@ -140,6 +146,7 @@ class DefaultActionListPresenter(
         pinnedEventIds: ImmutableList<EventId>,
         target: MutableState<ActionListState.Target>,
         isThreadsEnabled: Boolean,
+        timelineProtectionState: TimelineProtectionState,
     ) = launch {
         target.value = ActionListState.Target.Loading(timelineItem)
 
@@ -149,6 +156,7 @@ class DefaultActionListPresenter(
             isDeveloperModeEnabled = isDeveloperModeEnabled,
             isEventPinned = pinnedEventIds.contains(timelineItem.eventId),
             isThreadsEnabled = isThreadsEnabled,
+            timelineProtectionState = timelineProtectionState,
         )
 
         val verifiedUserSendFailure = userSendFailureFactory.create(timelineItem.localSendState)
@@ -178,6 +186,7 @@ class DefaultActionListPresenter(
         isDeveloperModeEnabled: Boolean,
         isEventPinned: Boolean,
         isThreadsEnabled: Boolean,
+        timelineProtectionState: TimelineProtectionState,
     ): List<TimelineItemAction> {
         val canRedact = timelineItem.isMine && usersEventPermissions.canRedactOwn || !timelineItem.isMine && usersEventPermissions.canRedactOther
         val actions = buildSet {
@@ -235,6 +244,11 @@ class DefaultActionListPresenter(
             }
             if (timelineItem.isRemote) {
                 add(TimelineItemAction.CopyLink)
+            }
+            val hasShownMedia = timelineItem.content.hasPicturesOrVideos() &&
+                !timelineProtectionState.hideMediaContent(timelineItem.eventId, timelineItem.isMine)
+            if (timelineItem.isRemote && hasShownMedia) {
+                add(TimelineItemAction.HideMedia)
             }
             if (isDeveloperModeEnabled) {
                 add(TimelineItemAction.ViewSource)

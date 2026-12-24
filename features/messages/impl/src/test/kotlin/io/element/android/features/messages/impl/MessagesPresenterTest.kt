@@ -45,6 +45,8 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemPollContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvider
 import io.element.android.features.messages.test.timeline.voicemessages.composer.FakeDefaultVoiceMessageComposerPresenterFactory
@@ -403,6 +405,20 @@ class MessagesPresenterTest {
             skipItems(2)
             assertThat(clipboardHelper.clipboardContents).isEqualTo("a link")
             forEventLambda.assertions().isCalledOnce().with(any(), value(event.eventId))
+        }
+    }
+
+    @Test
+    fun `present - handle action hide media`() = runTest {
+        val protectionEvents = EventsRecorder<TimelineProtectionEvent>()
+        val presenter = createMessagesPresenter(
+            timelineProtectionPresenter = Presenter { aTimelineProtectionState(eventSink = protectionEvents) },
+        )
+        presenter.testWithLifecycleOwner {
+            awaitItem().eventSink(MessagesEvent.HandleAction(TimelineItemAction.HideMedia, aMessageEvent()))
+            advanceUntilIdle()
+            protectionEvents.assertSingle(TimelineProtectionEvent.HideContent(AN_EVENT_ID))
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -1744,6 +1760,7 @@ class MessagesPresenterTest {
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
         sessionStore: SessionStore = InMemorySessionStore(),
+        timelineProtectionPresenter: Presenter<TimelineProtectionState> = Presenter { aTimelineProtectionState() },
     ): MessagesPresenter {
         return MessagesPresenter(
             navigator = navigator,
@@ -1751,7 +1768,7 @@ class MessagesPresenterTest {
             composerPresenter = messageComposerPresenter,
             voiceMessageComposerPresenterFactory = FakeDefaultVoiceMessageComposerPresenterFactory(backgroundScope),
             timelinePresenter = { timelineState },
-            timelineProtectionPresenter = { aTimelineProtectionState() },
+            timelineProtectionPresenter = timelineProtectionPresenter,
             identityChangeStatePresenter = { anIdentityChangeState() },
             linkPresenter = { aLinkState() },
             actionListPresenter = { anActionListState(eventSink = actionListEventSink) },

@@ -33,6 +33,7 @@ class TimelineProtectionPresenter(
                 is TimelineProtectionEvent.ShowContent -> {
                     event.eventId?.let { roomMediaVisibility.setShown(it, true) }
                 }
+                is TimelineProtectionEvent.HideContent -> roomMediaVisibility.setShown(event.eventId, false)
                 is TimelineProtectionEvent.ValidateContent -> {
                     contentScannerService.scan(event.mediaSources, event.validationState)
                 }

@@ -58,6 +58,21 @@ class TimelineProtectionPresenterTest {
     }
 
     @Test
+    fun `present - the last of Hide and Show counts for a message`() = runTest {
+        val presenter = createPresenter()
+        presenter.test {
+            val state = awaitItem()
+            assertThat(state.hideMediaContent(AN_EVENT_ID, isMine = true)).isFalse()
+
+            state.eventSink(TimelineProtectionEvent.HideContent(AN_EVENT_ID))
+            assertThat(awaitItem().hideMediaContent(AN_EVENT_ID, isMine = true)).isTrue()
+
+            state.eventSink(TimelineProtectionEvent.ShowContent(AN_EVENT_ID))
+            assertThat(awaitItem().hideMediaContent(AN_EVENT_ID, isMine = true)).isFalse()
+        }
+    }
+
+    @Test
     fun `present - media follow the choices of the room and the account while the chat is open`() = runTest {
         val roomMediaVisibility = FakeRoomMediaVisibility(MediaVisibility(showsByDefault = false))
         val presenter = createPresenter(roomMediaVisibility = roomMediaVisibility)

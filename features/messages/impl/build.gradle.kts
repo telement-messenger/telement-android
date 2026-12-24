@@ -78,6 +78,7 @@ dependencies {
     implementation(projects.features.roommembermoderation.api)
     // Telement: which media show (TL-MED-009), which stickers show as stickers (TL-DAT-007), and playing WebM ones (TL-STK-013)
     implementation(projects.telement.libraries.mediavisibility.api)
+    implementation(projects.telement.libraries.uiStrings)
     implementation(projects.telement.libraries.webmsticker)
     implementation(projects.telement.libraries.wire)
 

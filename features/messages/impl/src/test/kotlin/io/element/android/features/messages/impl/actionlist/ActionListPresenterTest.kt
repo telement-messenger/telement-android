@@ -29,7 +29,10 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemPollContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStateEventContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemVoiceContent
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.features.poll.api.pollcontent.aPollAnswerItemList
+import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlags
@@ -601,6 +604,7 @@ class ActionListPresenterTest {
                         TimelineItemAction.AddCaption,
                         TimelineItemAction.CopyLink,
                         TimelineItemAction.Pin,
+                        TimelineItemAction.HideMedia,
                         TimelineItemAction.ViewSource,
                         TimelineItemAction.Redact,
                     ),
@@ -771,6 +775,7 @@ class ActionListPresenterTest {
                         TimelineItemAction.Pin,
                         TimelineItemAction.CopyCaption,
                         TimelineItemAction.RemoveCaption,
+                        TimelineItemAction.HideMedia,
                         TimelineItemAction.ViewSource,
                         TimelineItemAction.Redact,
                     ),
@@ -820,6 +825,7 @@ class ActionListPresenterTest {
                         TimelineItemAction.CopyLink,
                         TimelineItemAction.Pin,
                         TimelineItemAction.CopyCaption,
+                        TimelineItemAction.HideMedia,
                         TimelineItemAction.ViewSource,
                         TimelineItemAction.ReportContent,
                     ),
@@ -1606,12 +1612,13 @@ class ActionListPresenterTest {
     }
 }
 
-private fun createActionListPresenter(
+internal fun createActionListPresenter(
     isDeveloperModeEnabled: Boolean,
     room: BaseRoom = FakeBaseRoom(),
     timelineMode: Timeline.Mode = Timeline.Mode.Live,
     featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     recentEmojis: GetRecentEmojis = GetRecentEmojis { Result.success(persistentListOf()) },
+    timelineProtectionPresenter: Presenter<TimelineProtectionState> = Presenter { aTimelineProtectionState() },
 ): ActionListPresenter {
     val preferencesStore = InMemoryAppPreferencesStore(isDeveloperModeEnabled = isDeveloperModeEnabled)
     return DefaultActionListPresenter(
@@ -1623,5 +1630,6 @@ private fun createActionListPresenter(
         timelineMode = timelineMode,
         featureFlagService = featureFlagService,
         getRecentEmojis = recentEmojis,
+        timelineProtectionPresenter = timelineProtectionPresenter,
     )
 }

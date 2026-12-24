@@ -9,15 +9,18 @@ package io.element.android.features.messages.impl.telement.timeline
 
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.common.truth.Truth.assertThat
 import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
@@ -52,6 +55,7 @@ import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -86,6 +90,20 @@ class HiddenMediaTest : RobolectricTest() {
         setTimeline(aTimelineItemEvent(isMine = true, content = aPicture()).copy(eventId = null))
         assertShowButtons(0)
         assertThat(requestedMedia.urls).contains(A_PICTURE)
+    }
+
+    @Test
+    fun `the user's own picture that was hidden stays closed, also with a tap beside Show`() = runAndroidComposeUiTest<ComponentActivity> {
+        setTimeline(
+            event = aTimelineItemEvent(eventId = AN_EVENT_ID, isMine = true, content = aPicture()),
+            mediaVisibility = MediaVisibility(showsByDefault = true, messageChoices = persistentMapOf(AN_EVENT_ID to false)),
+            onContentClick = { error("Opened") },
+        )
+        assertShowButtons(1)
+        assertThat(requestedMedia.urls).isEmpty()
+
+        onNodeWithText(checkNotNull(activity).getString(CommonStrings.action_show)).performTouchInput { click(topCenter - Offset(0f, 40f)) }
+        events.assertEmpty()
     }
 
     @Test
@@ -221,6 +239,7 @@ class HiddenMediaTest : RobolectricTest() {
 
     private fun AndroidComposeUiTest<ComponentActivity>.setTimeline(
         event: TimelineItem.Event,
+        mediaVisibility: MediaVisibility = MediaVisibility(showsByDefault = false),
         onContentClick: (TimelineItem.Event) -> Unit = {},
     ) {
         setSafeContent(clearAndroidUiDispatcher = true) {
@@ -230,7 +249,7 @@ class HiddenMediaTest : RobolectricTest() {
                     timelineRoomInfo = aTimelineRoomInfo(currentUserId = A_USER_ID),
                 ),
                 timelineProtectionState = aTimelineProtectionState(
-                    mediaVisibility = MediaVisibility(showsByDefault = false),
+                    mediaVisibility = mediaVisibility,
                     eventSink = events,
                 ),
                 onUserDataClick = {},
