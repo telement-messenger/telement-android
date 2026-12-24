@@ -39,6 +39,7 @@ import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -145,6 +146,7 @@ class MessageComposerPresenter(
     emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
+    private val timelineProtectionPresenter: Presenter<TimelineProtectionState>,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
     interface Factory {
@@ -427,10 +429,12 @@ class MessageComposerPresenter(
             }
         }
 
+        val timelineProtectionState = timelineProtectionPresenter.present()
+
         return MessageComposerState(
             textEditorState = textEditorState,
             isFullScreen = isFullScreen.value,
-            mode = messageComposerContext.composerMode,
+            mode = messageComposerContext.composerMode.withMediaShownAsInTimeline(timelineProtectionState),
             isInThreadTimeline = isInThread,
             showAttachmentSourcePicker = showAttachmentSourcePicker,
             emojiPickerState = emojiPickerState,
@@ -754,19 +758,24 @@ class MessageComposerPresenter(
             is ComposerDraftType.Reply -> {
                 messageComposerContext.composerMode = MessageComposerMode.Reply(
                     replyToDetails = InReplyToDetails.Loading(draftType.eventId),
-                    // I guess it's fine to always render the image when restoring a draft
-                    hideImage = false
+                    // present() decides, also while the draft stays open (TL-MED-009)
+                    hideImage = true
                 )
                 timelineController.invokeOnCurrentTimeline {
                     val replyToDetails = loadReplyDetails(draftType.eventId).map(permalinkParser)
                     messageComposerContext.composerMode = MessageComposerMode.Reply(
                         replyToDetails = replyToDetails,
-                        // I guess it's fine to always render the image when restoring a draft
-                        hideImage = false
+                        hideImage = true
                     )
                 }
             }
         }
+    }
+
+    private fun MessageComposerMode.withMediaShownAsInTimeline(timelineProtectionState: TimelineProtectionState): MessageComposerMode {
+        if (this !is MessageComposerMode.Reply) return this
+        val isMine = (replyToDetails as? InReplyToDetails.Ready)?.senderId == room.sessionId
+        return copy(hideImage = timelineProtectionState.hideMediaContent(eventId, isMine = isMine))
     }
 
     private fun createDraftFromState(

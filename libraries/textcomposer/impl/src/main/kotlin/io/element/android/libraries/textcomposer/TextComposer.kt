@@ -422,7 +422,9 @@ fun TextComposer(
         )
     }
 
-    SoftKeyboardEffect(composerMode, onRequestFocus) {
+    // Telement: showing or hiding the quoted picture doesn't open the keyboard (TL-MED-009)
+    val keyboardKey = if (composerMode is MessageComposerMode.Reply) composerMode.copy(hideImage = false) else composerMode
+    SoftKeyboardEffect(keyboardKey, onRequestFocus) {
         it is MessageComposerMode.Special
     }
 

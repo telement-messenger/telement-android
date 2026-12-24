@@ -11,6 +11,7 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import android.net.Uri
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.core.text.buildSpannedString
 import androidx.core.text.inSpans
@@ -29,10 +30,14 @@ import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.features.messages.impl.timeline.protection.ProtectionState
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
 import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.emoji.api.picker.EmojiPickerPresenter
 import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
@@ -43,6 +48,7 @@ import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
@@ -65,6 +71,7 @@ import io.element.android.libraries.matrix.test.A_CAPTION
 import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_REPLY
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.A_TRANSACTION_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -80,6 +87,8 @@ import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.aRoomMember
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
+import io.element.android.libraries.matrix.test.timeline.aMessageContent
+import io.element.android.libraries.matrix.test.timeline.aProfileDetails
 import io.element.android.libraries.matrix.ui.media.contentvalidation.InMemoryEventContentValidationCache
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.mediapickers.api.PickerProvider
@@ -113,6 +122,7 @@ import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.awaitLastSequentialItem
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -124,8 +134,11 @@ import io.element.android.tests.testutils.waitForPredicate
 import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -1601,6 +1614,56 @@ class MessageComposerPresenterTest : RobolectricTest() {
         }
     }
 
+    // The quote above the composer hides what the chat hides, also when a draft brings it back (TL-MED-009)
+    @Test
+    fun `present - the media of a restored reply show only when they show in the timeline`() = runTest {
+        val protectionState = MutableStateFlow<ProtectionState>(ProtectionState.RenderOnly(persistentSetOf()))
+        createPresenterWithReplyDraft(quotedSender = A_USER_ID_2, protectionState = protectionState).test {
+            awaitRestoredReply(hideImage = true)
+
+            protectionState.value = ProtectionState.RenderOnly(persistentSetOf(AN_EVENT_ID))
+            awaitRestoredReply(hideImage = false)
+
+            protectionState.value = ProtectionState.RenderOnly(persistentSetOf())
+            awaitRestoredReply(hideImage = true)
+
+            protectionState.value = ProtectionState.RenderAll
+            awaitRestoredReply(hideImage = false)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the media of a restored reply to the user's own message show`() = runTest {
+        val protectionState = MutableStateFlow<ProtectionState>(ProtectionState.RenderOnly(persistentSetOf()))
+        createPresenterWithReplyDraft(quotedSender = A_SESSION_ID, protectionState = protectionState).test {
+            awaitRestoredReply(hideImage = false)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun TestScope.createPresenterWithReplyDraft(quotedSender: UserId, protectionState: StateFlow<ProtectionState>) = createPresenter(
+        room = FakeJoinedRoom(
+            liveTimeline = FakeTimeline().apply {
+                loadReplyDetailsLambda = { eventId ->
+                    InReplyTo.Ready(eventId, aMessageContent(), quotedSender, aProfileDetails())
+                }
+            },
+            typingNoticeResult = { Result.success(Unit) },
+        ),
+        draftService = FakeComposerDraftService().apply {
+            loadDraftLambda = { _, _, _ -> ComposerDraft(plainText = A_MESSAGE, htmlText = null, draftType = ComposerDraftType.Reply(AN_EVENT_ID)) }
+        },
+        timelineProtectionPresenter = Presenter { aTimelineProtectionState(protectionState.collectAsState().value) },
+    )
+
+    private suspend fun ReceiveTurbine<MessageComposerState>.awaitRestoredReply(hideImage: Boolean) {
+        consumeItemsUntilPredicate {
+            val mode = it.mode
+            mode is MessageComposerMode.Reply && mode.replyToDetails is InReplyToDetails.Ready && mode.hideImage == hideImage
+        }
+    }
+
     @Test
     fun `present - when save draft event is invoked and composer is empty then service is called with null draft`() = runTest {
         val saveDraftLambda = lambdaRecorder<RoomId, ThreadId?, ComposerDraft?, Boolean, Unit> { _, _, _, _ -> }
@@ -1736,6 +1799,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         slashCommandService: SlashCommandService = FakeSlashCommandService(),
         emojiPickerPresenter: EmojiPickerPresenter = fakeEmojiPickerPresenter(),
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { Result.success(Unit) },
+        timelineProtectionPresenter: Presenter<TimelineProtectionState> = Presenter { aTimelineProtectionState() },
     ) = MessageComposerPresenter(
         navigator = navigator,
         sessionCoroutineScope = this,
@@ -1785,6 +1849,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(emojiPickerPresenter),
         getRecentEmojis = EmptyGetRecentEmojis,
         addRecentEmoji = addRecentEmoji,
+        timelineProtectionPresenter = timelineProtectionPresenter,
     ).apply {
         isTesting = true
         showTextFormatting = isRichTextEditorEnabled
