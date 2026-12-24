@@ -7,12 +7,19 @@
 
 package dev.hloth.telement.libraries.accountdata.api
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 
 /** The account data that the user's apps share, for the types the Rust SDK doesn't know (TL-DAT-011, TL-DAT-013). */
 interface GlobalAccountData {
     /** The content of a [type] as of the last sync. Null when there is none. */
     suspend fun read(type: String): Result<JsonObject?>
+
+    /**
+     * The content of a [type] while the app is in the foreground, read again and again, whether it has changed or not. A change shows at
+     * once when it is made here, and within half a minute when it is made elsewhere.
+     */
+    fun observe(type: String): Flow<JsonObject?>
 
     /**
      * Changes the content of a [type], which other apps change too. The [change] gets what the homeserver has at that moment, empty

@@ -37,6 +37,7 @@ import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPer
 import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPermissionDialog
 import io.element.android.libraries.push.api.PushService
 import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.push.api.telement.SharedNotificationSwitch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -54,6 +55,7 @@ class LoggedInPresenter(
     private val networkMonitor: NetworkMonitor,
     private val localNetworkPermissionAdvisor: LocalNetworkPermissionAdvisor,
     permissionsPresenterFactory: PermissionsPresenter.Factory,
+    private val sharedNotificationSwitch: SharedNotificationSwitch, // Telement: other devices show and set it too (TL-NTF-001)
 ) : Presenter<LoggedInState> {
     private val localNetworkPermissionsPresenter: PermissionsPresenter =
         permissionsPresenterFactory.create(Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -66,6 +68,7 @@ class LoggedInPresenter(
         }.collectAsState(initial = false)
         val pusherRegistrationState = remember<MutableState<AsyncData<Unit>>> { mutableStateOf(AsyncData.Uninitialized) }
         LaunchedEffect(Unit) { preloadAccountManagementUrl() }
+        LaunchedEffect(Unit) { sharedNotificationSwitch.follow() }
         LaunchedEffect(Unit) {
             sessionVerificationService.sessionVerifiedStatus
                 .onEach { sessionVerifiedStatus ->

@@ -47,7 +47,11 @@ import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -362,7 +366,7 @@ class DefaultPushServiceTest {
     @Test
     fun `ensurePusher - nothing is registered while notifications are off on this device`() = runTest {
         val pushService = createDefaultPushService(
-            userPushStoreFactory = aFactoryOf(FakeUserPushStore().apply { setNotificationEnabledForDevice(false) }),
+            userPushStoreFactory = aFactoryOf(FakeUserPushStore().apply { updateNotificationSwitch { it.copy(isOnHere = false) } }),
             pushProviders = setOf(
                 FakePushProvider(
                     name = "aFakePushProvider",
@@ -382,7 +386,7 @@ class DefaultPushServiceTest {
         for (unregisterResult in listOf(Result.success(Unit), Result.failure(AN_EXCEPTION))) {
             val unregisterLambda = lambdaRecorder<MatrixClient, Result<Unit>> { unregisterResult }
             val userPushStore = FakeUserPushStore().apply {
-                setNotificationEnabledForDevice(false)
+                updateNotificationSwitch { it.copy(isOnHere = false) }
                 setCurrentRegisteredPushKey("aPushKey")
             }
             val pushService = createDefaultPushService(
@@ -735,6 +739,75 @@ class DefaultPushServiceTest {
         val result = pushService.ensurePusherIsRegistered(aClientWithVerifiedSession())
         assertThat(result.exceptionOrNull()).isInstanceOf(PusherRegistrationFailure.NoDistributorsAvailable::class.java)
         assertThat(userPushStore.getPushProviderName()).isEqualTo("UnifiedPush")
+    }
+
+    // Telement: a pusher that couldn't be registered gets another try, but never next to one that is under way (TL-NTF-016)
+    @Test
+    fun `retryFailedRegistration - only after a failure and until it succeeds`() = runTest {
+        var result = Result.success(Unit)
+        val registerWithResult = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> result }
+        val pushService = createDefaultPushService(pushProviders = setOf(FakePushProvider(registerWithResult = registerWithResult)))
+        val client = aClientWithVerifiedSession()
+        pushService.ensurePusherIsRegistered(client)
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isCalledOnce()
+
+        result = Result.failure(AN_EXCEPTION)
+        pushService.ensurePusherIsRegistered(client)
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isCalledExactly(3)
+
+        result = Result.success(Unit)
+        pushService.retryFailedRegistration(client)
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isCalledExactly(4)
+    }
+
+    @Test
+    fun `retryFailedRegistration - once there is a push app`() = runTest {
+        var distributors = emptyList<Distributor>()
+        val registerWithResult = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val pushProvider = object : PushProvider by FakePushProvider(registerWithResult = registerWithResult) {
+            override fun getDistributors() = distributors
+        }
+        val pushService = createDefaultPushService(pushProviders = setOf(pushProvider))
+        val client = aClientWithVerifiedSession()
+        assertThat(pushService.ensurePusherIsRegistered(client).isFailure).isTrue()
+
+        distributors = listOf(Distributor("aValue", "aName"))
+        pushService.retryFailedRegistration(client)
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isCalledOnce()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `retryFailedRegistration - not while the user's choice is being set up, but after it failed`() = runTest {
+        val unregisterAnswers = Channel<Result<Unit>>()
+        val registerWithResult = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.failure(AN_EXCEPTION) }
+        val current = object : PushProvider by FakePushProvider(name = "current", registerWithResult = registerWithResult) {
+            override suspend fun unregister(matrixClient: MatrixClient) = unregisterAnswers.receive()
+        }
+        val chosen = FakePushProvider(name = "chosen")
+        val userPushStore = FakeUserPushStore().apply { setPushProviderName(current.name) }
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(current, chosen),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = current.name),
+            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
+        )
+        val client = aClientWithVerifiedSession()
+        pushService.ensurePusherIsRegistered(client)
+        registerWithResult.assertions().isCalledOnce()
+
+        launch { pushService.registerWith(client, chosen, Distributor("aValue", "aName")) }
+        runCurrent()
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isCalledOnce()
+
+        unregisterAnswers.send(Result.failure(AN_EXCEPTION))
+        runCurrent()
+        pushService.retryFailedRegistration(client)
+        registerWithResult.assertions().isCalledExactly(2)
     }
 
     private fun aUnifiedPushProviderWithoutDistributor() = FakePushProvider(

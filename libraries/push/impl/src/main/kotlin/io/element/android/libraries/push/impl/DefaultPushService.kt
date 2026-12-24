@@ -33,7 +33,10 @@ import io.element.android.libraries.sessionstorage.api.observer.SessionListener
 import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 
 @ContributesBinding(AppScope::class, binding = binding<PushService>())
 @SingleIn(AppScope::class)
@@ -48,6 +51,12 @@ class DefaultPushService(
     private val mutableBatteryOptimizationStore: MutableBatteryOptimizationStore,
     private val serviceUnregisteredHandler: ServiceUnregisteredHandler,
 ) : PushService, SessionListener {
+    // Telement: two registrations at once break each other off, as UnifiedPush starts anew while it has no endpoint (TL-NTF-016)
+    private val pusherLock = Mutex()
+
+    /** Their last registration failed, and no other one is under way. */
+    private val sessionsWithoutPusher = ConcurrentHashMap.newKeySet<SessionId>()
+
     init {
         observeSessions()
     }
@@ -63,6 +72,12 @@ class DefaultPushService(
     }
 
     override suspend fun registerWith(
+        matrixClient: MatrixClient,
+        pushProvider: PushProvider,
+        distributor: Distributor,
+    ): Result<Unit> = rememberFailure(matrixClient.sessionId) { replaceProvider(matrixClient, pushProvider, distributor) }
+
+    private suspend fun replaceProvider(
         matrixClient: MatrixClient,
         pushProvider: PushProvider,
         distributor: Distributor,
@@ -88,7 +103,22 @@ class DefaultPushService(
         return pushProvider.registerWith(matrixClient, distributor)
     }
 
-    override suspend fun ensurePusherIsRegistered(matrixClient: MatrixClient): Result<Unit> {
+    private inline fun rememberFailure(sessionId: SessionId, register: () -> Result<Unit>): Result<Unit> {
+        sessionsWithoutPusher -= sessionId
+        return register().onFailure { sessionsWithoutPusher += sessionId }
+    }
+
+    override suspend fun retryFailedRegistration(matrixClient: MatrixClient) {
+        if (matrixClient.sessionId in sessionsWithoutPusher) {
+            ensurePusherIsRegistered(matrixClient)
+        }
+    }
+
+    override suspend fun ensurePusherIsRegistered(matrixClient: MatrixClient): Result<Unit> = pusherLock.withLock {
+        rememberFailure(matrixClient.sessionId) { ensurePusher(matrixClient) }
+    }
+
+    private suspend fun ensurePusher(matrixClient: MatrixClient): Result<Unit> {
         val userPushStore = userPushStoreFactory.getOrCreate(matrixClient.sessionId)
         if (!userPushStore.getNotificationEnabledForDevice().first()) {
             Timber.d("Notifications are off on this device, keep its pusher off")

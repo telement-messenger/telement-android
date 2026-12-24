@@ -8,6 +8,7 @@
 package io.element.android.libraries.push.impl.notifications
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.wire.LocalNotificationSettings
 import io.element.android.features.call.api.CallData
 import io.element.android.features.call.test.FakeElementCallEntryPoint
 import io.element.android.libraries.matrix.api.core.EventId
@@ -37,20 +38,29 @@ import io.element.android.libraries.push.impl.push.FakeMutableBatteryOptimizatio
 import io.element.android.libraries.push.impl.push.FakeOnNotifiableEventReceived
 import io.element.android.libraries.push.impl.push.FakeOnRedactedEventReceived
 import io.element.android.libraries.push.impl.telement.DeviceSilence
+import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
+import io.element.android.services.toolbox.test.systemclock.A_FAKE_TIMESTAMP
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.any
+import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+private const val SILENCED = """{"is_silenced": true}"""
+private const val NOT_SILENCED = """{"is_silenced": false}"""
+private val DEVICE_SETTINGS_TYPE = LocalNotificationSettings.accountDataType(A_DEVICE_ID.value)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultNotificationResultProcessorTest {
@@ -375,8 +385,6 @@ class DefaultNotificationResultProcessorTest {
             .isEqualTo("silencedCallChannel" to false)
         assertThat(ringOfIncomingCall(areNotificationsEnabled = false, deviceSettings = null))
             .isEqualTo("silencedCallChannel" to false)
-        assertThat(ringOfIncomingCall(areNotificationsEnabled = false, deviceSettings = """{"is_silenced": false}"""))
-            .isEqualTo("silencedCallChannel" to false)
     }
 
     @Test
@@ -400,6 +408,9 @@ class DefaultNotificationResultProcessorTest {
         for (deviceSettings in listOf(null, """{"is_silenced": false}""", """{"is_silenced": "true"}""", "not JSON")) {
             assertThat(ringOfIncomingCall(areNotificationsEnabled = true, deviceSettings = deviceSettings)).isEqualTo("callChannel ring=true" to true)
         }
+        // Turned off here once, and on again by another session
+        assertThat(ringOfIncomingCall(areNotificationsEnabled = false, deviceSettings = """{"is_silenced": false}"""))
+            .isEqualTo("callChannel ring=true" to true)
     }
 
     @Test
@@ -436,6 +447,86 @@ class DefaultNotificationResultProcessorTest {
         }
     }
 
+    @Test
+    fun `a silence that ended elsewhere while the app was closed doesn't swallow a message`() = runTest {
+        val matrixClientProvider = aMatrixClientProvider(SILENCED) { Result.success(NOT_SILENCED) }
+
+        assertThat(notifiesOfMessage(matrixClientProvider = matrixClientProvider)).isTrue()
+    }
+
+    @Test
+    fun `a device stays silenced when the homeserver says so or nothing else`() = runTest {
+        val answers = listOf<suspend () -> Result<String?>>(
+            { Result.success(SILENCED) },
+            { Result.success(null) },
+            { Result.failure(IllegalStateException("Offline")) },
+            { awaitCancellation() },
+        )
+        for (answer in answers) {
+            assertThat(notifiesOfMessage(matrixClientProvider = aMatrixClientProvider(SILENCED, answer))).isFalse()
+        }
+    }
+
+    @Test
+    fun `a device that isn't silenced doesn't ask the homeserver`() = runTest {
+        val matrixClientProvider = aMatrixClientProvider(NOT_SILENCED) { lambdaError() }
+
+        assertThat(notifiesOfMessage(matrixClientProvider = matrixClientProvider)).isTrue()
+    }
+
+    @Test
+    fun `after the user turned notifications on here, an older silence doesn't count`() = runTest {
+        val userPushStore = FakeUserPushStore().apply {
+            updateNotificationSwitch { NotificationSwitch(isOnHere = false).tapped(isOn = true, A_FAKE_TIMESTAMP) }
+        }
+
+        assertThat(notifiesOfMessage(userPushStore, aMatrixClientProvider(SILENCED))).isTrue()
+    }
+
+    @Test
+    fun `after the homeserver got that, a newer silence counts`() = runTest {
+        val on = NotificationSwitch(isOnHere = true, lastTap = NotificationSwitch.Tap(A_FAKE_TIMESTAMP, isTold = true))
+        val answers = mapOf<Result<String?>, Boolean>(
+            Result.success(SILENCED) to false,
+            Result.success(NOT_SILENCED) to true,
+            Result.failure<String?>(IllegalStateException("Offline")) to true,
+        )
+        for ((answer, notifies) in answers) {
+            // The app was closed before the sync brought the tap
+            val userPushStore = FakeUserPushStore().apply { updateNotificationSwitch { on } }
+            assertThat(notifiesOfMessage(userPushStore, aMatrixClientProvider(SILENCED) { answer })).isEqualTo(notifies)
+        }
+    }
+
+    @Test
+    fun `a message ends a tap that has come back with the sync, so that the next silence counts`() = runTest {
+        val userPushStore = FakeUserPushStore().apply {
+            updateNotificationSwitch { NotificationSwitch(isOnHere = true, lastTap = NotificationSwitch.Tap(A_FAKE_TIMESTAMP, isTold = true)) }
+        }
+
+        assertThat(notifiesOfMessage(userPushStore, aMatrixClientProvider(NOT_SILENCED) { lambdaError() })).isTrue()
+        assertThat(notifiesOfMessage(userPushStore, aMatrixClientProvider(SILENCED))).isFalse()
+    }
+
+    private suspend fun TestScope.notifiesOfMessage(
+        userPushStore: FakeUserPushStore = FakeUserPushStore(),
+        matrixClientProvider: FakeMatrixClientProvider,
+    ): Boolean {
+        val shown = mutableListOf<NotifiableEvent>()
+        val processor = createDefaultNotificationResultProcessor(
+            pushHistoryService = FakePushHistoryService(onPushReceivedResult = { _, _, _, _, _, _, _ -> }),
+            onNotifiableEventsReceived = { shown += it },
+            userPushStore = userPushStore,
+            matrixClientProvider = matrixClientProvider,
+        )
+        runningProcessor(processor) {
+            emit(mapOf(aPushRequest() to Result.success(ResolvedPushEvent.Event(aNotifiableMessageEvent()))))
+            // Longer than it waits for the homeserver
+            advanceTimeBy(5.seconds)
+        }
+        return shown.isNotEmpty()
+    }
+
     /** The notification channel of an incoming call and whether it rings. */
     private suspend fun TestScope.ringOfIncomingCall(areNotificationsEnabled: Boolean, deviceSettings: String?): Pair<String, Boolean> {
         var channelId: String? = null
@@ -459,17 +550,25 @@ class DefaultNotificationResultProcessorTest {
     }
 
     private suspend fun aUserPushStore(areNotificationsEnabled: Boolean) = FakeUserPushStore().apply {
-        setNotificationEnabledForDevice(areNotificationsEnabled)
+        updateNotificationSwitch { it.copy(isOnHere = areNotificationsEnabled) }
     }
 
-    private fun aMatrixClientProvider(deviceSettings: String?) = FakeMatrixClientProvider(
+    /** With the settings as they were synced, and as the homeserver has them now. */
+    private fun aMatrixClientProvider(
+        deviceSettings: String?,
+        fetchDeviceSettings: suspend () -> Result<String?> = { Result.success(deviceSettings) },
+    ) = FakeMatrixClientProvider(
         getClient = {
             Result.success(
                 FakeMatrixClient(
                     getAccountDataLambda = { eventType ->
-                        assertThat(eventType).isEqualTo("org.matrix.msc3890.local_notification_settings.$A_DEVICE_ID")
+                        assertThat(eventType).isEqualTo(DEVICE_SETTINGS_TYPE)
                         Result.success(deviceSettings)
-                    }
+                    },
+                    fetchAccountDataLambda = { eventType ->
+                        assertThat(eventType).isEqualTo(DEVICE_SETTINGS_TYPE)
+                        fetchDeviceSettings()
+                    },
                 )
             )
         }

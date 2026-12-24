@@ -21,6 +21,8 @@ import io.element.android.libraries.core.bool.orTrue
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.preferences.api.store.PreferenceDataStoreFactory
 import io.element.android.libraries.pushstore.api.UserPushStore
+import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
+import io.element.android.libraries.pushstore.impl.telement.NotificationTapPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -55,6 +57,7 @@ class UserPushStoreDataStore(
     private val pushProviderName = stringPreferencesKey("pushProviderName")
     private val currentPushKey = stringPreferencesKey("currentPushKey")
     private val notificationEnabled = booleanPreferencesKey("notificationEnabled")
+    private val notificationTap = NotificationTapPreferences() // Telement: the user's last tap on the switch (TL-NTF-001)
     private val ignoreRegistrationError = booleanPreferencesKey("ignoreRegistrationError")
     override suspend fun getPushProviderName(): String? {
         return store.data.first()[pushProviderName]
@@ -84,11 +87,22 @@ class UserPushStoreDataStore(
         return store.data.map { it[notificationEnabled].orTrue() }
     }
 
-    override suspend fun setNotificationEnabledForDevice(enabled: Boolean) {
+    override fun getNotificationSwitch(): Flow<NotificationSwitch> {
+        return store.data.map { readNotificationSwitch(it) }
+    }
+
+    override suspend fun updateNotificationSwitch(change: (NotificationSwitch) -> NotificationSwitch) {
         store.edit {
-            it[notificationEnabled] = enabled
+            val changed = change(readNotificationSwitch(it))
+            it[notificationEnabled] = changed.isOnHere
+            notificationTap.write(it, changed.lastTap)
         }
     }
+
+    private fun readNotificationSwitch(preferences: Preferences) = NotificationSwitch(
+        isOnHere = preferences[notificationEnabled].orTrue(),
+        lastTap = notificationTap.read(preferences),
+    )
 
     override fun useCompleteNotificationFormat(): Boolean {
         return true

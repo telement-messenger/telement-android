@@ -9,13 +9,16 @@
 
 package dev.hloth.telement.libraries.accountdata.impl
 
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -32,6 +35,7 @@ private const val A_TYPE = "org.example.custom"
 
 class DefaultGlobalAccountDataTest {
     private val changes = AccountDataChanges()
+    private val appForegroundStateService = FakeAppForegroundStateService()
 
     @Test
     fun `read gives what was synced`() = runTest {
@@ -169,9 +173,56 @@ class DefaultGlobalAccountDataTest {
         assertThat(server.written).containsExactly("""{"count":2}""")
     }
 
+    @Test
+    fun `observe gives a change made elsewhere within half a minute`() = runTest {
+        val server = Server(synced = """{"count": 1}""")
+
+        createAccountData(server).observe(A_TYPE).distinctUntilChanged().test {
+            assertThat(awaitItem().toString()).isEqualTo("""{"count":1}""")
+            advanceTimeBy(31_000)
+            expectNoEvents()
+
+            server.synced = """{"count": 2}"""
+            advanceTimeBy(30_000)
+            assertThat(awaitItem().toString()).isEqualTo("""{"count":2}""")
+        }
+    }
+
+    @Test
+    fun `observe reads only in the foreground, and at once when the app comes back to it`() = runTest {
+        val server = Server(synced = """{"count": 1}""")
+
+        createAccountData(server).observe(A_TYPE).test {
+            awaitItem()
+            appForegroundStateService.givenIsInForeground(false)
+            server.synced = """{"count": 2}"""
+            advanceTimeBy(300_000)
+            expectNoEvents()
+
+            appForegroundStateService.givenIsInForeground(true)
+            runCurrent()
+            assertThat(awaitItem().toString()).isEqualTo("""{"count":2}""")
+        }
+    }
+
+    @Test
+    fun `observe gives a change made here at once, whichever graph it is from, not the older content in the store`() = runTest {
+        val server = Server(synced = """{"count": 1}""", current = """{"count": 1}""")
+        val before = createAccountData(server)
+
+        createAccountData(server).observe(A_TYPE).distinctUntilChanged().test {
+            awaitItem()
+            advanceTimeBy(29_000)
+            before.update(A_TYPE) { it.counted() }
+            assertThat(awaitItem().toString()).isEqualTo("""{"count":2}""")
+            advanceTimeBy(29_000)
+            expectNoEvents()
+        }
+    }
+
     /** What the homeserver has of the type, and what the sync has brought of it. */
     private class Server(
-        val synced: String? = null,
+        var synced: String? = null,
         var current: String? = null,
         val fetchFailure: Throwable? = null,
         var writeFailure: Throwable? = null,
@@ -200,6 +251,7 @@ class DefaultGlobalAccountDataTest {
         ),
         sessionCoroutineScope = backgroundScope,
         changes = changes,
+        appForegroundStateService = appForegroundStateService,
     )
 
     private fun JsonObject.with(key: String, value: Any) = JsonObject(this + (key to Json.parseToJsonElement("$value")))

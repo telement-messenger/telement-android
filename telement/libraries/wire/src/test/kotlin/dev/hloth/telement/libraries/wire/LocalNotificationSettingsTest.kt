@@ -25,4 +25,20 @@ class LocalNotificationSettingsTest {
         assertThat(LocalNotificationSettings.isSilenced("[]")).isFalse()
         assertThat(LocalNotificationSettings.isSilenced("not JSON")).isFalse()
     }
+
+    @Test
+    fun `silencing keeps what else is there`() {
+        val content = checkNotNull(parseJsonObject("""{"is_silenced":false,"other":[1]}"""))
+
+        val silenced = LocalNotificationSettings.withSilenced(content, true)
+
+        assertThat(silenced.toString()).isEqualTo("""{"is_silenced":true,"other":[1]}""")
+        assertThat(LocalNotificationSettings.isSilenced(silenced)).isTrue()
+    }
+
+    @Test
+    fun `settings are written once they say anything about silence`() {
+        assertThat(LocalNotificationSettings.areWritten(checkNotNull(parseJsonObject("""{"is_silenced": false}""")))).isTrue()
+        assertThat(LocalNotificationSettings.areWritten(checkNotNull(parseJsonObject("""{"other": 1}""")))).isFalse()
+    }
 }

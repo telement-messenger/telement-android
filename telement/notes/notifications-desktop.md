@@ -21,9 +21,10 @@ Priority: P1
   time, unread notifications or mentions in the room keep its messages, as a bridge can deliver old ones late. An
   invite's notification closes when the room is joined; any other membership may be from before the invite, unless this
   device has synced since it was shown.
-- Android decides in one place whether the device is silenced (`DeviceSilence`): MSC3890's account data, by which
-  another session silences it, or its own switch. With its own switch off the pusher is removed (TL-NTF-016), so that
-  part only covers a push that was already on its way, or a pusher that couldn't be removed.
+- Android decides in one place whether the device is silenced (`DeviceSilence`): MSC3890's account data, which another
+  session or its own switch has written last. Turned off by its own switch it has no pusher (TL-NTF-016), so that part
+  only covers a push that was already on its way, or a pusher that couldn't be removed. Silenced by another session it
+  keeps the pusher, and asks the homeserver whether the silence still holds before it drops a message.
   `NotificationResultProcessor` drops all but incoming calls, and a missed call leaves a silent notification
   (`DefaultOnMissedCallNotificationHandler`), where Desktop shows nothing. Element X's channel for calls that don't ring
   vibrates and makes the default sound, so these calls have their own (`getChannelForSilencedCall`), of high importance,
@@ -31,6 +32,12 @@ Priority: P1
   `RingingCallNotificationCreator` leaves out the sound. `setSilent` isn't used, as it also stops the system from
   popping up the notification. When the room's call state takes more than 3 seconds to sync, Element X shows a message,
   "Incoming call", instead of the call; a silenced device shows it silently.
+- Android: `is_silenced` is the one truth of the notification switch, but the synced copy can be older than the last tap
+  on the phone. So a tap is kept with the switch (`NotificationSwitch`, in the push store) and counts until the
+  homeserver has it and the synced copy has caught up. The copy alone never ends it, not even when it agrees: it can be
+  from before an "off" that the "on" undid, and the phone would stay silent. For the same reason a tap is always
+  written, also when the homeserver already seems to have it. `SharedNotificationSwitch` tells a tap when the sync has
+  started again, and turns the switch and the pusher on when another session did.
 - Android: a chat's threads share its notification, so each message in it carries its thread's ID
   (`DefaultNotificationCreator.MESSAGE_THREAD_ID`). `ShownMessages` takes out the ones that were read or deleted, and
   `ChatNotificationTarget` sets again what a tap, a reply and Mark as read act on. Notifications are read from the

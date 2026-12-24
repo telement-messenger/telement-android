@@ -7,6 +7,7 @@
  */
 
 package io.element.android.libraries.pushstore.api
+import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -32,10 +33,10 @@ interface UserPushStore {
     /** Whether the user has enabled notifications on this device. */
     fun getNotificationEnabledForDevice(): Flow<Boolean>
 
-    /**
-     * @param enabled true to enable notifications on this device.
-     */
-    suspend fun setNotificationEnabledForDevice(enabled: Boolean)
+    // Telement: the switch, which other devices set too, with the user's last tap here (TL-NTF-001). The one above has only the switch.
+    fun getNotificationSwitch(): Flow<NotificationSwitch>
+
+    suspend fun updateNotificationSwitch(change: (NotificationSwitch) -> NotificationSwitch)
 
     /** Whether the user has asked not to be warned about pusher registration failures. */
     fun ignoreRegistrationError(): Flow<Boolean>

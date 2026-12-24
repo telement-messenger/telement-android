@@ -43,6 +43,7 @@ import io.element.android.libraries.push.api.notifications.SoundDisplayNameResol
 import io.element.android.libraries.push.api.notifications.sound.NotificationSoundCopier
 import io.element.android.libraries.push.api.notifications.sound.NotificationSoundCopier.CopyResult
 import io.element.android.libraries.push.api.notifications.sound.NotificationSoundCopier.SoundSlot
+import io.element.android.libraries.push.api.telement.SharedNotificationSwitch
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
@@ -79,6 +80,7 @@ class NotificationSettingsPresenter(
     private val sessionCoroutineScope: CoroutineScope,
     private val featureFlagService: FeatureFlagService,
     private val dispatchers: CoroutineDispatchers,
+    private val sharedNotificationSwitch: SharedNotificationSwitch,
 ) : Presenter<NotificationSettingsState> {
     // Serializes the pick → copy → persist → recreate pipeline per slot. The copier already locks
     // its `<slot>.tmp` file, but the persist+recreate window outside the copier is unprotected;
@@ -97,9 +99,7 @@ class NotificationSettingsPresenter(
         val changeNotificationSettingAction: MutableState<AsyncAction<Unit>> = remember { mutableStateOf(AsyncAction.Uninitialized) }
 
         val localCoroutineScope = rememberCoroutineScope()
-        val appNotificationsEnabled by remember {
-            userPushStore.getNotificationEnabledForDevice()
-        }.collectAsState(initial = false)
+        val appNotificationsEnabled by sharedNotificationSwitch.isOn.collectAsState(initial = false)
 
         val matrixSettings: MutableState<NotificationSettingsState.MatrixSettings> = remember {
             mutableStateOf(NotificationSettingsState.MatrixSettings.Uninitialized)
@@ -217,14 +217,16 @@ class NotificationSettingsPresenter(
         fun setNotificationsEnabled(enabled: Boolean) {
             if (enabled) {
                 registerPusher {
-                    userPushStore.setNotificationEnabledForDevice(true)
+                    sharedNotificationSwitch.set(true)
                     pushService.ensurePusherIsRegistered(matrixClient)
                 }
             } else {
                 val registration = ++lastRegistration
                 sessionCoroutineScope.launch {
-                    userPushStore.setNotificationEnabledForDevice(false)
+                    sharedNotificationSwitch.set(false)
                     pushService.getCurrentPushProvider(matrixClient.sessionId)?.unregister(matrixClient)
+                    // Turned on again meanwhile, which may have registered the pusher before this removed it
+                    if (userPushStore.getNotificationEnabledForDevice().first()) pushService.ensurePusherIsRegistered(matrixClient)
                     if (registration == lastRegistration) refreshPushProvider++
                 }
             }

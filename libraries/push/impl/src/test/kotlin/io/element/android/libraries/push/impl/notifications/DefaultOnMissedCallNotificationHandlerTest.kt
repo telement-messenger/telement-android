@@ -85,7 +85,10 @@ class DefaultOnMissedCallNotificationHandlerTest : RobolectricTest() {
     private fun aDeviceSilence(isSilenced: Boolean) = DeviceSilence(
         userPushStoreFactory = FakeUserPushStoreFactory(),
         matrixClientProvider = FakeMatrixClientProvider(
-            getClient = { Result.success(FakeMatrixClient(getAccountDataLambda = { Result.success("""{"is_silenced": $isSilenced}""") })) }
+            getClient = {
+                val settings = Result.success("""{"is_silenced": $isSilenced}""")
+                Result.success(FakeMatrixClient(getAccountDataLambda = { settings }, fetchAccountDataLambda = { settings }))
+            }
         ),
     )
 }

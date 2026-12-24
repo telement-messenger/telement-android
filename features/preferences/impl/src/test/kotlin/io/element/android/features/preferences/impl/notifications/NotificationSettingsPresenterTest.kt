@@ -33,12 +33,13 @@ import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.push.test.notifications.FakeNotificationSoundUpdater
 import io.element.android.libraries.push.test.notifications.FakeSoundDisplayNameResolver
 import io.element.android.libraries.push.test.notifications.sound.FakeNotificationSoundCopier
+import io.element.android.libraries.push.test.telement.FakeSharedNotificationSwitch
 import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
 import io.element.android.libraries.pushproviders.test.aSessionPushConfig
-import io.element.android.libraries.pushstore.api.UserPushStoreFactory
+import io.element.android.libraries.pushstore.api.UserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
@@ -51,12 +52,15 @@ import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.time.Duration.Companion.milliseconds
@@ -274,6 +278,33 @@ class NotificationSettingsPresenterTest {
             val states = consumeItemsUntilPredicate { it.currentPushDistributor.isSuccess() }
             assertThat(states.dropLast(1).all { it.currentPushDistributor.isLoading() }).isTrue()
             assertThat(states.all { it.changeNotificationSettingAction.isUninitialized() }).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `present - notifications turned on again while the pusher is being removed register it again`() = runTest {
+        val userPushStore = FakeUserPushStore()
+        val ensurePusherIsRegisteredResult = lambdaRecorder<Result<Unit>> { Result.success(Unit) }
+        val pushProvider = FakePushProvider(
+            unregisterWithResult = {
+                // The user, or another device, is quicker than the homeserver
+                backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { userPushStore.updateNotificationSwitch { it.copy(isOnHere = true) } }
+                Result.success(Unit)
+            },
+        )
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(
+                currentPushProvider = { pushProvider },
+                ensurePusherIsRegisteredResult = ensurePusherIsRegisteredResult,
+            ),
+            userPushStore = userPushStore,
+        )
+        presenter.test {
+            awaitLastSequentialItem().eventSink(NotificationSettingsEvent.SetNotificationsEnabled(false))
+            runCurrent()
+            ensurePusherIsRegisteredResult.assertions().isCalledOnce()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -524,14 +555,14 @@ class NotificationSettingsPresenterTest {
         isNotified: Boolean,
     ) = runTest {
         val notifiedUsers = mutableListOf<UserId>()
-        val userPushStore = FakeUserPushStore().apply { setNotificationEnabledForDevice(isNotificationEnabled) }
+        val userPushStore = FakeUserPushStore().apply { updateNotificationSwitch { it.copy(isOnHere = isNotificationEnabled) } }
         val presenter = createNotificationSettingsPresenter(
             pushService = createFakePushService(
                 config = config,
                 registerWithLambda = { _, _, _ -> Result.failure(AN_EXCEPTION) },
                 onServiceUnregisteredResult = { notifiedUsers.add(it) },
             ),
-            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
+            userPushStore = userPushStore,
         )
         presenter.test {
             awaitLastSequentialItem().eventSink(NotificationSettingsEvent.SetPushProvider(1))
@@ -1383,7 +1414,7 @@ class NotificationSettingsPresenterTest {
     private fun TestScope.createNotificationSettingsPresenter(
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
         pushService: PushService = FakePushService(),
-        userPushStoreFactory: UserPushStoreFactory = FakeUserPushStoreFactory(),
+        userPushStore: UserPushStore = FakeUserPushStore(),
         fullScreenIntentPermissionsStateLambda: () -> FullScreenIntentPermissionsState = { aFullScreenIntentPermissionsState() },
         appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
         notificationSoundUpdater: NotificationSoundUpdater = FakeNotificationSoundUpdater(),
@@ -1398,7 +1429,7 @@ class NotificationSettingsPresenterTest {
         val matrixClient = FakeMatrixClient(notificationSettingsService = notificationSettingsService)
         return NotificationSettingsPresenter(
             notificationSettingsService = notificationSettingsService,
-            userPushStoreFactory = userPushStoreFactory,
+            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
             matrixClient = matrixClient,
             pushService = pushService,
             systemNotificationsEnabledProvider = FakeSystemNotificationsEnabledProvider(),
@@ -1411,6 +1442,9 @@ class NotificationSettingsPresenterTest {
             sessionCoroutineScope = backgroundScope,
             featureFlagService = featureFlagService,
             dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+            sharedNotificationSwitch = FakeSharedNotificationSwitch(
+                setLambda = { isOn -> userPushStore.updateNotificationSwitch { it.copy(isOnHere = isOn) } },
+            ),
         )
     }
 }

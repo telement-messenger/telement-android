@@ -115,7 +115,7 @@ class DefaultPusherSubscriberTest {
     // Telement: turning notifications off keeps the pusher off (TL-NTF-016)
     @Test
     fun `test register pusher does nothing while notifications are off on this device`() = runTest {
-        val userPushStore = FakeUserPushStore().apply { setNotificationEnabledForDevice(false) }
+        val userPushStore = FakeUserPushStore().apply { updateNotificationSwitch { it.copy(isOnHere = false) } }
         val result = createDefaultPusherSubscriber(
             userPushStoreFactory = FakeUserPushStoreFactory(userPushStore = { userPushStore }),
         ).registerPusher(

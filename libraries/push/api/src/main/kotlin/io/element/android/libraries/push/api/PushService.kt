@@ -58,6 +58,9 @@ interface PushService {
         matrixClient: MatrixClient,
     ): Result<Unit>
 
+    // Telement: another try when the last registration of a pusher failed, as offline, and none is under way (TL-NTF-016)
+    suspend fun retryFailedRegistration(matrixClient: MatrixClient)
+
     /**
      * Store the given push provider as the current one, but do not register.
      * To be used when there is no distributor available.

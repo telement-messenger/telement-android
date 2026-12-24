@@ -9,14 +9,17 @@
 package io.element.android.libraries.pushstore.test.userpushstore
 
 import io.element.android.libraries.pushstore.api.UserPushStore
+import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 class FakeUserPushStore(
     private var pushProviderName: String? = null
 ) : UserPushStore {
     private var currentRegisteredPushKey: String? = null
-    private val notificationEnabledForDevice = MutableStateFlow(true)
+    private val notificationSwitch = MutableStateFlow(NotificationSwitch()) // Telement: with the user's last tap (TL-NTF-001)
     private val ignoreRegistrationError = MutableStateFlow(false)
     override suspend fun getPushProviderName(): String? {
         return pushProviderName
@@ -35,11 +38,15 @@ class FakeUserPushStore(
     }
 
     override fun getNotificationEnabledForDevice(): Flow<Boolean> {
-        return notificationEnabledForDevice
+        return notificationSwitch.map { it.isOnHere }
     }
 
-    override suspend fun setNotificationEnabledForDevice(enabled: Boolean) {
-        notificationEnabledForDevice.value = enabled
+    override fun getNotificationSwitch(): Flow<NotificationSwitch> {
+        return notificationSwitch
+    }
+
+    override suspend fun updateNotificationSwitch(change: (NotificationSwitch) -> NotificationSwitch) {
+        notificationSwitch.update(change)
     }
 
     override fun useCompleteNotificationFormat(): Boolean {

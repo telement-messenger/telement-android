@@ -11,7 +11,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.matrix.api.core.SessionId
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -23,6 +25,15 @@ import java.util.concurrent.ConcurrentHashMap
 class AccountDataChanges {
     private val locks = ConcurrentHashMap<Pair<SessionId, String>, Mutex>()
 
+    /** What the homeserver has after a change. */
+    val newestContents = MutableSharedFlow<NewestContent>(extraBufferCapacity = 16)
+
     /** Lets the changes of a type wait for one another. */
     fun lock(sessionId: SessionId, type: String): Mutex = locks.getOrPut(sessionId to type) { Mutex() }
+
+    data class NewestContent(
+        val sessionId: SessionId,
+        val type: String,
+        val content: JsonObject,
+    )
 }

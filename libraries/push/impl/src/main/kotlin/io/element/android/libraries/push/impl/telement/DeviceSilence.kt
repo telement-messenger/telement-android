@@ -8,6 +8,7 @@
 package io.element.android.libraries.push.impl.telement
 
 import dev.hloth.telement.libraries.wire.LocalNotificationSettings
+import dev.hloth.telement.libraries.wire.parseJsonObject
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -16,13 +17,17 @@ import io.element.android.libraries.push.impl.notifications.model.NotifiableMess
 import io.element.android.libraries.push.impl.notifications.model.NotifiableRingingCallEvent
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
+
+/** Longer than an answer usually takes. The pushes of all accounts wait for it. */
+private val ANSWER_TIME = 3.seconds
 
 /**
- * Whether this device is silent for an account: another session silenced it (MSC3890), or its own notification switch is
- * off. Nothing notifies then but an incoming call and a missed one, which show without sound or vibration (TL-NTF-001). With
- * its own switch off the device has no pusher (TL-NTF-016), so that is only for a push that was on its way or a pusher that
- * couldn't be removed.
+ * Whether this device is silent for an account: the user has turned its notifications off, here or on another device (MSC3890).
+ * Nothing notifies then but an incoming call and a missed one, which show without sound or vibration (TL-NTF-001). Turned off here
+ * the device has no pusher (TL-NTF-016), so that is only for a push that was on its way or a pusher that couldn't be removed.
  */
 @Inject
 class DeviceSilence(
@@ -30,13 +35,21 @@ class DeviceSilence(
     private val matrixClientProvider: MatrixClientProvider,
 ) {
     suspend fun isSilenced(sessionId: SessionId): Boolean {
-        val isEnabledHere = userPushStoreFactory.getOrCreate(sessionId).getNotificationEnabledForDevice().first()
-        if (!isEnabledHere) return true
-        val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return false
-        val settings = client.getAccountData(LocalNotificationSettings.accountDataType(client.deviceId.value))
+        val userPushStore = userPushStoreFactory.getOrCreate(sessionId)
+        val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return !userPushStore.getNotificationSwitch().first().isOnHere
+        val type = LocalNotificationSettings.accountDataType(client.deviceId.value)
+        val synced = client.getAccountData(type)
             .onFailure { Timber.w(it, "Failed to read whether this device is silenced") }
             .getOrNull()
-        return settings != null && LocalNotificationSettings.isSilenced(settings)
+            ?.let(::parseJsonObject)
+        // Nothing else ends a tap while the app is closed
+        userPushStore.updateNotificationSwitch { it.caughtUp(synced) }
+        val switch = userPushStore.getNotificationSwitch().first()
+        if (switch.isOn(synced) && switch.lastTap?.isTold != true) return false
+        // Another device may have changed it since the last sync or a told tap, and the next sync comes only after this push
+        val newest = withTimeoutOrNull(ANSWER_TIME) { client.fetchAccountData(type).getOrNull() }?.let(::parseJsonObject)
+        val isOn = if (newest == null) switch.isOn(synced) else switch.isOnNow(newest)
+        return !isOn
     }
 }
 

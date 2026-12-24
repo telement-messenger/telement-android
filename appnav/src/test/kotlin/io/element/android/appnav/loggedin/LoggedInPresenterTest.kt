@@ -32,7 +32,9 @@ import io.element.android.libraries.permissions.test.FakeLocalNetworkPermissionA
 import io.element.android.libraries.permissions.test.FakePermissionsPresenterFactory
 import io.element.android.libraries.push.api.PushService
 import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.push.api.telement.SharedNotificationSwitch
 import io.element.android.libraries.push.test.FakePushService
+import io.element.android.libraries.push.test.telement.FakeSharedNotificationSwitch
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
@@ -315,6 +317,18 @@ class LoggedInPresenterTest {
         }
     }
 
+    // Telement: other devices show and set the notification switch too (TL-NTF-001)
+    @Test
+    fun `present - follows the notification switch once`() = runTest {
+        val followLambda = lambdaRecorder<Unit> { }
+        createLoggedInPresenter(sharedNotificationSwitch = FakeSharedNotificationSwitch(followLambda = followLambda)).test {
+            awaitItem()
+            advanceUntilIdle()
+            followLambda.assertions().isCalledOnce()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {
         skipItems(1)
         return awaitItem()
@@ -328,6 +342,7 @@ class LoggedInPresenterTest {
             accountManagementUrlResult = { Result.success(null) },
         ),
         networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(),
+        sharedNotificationSwitch: SharedNotificationSwitch = FakeSharedNotificationSwitch(),
     ): LoggedInPresenter {
         return LoggedInPresenter(
             matrixClient = matrixClient,
@@ -337,6 +352,7 @@ class LoggedInPresenterTest {
             networkMonitor = networkMonitor,
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(),
             permissionsPresenterFactory = FakePermissionsPresenterFactory(),
+            sharedNotificationSwitch = sharedNotificationSwitch,
         )
     }
 }

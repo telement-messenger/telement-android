@@ -14,6 +14,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.preferences.test.FakePreferenceDataStoreFactory
+import io.element.android.libraries.pushstore.api.telement.NotificationSwitch
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -42,10 +43,23 @@ class UserPushStoreDataStoreTest : RobolectricTest() {
     fun `test getNotificationEnabledForDevice`() = runTest {
         val sut = createUserPushStoreDataStore()
         assertThat(sut.getNotificationEnabledForDevice().first()).isTrue()
-        sut.setNotificationEnabledForDevice(false)
+        sut.updateNotificationSwitch { it.copy(isOnHere = false) }
         assertThat(sut.getNotificationEnabledForDevice().first()).isFalse()
-        sut.setNotificationEnabledForDevice(true)
+        sut.updateNotificationSwitch { it.copy(isOnHere = true) }
         assertThat(sut.getNotificationEnabledForDevice().first()).isTrue()
+    }
+
+    // Telement: the switch keeps the user's last tap, which the account data may not have yet (TL-NTF-001)
+    @Test
+    fun `test the notification switch and its last tap`() = runTest {
+        val sut = createUserPushStoreDataStore()
+        assertThat(sut.getNotificationSwitch().first()).isEqualTo(NotificationSwitch(isOnHere = true, lastTap = null))
+        val tapped = NotificationSwitch(isOnHere = false, lastTap = NotificationSwitch.Tap(time = 123, isTold = true))
+        sut.updateNotificationSwitch { tapped }
+        assertThat(sut.getNotificationSwitch().first()).isEqualTo(tapped)
+        assertThat(sut.getNotificationEnabledForDevice().first()).isFalse()
+        sut.updateNotificationSwitch { it.copy(lastTap = null) }
+        assertThat(sut.getNotificationSwitch().first()).isEqualTo(NotificationSwitch(isOnHere = false, lastTap = null))
     }
 
     @Test
@@ -69,7 +83,7 @@ class UserPushStoreDataStoreTest : RobolectricTest() {
         val sut = createUserPushStoreDataStore()
         sut.setPushProviderName("name")
         sut.setCurrentRegisteredPushKey("aKey")
-        sut.setNotificationEnabledForDevice(false)
+        sut.updateNotificationSwitch { it.copy(isOnHere = false) }
         sut.setIgnoreRegistrationError(true)
         sut.reset()
         assertThat(sut.getPushProviderName()).isNull()

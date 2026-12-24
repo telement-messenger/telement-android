@@ -16,12 +16,21 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.services.appnavstate.api.AppForegroundStateService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
@@ -29,9 +38,28 @@ class DefaultGlobalAccountData(
     private val matrixClient: MatrixClient,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
     private val changes: AccountDataChanges,
+    private val appForegroundStateService: AppForegroundStateService,
 ) : GlobalAccountData {
     override suspend fun read(type: String): Result<JsonObject?> {
         return matrixClient.getAccountData(type).mapCatchingExceptions { json -> json?.toContent(type) }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observe(type: String): Flow<JsonObject?> {
+        val foregroundStarts = appForegroundStateService.isInForeground.filter { it }.map { null }
+        val newestContent = changes.newestContents.filter { it.sessionId == matrixClient.sessionId && it.type == type }.map { it.content }
+        return merge(foregroundStarts, newestContent).transformLatest { content ->
+            if (content != null) {
+                // The sync brings it a moment later, and until then a read would give the older one
+                emit(content)
+                delay(READ_INTERVAL)
+            }
+            // The Rust SDK's bindings don't tell when custom account data changes
+            while (appForegroundStateService.isInForeground.value) {
+                read(type).onSuccess { emit(it) }
+                delay(READ_INTERVAL)
+            }
+        }
     }
 
     override suspend fun update(type: String, change: (JsonObject) -> JsonObject?): Result<Unit> {
@@ -53,6 +81,7 @@ class DefaultGlobalAccountData(
         if (content != null) {
             matrixClient.setAccountData(type, content.toString()).getOrThrow()
         }
+        changes.newestContents.tryEmit(AccountDataChanges.NewestContent(matrixClient.sessionId, type, content ?: current))
     }
 
     private fun String.toContent(type: String): JsonObject {
@@ -61,5 +90,6 @@ class DefaultGlobalAccountData(
 
     private companion object {
         val TIMEOUT = 2.minutes
+        val READ_INTERVAL = 30.seconds
     }
 }

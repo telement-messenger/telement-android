@@ -16,4 +16,6 @@ android {
 dependencies {
     implementation(libs.coroutines.core)
     implementation(projects.libraries.matrix.api)
+    // Telement: the notification switch goes by the account data too (TL-NTF-001)
+    api(projects.telement.libraries.wire)
 }

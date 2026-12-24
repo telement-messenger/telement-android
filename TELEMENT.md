@@ -554,7 +554,19 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 - Android lists a notification only a moment after it is posted. When another one closes or loses a message in that
   moment, a message that was just added can go with it (TL-NTF-001).
 - A silence set by another session reaches this device with the sync (TL-NTF-001), so one set while the app is closed
-  can miss the first notification or call after it.
+  can miss the first notification or call after it. Its end counts at once, unless the homeserver takes more than 3
+  seconds to confirm it when a message arrives. The open notification settings show either within half a minute, as the
+  Rust SDK's bindings don't tell when such account data changes.
+- Notifications that were turned off here and on again on another device come back when the app is opened (TL-NTF-001,
+  TL-NTF-016): without a pusher the closed app doesn't hear of it. The same goes for notifications that were turned on
+  here without a connection, once the app was closed. Messages from before that aren't notified.
+- Account data has no times, so this device can't always know who set its notification switch last (TL-NTF-001). A tap
+  here counts until the homeserver has it for sure. So it also undoes, a silence as well as its end, what another device
+  sets while this one is offline or has lost the answer to the tap, until its app is next opened with a connection. All
+  devices then show the switch as the tap set it. The other way round, a request that the homeserver carries out only
+  minutes after this device gave it up counts as set by another device.
+- On a homeserver with MSC3881, which is off by default in Synapse, Desktop turns this device's pusher off instead of
+  its switch (TL-NTF-016). The switch here still shows on, and the next start turns the pusher on again.
 - A missed call on a silenced device leaves a silent notification, where Desktop shows nothing, on purpose (TL-NTF-001).
 - A new push, a call's too, can still wait behind an older one's fetch when the system stops that fetch, as it does when
   the network changes, or restores it after killing the app (TL-NTF-016). It waits out the rest of that fetch's retry
@@ -621,7 +633,8 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   with. Android blocks them to plain http, except for `localhost`, onion addresses and the local domains in the app's
   `network_security_config.xml`; an address like `http://192.168.1.2` isn't among them. And they follow no redirects, so
   that the access token stays with the homeserver of the session. There, emoji picked on Android don't go into the emoji
-  history (TL-DAT-017).
+  history (TL-DAT-017), and the user's other sessions neither show nor change this device's notification switch
+  (TL-NTF-001).
 - Element X, also its newest version, knows only the older emoji history, `io.element.recent_emoji` (TL-DAT-017). On the
   same account it shows and counts its own, without the emoji picked in Telement. Telement shows both, but takes the
   higher total of an emoji and not the sum, as the older history was copied from the same uses.
@@ -704,6 +717,7 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
 | 2026-12-23 | Release builds are unsigned. They carry no list of the app's libraries for Google, so Play Console doesn't warn about old ones.                                    | TL-FND-012                                                        |
 | 2026-12-23 | Release files come from `telement/reproducible/build.sh`, which must give the same ones on every machine. Plain Gradle builds differ, such as in the branch name.  | TL-FND-012                                                        |
 | 2026-12-23 | A caption goes with the first of several picked files. Android's own choice, as Desktop sends files without captions. Default, owner may revise.                   | TL-CMP-002                                                        |
+| 2026-12-24 | Whoever sets a device's notification switch last counts, on the device or elsewhere, and a tap made offline is told later. Default, owner may revise.              | TL-NTF-001                                                        |
 
 [pg-questions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#open-questions
 [pg-conventions]: https://git.hloth.dev/telement/telement-desktop/src/branch/main/parity/porting-guide.md#platform-conventions

@@ -95,6 +95,7 @@ dependencies {
 
     implementation(projects.services.appnavstate.api)
     implementation(projects.services.toolbox.api)
+    implementation(projects.telement.libraries.accountdata.api)
     implementation(projects.telement.libraries.eventnames)
     implementation(projects.telement.libraries.uiStrings)
     implementation(projects.telement.libraries.wire)
@@ -118,6 +119,7 @@ dependencies {
     testImplementation(projects.services.appnavstate.test)
     testImplementation(projects.services.toolbox.impl)
     testImplementation(projects.services.toolbox.test)
+    testImplementation(projects.telement.libraries.accountdata.test)
     testImplementation(projects.libraries.featureflag.test)
     testImplementation(libs.kotlinx.collections.immutable)
 }
