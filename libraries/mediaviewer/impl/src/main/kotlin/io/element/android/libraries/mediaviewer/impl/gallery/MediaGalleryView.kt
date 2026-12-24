@@ -75,6 +75,7 @@ import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
 import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
+import io.element.android.libraries.matrix.api.core.UniqueId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopContentValidationState
@@ -95,8 +96,10 @@ import io.element.android.libraries.mediaviewer.impl.gallery.ui.VoiceItemView
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
 import io.element.android.libraries.mediaviewer.impl.model.MediaItem
 import io.element.android.libraries.mediaviewer.impl.model.id
+import io.element.android.libraries.mediaviewer.impl.telement.HiddenMediaItemView
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 
 @Composable
 fun MediaGalleryView(
@@ -244,6 +247,7 @@ private fun MediaGalleryPage(
                 when (mode) {
                     MediaGalleryMode.Images -> MediaGalleryImages(
                         imagesAndVideos = groupedMediaItems.data.imageAndVideoItems,
+                        hiddenItems = state.hiddenItems,
                         eventSink = state.eventSink,
                         onItemClick = onItemClick,
                     )
@@ -280,6 +284,7 @@ private fun AsyncData<GroupedMediaItems>.isLoadingItems(mode: MediaGalleryMode):
 @Composable
 private fun MediaGalleryImages(
     imagesAndVideos: ImmutableList<MediaItem>,
+    hiddenItems: ImmutableSet<UniqueId>,
     eventSink: (MediaGalleryEvent) -> Unit,
     onItemClick: (MediaItem.Event) -> Unit,
 ) {
@@ -292,6 +297,7 @@ private fun MediaGalleryImages(
     } else {
         MediaGalleryImageGrid(
             imagesAndVideos = imagesAndVideos,
+            hiddenItems = hiddenItems,
             eventSink = eventSink,
             onItemClick = onItemClick,
         )
@@ -395,6 +401,7 @@ private fun MediaGalleryFilesList(
 @Composable
 private fun MediaGalleryImageGrid(
     imagesAndVideos: ImmutableList<MediaItem>,
+    hiddenItems: ImmutableSet<UniqueId>,
     eventSink: (MediaGalleryEvent) -> Unit,
     onItemClick: (MediaItem.Event) -> Unit,
 ) {
@@ -442,6 +449,15 @@ private fun MediaGalleryImageGrid(
             }
 
             when (item) {
+                // Telement: before the scan's result, as nothing asks for one while it is hidden (TL-MED-009)
+                is MediaItem.Event if item.id() in hiddenItems -> HiddenMediaItemView(
+                    modifier = Modifier.animateItem(),
+                    item = item,
+                    onClick = { eventSink(MediaGalleryEvent.ShowItem(item)) },
+                    onLongClick = {
+                        eventSink(MediaGalleryEvent.OpenInfo(item))
+                    },
+                )
                 is MediaItem.Event if !currentValidationState.isValidated() -> {
                     Box(modifier = blurHashBackgroundModifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(

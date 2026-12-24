@@ -55,6 +55,8 @@ dependencies {
     implementation(projects.libraries.uiUtils)
     implementation(projects.libraries.voiceplayer.api)
     implementation(projects.services.toolbox.api)
+    // Telement: which media show (TL-MED-009)
+    implementation(projects.telement.libraries.mediavisibility.api)
 
     api(projects.libraries.mediaviewer.api)
     implementation(projects.libraries.androidutils)
@@ -71,5 +73,6 @@ dependencies {
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.mediaviewer.test)
     testImplementation(projects.services.toolbox.test)
+    testImplementation(projects.telement.libraries.mediavisibility.test)
     testImplementation(libs.coroutines.core)
 }

@@ -17,10 +17,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaVisibility
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.extensions.mapCatchingExceptions
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.media.MediaFile
 import io.element.android.libraries.matrix.api.media.MediaSource
@@ -38,6 +41,9 @@ import io.element.android.libraries.mediaviewer.impl.model.eventId
 import io.element.android.libraries.mediaviewer.impl.model.mediaInfo
 import io.element.android.libraries.mediaviewer.impl.model.mediaSource
 import io.element.android.libraries.mediaviewer.impl.model.thumbnailSource
+import io.element.android.libraries.mediaviewer.impl.telement.showsAsPage
+import io.element.android.libraries.mediaviewer.impl.viewer.telement.ViewerItemId
+import io.element.android.libraries.mediaviewer.impl.viewer.telement.itemId
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -46,7 +52,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -63,7 +69,19 @@ class MediaViewerDataSource(
     private val pagerKeysHandler: PagerKeysHandler,
     private val contentScannerService: ContentScannerService,
     private val contentValidationCache: EventContentValidationCache,
+    // Telement: hidden pictures and videos aren't pages, as paging to one, or next to one, would load it (TL-MED-009)
+    private val roomMediaVisibility: RoomMediaVisibility,
+    private val sessionId: SessionId,
+    openedEventId: EventId?,
+    openedMediaSource: MediaSource?,
 ) {
+    // It stays a page when it is hidden meanwhile. An event can have several items, so its ID alone doesn't tell which one it is.
+    @Volatile
+    private var itemOnScreen = ViewerItemId(openedEventId, openedMediaSource)
+
+    // Where a loading page beside the item on the screen has asked for more already
+    private val preloadedDirections = mutableSetOf<Timeline.PaginationDirection>()
+
     // List of media files that are currently being loaded
     private val mediaFiles: ConcurrentHashMap<MediaSource, MediaFile> = ConcurrentHashMap()
 
@@ -105,19 +123,13 @@ class MediaViewerDataSource(
     }
 
     /**
-     * Find the index of the page corresponding to the given eventId, or null if not found.
+     * Find the index of the page that is on the screen in the list that [produceState] starts with: the opened one, or the one that Forward was chosen on.
      */
-    fun findEventIndex(eventId: EventId?, mediaSource: MediaSource? = null): Int? {
-        if (eventId == null) return null
-        return dataFlow.value.indexOfFirst {
-            val pageData = it as? MediaViewerPageData.MediaViewerData
-            pageData?.eventId == eventId && (mediaSource == null || pageData.mediaSource == mediaSource)
-        }.takeIf { it >= 0 }
-    }
+    fun indexOnScreen(): Int = initialData().indexOfFirst { it.itemId() == itemOnScreen }.coerceAtLeast(0)
 
     @VisibleForTesting
     internal val dataFlow: StateFlow<ImmutableList<MediaViewerPageData>> = galleryDataSource.groupedMediaItemsFlow()
-        .map { groupedItems ->
+        .combine(roomMediaVisibility.visibility) { groupedItems, mediaVisibility ->
             when (groupedItems) {
                 AsyncData.Uninitialized,
                 is AsyncData.Loading -> {
@@ -137,7 +149,7 @@ class MediaViewerDataSource(
                 is AsyncData.Success -> {
                     withContext(dispatcher) {
                         val mediaItems = groupedItems.data.getItems(galleryMode)
-                        buildMediaViewerPageList(mediaItems)
+                        buildMediaViewerPageList(mediaItems, mediaVisibility)
                     }
                 }
             }
@@ -151,7 +163,7 @@ class MediaViewerDataSource(
     private fun initialData(): ImmutableList<MediaViewerPageData> {
         val initialMediaItems =
             galleryDataSource.getLastData().dataOrNull()?.getItems(galleryMode).orEmpty()
-        return buildMediaViewerPageList(initialMediaItems)
+        return buildMediaViewerPageList(initialMediaItems, roomMediaVisibility.visibility.value)
     }
 
     /**
@@ -159,11 +171,12 @@ class MediaViewerDataSource(
      * In particular, create a mutable state of AsyncData<LocalMedia> for each media item, which
      * will be used to render the downloaded media (see [loadMedia] which will update this value).
      */
-    private fun buildMediaViewerPageList(groupedItems: List<MediaItem>) = buildList {
+    private fun buildMediaViewerPageList(groupedItems: List<MediaItem>, mediaVisibility: MediaVisibility) = buildList {
         // Filter out DateSeparator items, we do not need them for the media viewer
         val groupedItemsNoDateSeparator = groupedItems.filterNot { it is MediaItem.DateSeparator }
+        // With the hidden ones, so that a page keeps its key when they come and go
         pagerKeysHandler.accept(groupedItemsNoDateSeparator)
-        groupedItemsNoDateSeparator.forEach { mediaItem ->
+        groupedItemsNoDateSeparator.filter { it !is MediaItem.Event || it.isPage(mediaVisibility) }.forEach { mediaItem ->
             when (mediaItem) {
                 is MediaItem.DateSeparator -> Unit
                 is MediaItem.Event -> {
@@ -197,14 +210,41 @@ class MediaViewerDataSource(
         }
     }.toImmutableList()
 
+    fun keepOnScreen(page: MediaViewerPageData?) {
+        val item = page?.itemId() ?: return
+        if (item != itemOnScreen) {
+            itemOnScreen = item
+            preloadedDirections.clear()
+        }
+    }
+
+    private fun MediaItem.Event.isPage(mediaVisibility: MediaVisibility): Boolean {
+        return ViewerItemId(eventId(), mediaSource()) == itemOnScreen || mediaVisibility.showsAsPage(this, sessionId)
+    }
+
     fun clearLoadingError(data: MediaViewerPageData.MediaViewerData) {
         localMediaStates[data.mediaSource.safeUrl]?.value = AsyncData.Uninitialized
     }
 
-    suspend fun loadMore(direction: Timeline.PaginationDirection) {
-        if (galleryDataSource.isReady) {
+    /**
+     * @param direction where to load more
+     * @param isOnScreen whether the loading page is the one on the screen. The one beside a picture asks until there is a next picture. But when what
+     * comes is hidden, there never is one, and it would load the room's whole history. So there it asks only once.
+     */
+    suspend fun loadMore(direction: Timeline.PaginationDirection, isOnScreen: Boolean) {
+        if (!galleryDataSource.isReady) return
+        if (isOnScreen || preloadedDirections.add(direction) || !isBesideHiddenItem(direction)) {
             galleryDataSource.loadMore(direction)
         }
+    }
+
+    private fun isBesideHiddenItem(direction: Timeline.PaginationDirection): Boolean {
+        val items = galleryDataSource.getLastData().dataOrNull()?.getItems(galleryMode).orEmpty().filterIsInstance<MediaItem.Event>()
+        val item = when (direction) {
+            Timeline.PaginationDirection.FORWARDS -> items.firstOrNull()
+            Timeline.PaginationDirection.BACKWARDS -> items.lastOrNull()
+        }
+        return item != null && !item.isPage(roomMediaVisibility.visibility.value)
     }
 
     suspend fun loadMedia(data: MediaViewerPageData.MediaViewerData) {

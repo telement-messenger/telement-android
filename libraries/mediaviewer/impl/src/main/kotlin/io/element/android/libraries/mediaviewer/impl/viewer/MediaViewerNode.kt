@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaVisibility
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
@@ -26,6 +27,7 @@ import io.element.android.libraries.audio.api.AudioFocus
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.ui.media.contentvalidation.EventContentValidationCache
@@ -55,6 +57,8 @@ class MediaViewerNode(
     private val audioFocus: AudioFocus,
     contentScannerService: ContentScannerService,
     contentValidationCache: EventContentValidationCache,
+    roomMediaVisibility: RoomMediaVisibility,
+    sessionId: SessionId,
 ) : Node(buildContext, plugins = plugins),
     MediaViewerNavigator {
     private val callback: MediaViewerEntryPoint.Callback = callback()
@@ -146,6 +150,10 @@ class MediaViewerNode(
             pagerKeysHandler = pagerKeysHandler,
             contentScannerService = contentScannerService,
             contentValidationCache = contentValidationCache,
+            roomMediaVisibility = roomMediaVisibility,
+            sessionId = sessionId,
+            openedEventId = inputs.eventId(),
+            openedMediaSource = inputs.mediaSource(),
         )
     )
 

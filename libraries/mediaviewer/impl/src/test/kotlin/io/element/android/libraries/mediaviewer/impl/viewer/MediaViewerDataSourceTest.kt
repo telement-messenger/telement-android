@@ -11,12 +11,14 @@ package io.element.android.libraries.mediaviewer.impl.viewer
 import android.net.Uri
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaVisibility
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
+import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopEventContentValidationCache
 import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint.MediaViewerMode
@@ -217,7 +219,7 @@ class MediaViewerDataSourceTest {
         val sut = createMediaViewerDataSource(
             galleryDataSource = galleryDataSource,
         )
-        sut.loadMore(Timeline.PaginationDirection.BACKWARDS)
+        sut.loadMore(Timeline.PaginationDirection.BACKWARDS, isOnScreen = true)
         loadMoreLambda.assertions().isCalledOnce().with(value(Timeline.PaginationDirection.BACKWARDS))
     }
 
@@ -293,5 +295,10 @@ class MediaViewerDataSourceTest {
         pagerKeysHandler = PagerKeysHandler(),
         contentScannerService = { _, _ -> },
         contentValidationCache = NoopEventContentValidationCache(),
+        // Telement: which media show, with its own tests in HiddenMediaViewerTest (TL-MED-009)
+        roomMediaVisibility = FakeRoomMediaVisibility(),
+        sessionId = A_SESSION_ID,
+        openedEventId = null,
+        openedMediaSource = null,
     )
 }

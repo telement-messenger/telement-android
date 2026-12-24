@@ -27,6 +27,7 @@ import io.element.android.libraries.mediaviewer.impl.model.aMediaItemLoadingIndi
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemVideo
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemVoice
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 
 open class MediaGalleryStatePreviewParam : PreviewParameterProvider<MediaGalleryState> {
     override val values: Sequence<MediaGalleryState>
@@ -131,6 +132,20 @@ open class MediaGalleryStatePreviewParam : PreviewParameterProvider<MediaGallery
                     )
                 )
             ),
+            // Telement: hidden pictures and videos among shown ones (TL-MED-009)
+            aMediaGalleryState(
+                groupedMediaItems = AsyncData.Success(
+                    aGroupedMediaItems(
+                        imageAndVideoItems = listOf(
+                            aMediaItemImage(id = UniqueId("1")),
+                            aMediaItemImage(id = UniqueId("2")),
+                            aMediaItemVideo(id = UniqueId("3")),
+                            aMediaItemVideo(id = UniqueId("4")),
+                        ),
+                    )
+                ),
+                hiddenItems = setOf(UniqueId("2"), UniqueId("4")),
+            ),
         )
 }
 
@@ -138,11 +153,13 @@ private fun aMediaGalleryState(
     roomName: String = ROOM_NAME,
     mode: MediaGalleryMode = MediaGalleryMode.Images,
     groupedMediaItems: AsyncData<GroupedMediaItems> = AsyncData.Uninitialized,
+    hiddenItems: Set<UniqueId> = emptySet(),
     mediaBottomSheetState: MediaBottomSheetState = MediaBottomSheetState.Hidden,
 ) = MediaGalleryState(
     roomName = roomName,
     mode = mode,
     groupedMediaItems = groupedMediaItems,
+    hiddenItems = hiddenItems.toImmutableSet(),
     mediaBottomSheetState = mediaBottomSheetState,
     snackbarMessage = null,
     eventSink = {}

@@ -12,10 +12,12 @@ import android.net.Uri
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.bumble.appyx.core.modality.BuildContext
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaVisibility
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.libraries.audio.test.FakeAudioFocus
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopEventContentValidationCache
 import io.element.android.libraries.mediaviewer.api.AvatarInfo
@@ -70,6 +72,9 @@ class DefaultMediaViewerEntryPointTest {
                 textFileViewer = { _, _ -> lambdaError() },
                 audioFocus = FakeAudioFocus(),
                 contentValidationCache = NoopEventContentValidationCache(),
+                // Telement: which media show (TL-MED-009)
+                roomMediaVisibility = FakeRoomMediaVisibility(),
+                sessionId = A_SESSION_ID,
                 contentScannerService = ContentScannerService { _, _ -> },
             )
         }
@@ -117,6 +122,8 @@ class DefaultMediaViewerEntryPointTest {
                 textFileViewer = { _, _ -> lambdaError() },
                 audioFocus = FakeAudioFocus(),
                 contentValidationCache = NoopEventContentValidationCache(),
+                roomMediaVisibility = FakeRoomMediaVisibility(),
+                sessionId = A_SESSION_ID,
                 contentScannerService = ContentScannerService { _, _ -> },
             )
         }

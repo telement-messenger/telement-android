@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
@@ -112,6 +111,7 @@ import io.element.android.libraries.mediaviewer.impl.local.LocalMediaView
 import io.element.android.libraries.mediaviewer.impl.local.PlayableState
 import io.element.android.libraries.mediaviewer.impl.local.rememberLocalMediaViewState
 import io.element.android.libraries.mediaviewer.impl.util.bgCanvasWithTransparency
+import io.element.android.libraries.mediaviewer.impl.viewer.telement.rememberViewerPager
 import io.element.android.libraries.textcomposer.ElementRichTextEditorStyle
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.compose.EditorStyledText
@@ -137,7 +137,10 @@ fun MediaViewerView(
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
     var showOverlay by remember { mutableStateOf(true) }
 
-    val currentData = state.listData.getOrNull(state.currentIndex)
+    // Telement: only the pager knows which page is on the screen, as pages come and go with what the room hides (TL-MED-009)
+    val pager = rememberViewerPager(state)
+    val pagerState = pager.state
+    val currentData = pager.pageOnScreen
     val defaultBottomPaddingInPixels = if (LocalInspectionMode.current && !hasCompactHeightWindowSize()) 303 else 0
 
     BackHandler { onBackClick() }
@@ -194,33 +197,24 @@ fun MediaViewerView(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        val pagerState = rememberPagerState(state.currentIndex, 0f) {
-            state.listData.size
-        }
-
-        LaunchedEffect(pagerState.targetPage, state.currentIndex) {
-            // Only emit an index navigation change when it's triggered by the user scrolling
-            if (pagerState.targetPage != state.currentIndex && pagerState.isScrollInProgress) {
-                state.eventSink(MediaViewerEvent.OnNavigateTo(pagerState.targetPage))
-            }
-        }
         HorizontalPager(
             state = pagerState,
             modifier = Modifier,
             // Pre-load previous and next pages
             beyondViewportPageCount = 1,
-            key = { index -> state.listData[index].pagerKey },
+            key = { index -> pager.pages[index].pagerKey },
             reverseLayout = true,
         ) { page ->
-            when (val dataForPage = state.listData[page]) {
+            when (val dataForPage = pager.pages[page]) {
                 is MediaViewerPageData.Failure -> {
                     MediaViewerErrorPage(
                         onDismiss = onBackClick,
                     )
                 }
                 is MediaViewerPageData.Loading -> {
-                    LaunchedEffect(dataForPage.timestamp) {
-                        state.eventSink(MediaViewerEvent.LoadMore(dataForPage.direction))
+                    val isOnScreen = page == pagerState.settledPage
+                    LaunchedEffect(dataForPage.timestamp, isOnScreen) {
+                        state.eventSink(MediaViewerEvent.LoadMore(dataForPage.direction, isOnScreen))
                     }
                     MediaViewerLoadingPage(
                         onDismiss = onBackClick,
@@ -286,7 +280,7 @@ fun MediaViewerView(
                                 showOverlay = it
                             },
                             audioFocus = audioFocus,
-                            isUserSelected = (state.listData[page] as? MediaViewerPageData.MediaViewerData)?.eventId == state.initiallySelectedEventId,
+                            isUserSelected = dataForPage.eventId == state.initiallySelectedEventId,
                         )
                         // Bottom bar
                         AnimatedVisibility(

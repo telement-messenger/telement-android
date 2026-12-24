@@ -10,14 +10,17 @@ package io.element.android.libraries.mediaviewer.impl.gallery
 
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
+import io.element.android.libraries.matrix.api.core.UniqueId
 import io.element.android.libraries.mediaviewer.impl.R
 import io.element.android.libraries.mediaviewer.impl.details.MediaBottomSheetState
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
+import kotlinx.collections.immutable.ImmutableSet
 
 data class MediaGalleryState(
     val roomName: String,
     val mode: MediaGalleryMode,
     val groupedMediaItems: AsyncData<GroupedMediaItems>,
+    val hiddenItems: ImmutableSet<UniqueId>, // Telement: pictures and videos of which nothing may be loaded (TL-MED-009)
     val mediaBottomSheetState: MediaBottomSheetState,
     val snackbarMessage: SnackbarMessage?,
     val eventSink: (MediaGalleryEvent) -> Unit,

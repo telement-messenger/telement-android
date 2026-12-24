@@ -29,7 +29,10 @@ sealed interface MediaViewerEvent {
     data object CloseBottomSheet : MediaViewerEvent
     data class Delete(val eventId: EventId) : MediaViewerEvent
     data class OnNavigateTo(val index: Int) : MediaViewerEvent
-    data class LoadMore(val direction: Timeline.PaginationDirection) : MediaViewerEvent
+    data class LoadMore(
+        val direction: Timeline.PaginationDirection,
+        val isOnScreen: Boolean = true, // Telement: or beside the page on the screen (TL-MED-009)
+    ) : MediaViewerEvent
     data class CancelLoadingMedia(val data: MediaViewerPageData.MediaViewerData) : MediaViewerEvent
     data class ValidateMedia(val mediaSource: MediaSource, val thumbnailMediaSource: MediaSource?) : MediaViewerEvent
 }

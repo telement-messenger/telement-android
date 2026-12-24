@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaVisibility
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -41,14 +42,17 @@ import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
 import io.element.android.libraries.mediaviewer.impl.model.MediaItem
 import io.element.android.libraries.mediaviewer.impl.model.MediaPermissions
 import io.element.android.libraries.mediaviewer.impl.model.eventId
+import io.element.android.libraries.mediaviewer.impl.model.id
 import io.element.android.libraries.mediaviewer.impl.model.mediaInfo
 import io.element.android.libraries.mediaviewer.impl.model.mediaPermissions
 import io.element.android.libraries.mediaviewer.impl.model.mediaSource
 import io.element.android.libraries.mediaviewer.impl.model.thumbnailSource
+import io.element.android.libraries.mediaviewer.impl.telement.shows
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 @AssistedInject
@@ -61,6 +65,7 @@ class MediaGalleryPresenter(
     private val localMediaActions: LocalMediaActions,
     private val snackbarDispatcher: SnackbarDispatcher,
     private val contentScannerService: ContentScannerService,
+    private val roomMediaVisibility: RoomMediaVisibility, // Telement: hidden pictures and videos are neither loaded nor scanned (TL-MED-009)
 ) : Presenter<MediaGalleryState> {
     @AssistedFactory
     interface Factory {
@@ -80,18 +85,27 @@ class MediaGalleryPresenter(
 
         val groupedMediaItems by remember {
             mediaGalleryDataSource.groupedMediaItemsFlow()
-                .onEach { groupedItems ->
+                .combine(roomMediaVisibility.visibility) { groupedItems, mediaVisibility ->
                     if (groupedItems is AsyncData.Success) {
                         val items = groupedItems.data.getItems(mode)
                         items.forEach { item ->
-                            if (item is MediaItem.Event && item.eventId() != null) {
+                            if (item is MediaItem.Event && item.eventId() != null && mediaVisibility.shows(item, room.sessionId)) {
                                 coroutineScope.validateMedia(item)
                             }
                         }
                     }
+                    groupedItems
                 }
         }
             .collectAsState(AsyncData.Uninitialized)
+
+        val mediaVisibility by roomMediaVisibility.visibility.collectAsState()
+        val hiddenItems = remember(groupedMediaItems, mediaVisibility) {
+            groupedMediaItems.dataOrNull()?.imageAndVideoItems.orEmpty()
+                .filter { it is MediaItem.Event && !mediaVisibility.shows(it, room.sessionId) }
+                .map { it.id() }
+                .toImmutableSet()
+        }
 
         LaunchedEffect(Unit) {
             mediaGalleryDataSource.start(this)
@@ -103,6 +117,11 @@ class MediaGalleryPresenter(
 
         val snackbarMessage by snackbarDispatcher.collectSnackbarMessageAsState()
         localMediaActions.Configure()
+
+        // The item whose sheet is open: an event can have several, and another one may be hidden (TL-MED-009)
+        var itemOfSheet by remember { mutableStateOf<MediaItem.Event?>(null) }
+
+        fun findItem(eventId: EventId) = itemOfSheet?.takeIf { it.eventId() == eventId } ?: groupedMediaItems.dataOrNull().find(eventId)
 
         fun handleEvent(event: MediaGalleryEvent) {
             when (event) {
@@ -119,19 +138,19 @@ class MediaGalleryPresenter(
                 }
                 is MediaGalleryEvent.SaveOnDisk -> coroutineScope.launch {
                     mediaBottomSheetState = MediaBottomSheetState.Hidden
-                    groupedMediaItems.dataOrNull().find(event.eventId)?.let {
+                    findItem(event.eventId)?.let {
                         saveOnDisk(it)
                     }
                 }
                 is MediaGalleryEvent.OpenWith -> coroutineScope.launch {
                     mediaBottomSheetState = MediaBottomSheetState.Hidden
-                    groupedMediaItems.dataOrNull().find(event.eventId)?.let {
+                    findItem(event.eventId)?.let {
                         openWith(it)
                     }
                 }
                 is MediaGalleryEvent.Share -> coroutineScope.launch {
                     mediaBottomSheetState = MediaBottomSheetState.Hidden
-                    groupedMediaItems.dataOrNull().find(event.eventId)?.let {
+                    findItem(event.eventId)?.let {
                         share(it)
                     }
                 }
@@ -144,6 +163,7 @@ class MediaGalleryPresenter(
                     navigator.onViewInTimelineClick(event.eventId)
                 }
                 is MediaGalleryEvent.OpenInfo -> coroutineScope.launch {
+                    itemOfSheet = event.mediaItem
                     mediaBottomSheetState = MediaBottomSheetState.Details(
                         fromGallery = true,
                         eventId = event.mediaItem.eventId(),
@@ -159,8 +179,11 @@ class MediaGalleryPresenter(
                             is MediaItem.Audio -> null
                             is MediaItem.File -> null
                             is MediaItem.Voice -> null
-                        },
+                        }.takeIf { mediaVisibility.shows(event.mediaItem, room.sessionId) },
                     )
+                }
+                is MediaGalleryEvent.ShowItem -> {
+                    event.mediaItem.eventId()?.let { roomMediaVisibility.setShown(it, true) }
                 }
                 is MediaGalleryEvent.ConfirmDelete -> {
                     mediaBottomSheetState = MediaBottomSheetState.DeleteConfirmation(
@@ -179,6 +202,7 @@ class MediaGalleryPresenter(
             roomName = roomInfo.name.orEmpty(),
             mode = mode,
             groupedMediaItems = groupedMediaItems,
+            hiddenItems = hiddenItems,
             mediaBottomSheetState = mediaBottomSheetState,
             snackbarMessage = snackbarMessage,
             eventSink = ::handleEvent,

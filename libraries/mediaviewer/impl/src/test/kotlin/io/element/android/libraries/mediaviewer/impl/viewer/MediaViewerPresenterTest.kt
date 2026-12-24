@@ -13,6 +13,8 @@ package io.element.android.libraries.mediaviewer.impl.viewer
 import android.net.Uri
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaVisibility
+import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaVisibility
 import io.element.android.features.messages.api.timeline.HtmlConverterProvider
 import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvider
@@ -1000,6 +1002,7 @@ internal fun TestScope.createMediaViewerPresenter(
     htmlConverterProvider: HtmlConverterProvider = FakeHtmlConverterProvider(),
     textPillificator: TextPillificator = FakeTextPillificator(),
     featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+    roomMediaVisibility: RoomMediaVisibility = FakeRoomMediaVisibility(), // Telement: which media show (TL-MED-009)
 ): MediaViewerPresenter {
     val actualInputs = inputs ?: createMediaViewerEntryPointParams(eventId = eventId, mode = mode)
     val actualMode = when (actualInputs) {
@@ -1021,6 +1024,10 @@ internal fun TestScope.createMediaViewerPresenter(
             pagerKeysHandler = PagerKeysHandler(),
             contentScannerService = { _, _ -> },
             contentValidationCache = NoopEventContentValidationCache(),
+            roomMediaVisibility = roomMediaVisibility,
+            sessionId = room.sessionId,
+            openedEventId = actualInputs.eventId(),
+            openedMediaSource = actualInputs.mediaSource(),
         ),
         room = room,
         localMediaActions = localMediaActions,

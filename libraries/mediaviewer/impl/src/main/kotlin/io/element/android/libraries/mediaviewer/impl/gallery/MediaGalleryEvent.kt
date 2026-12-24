@@ -22,6 +22,7 @@ sealed interface MediaGalleryEvent {
     data class SaveOnDisk(val eventId: EventId) : MediaGalleryEvent
     data class OpenWith(val eventId: EventId) : MediaGalleryEvent
     data class OpenInfo(val mediaItem: MediaItem.Event) : MediaGalleryEvent
+    data class ShowItem(val mediaItem: MediaItem.Event) : MediaGalleryEvent // Telement: it was hidden (TL-MED-009)
     data class ViewInTimeline(val eventId: EventId) : MediaGalleryEvent
 
     data class ConfirmDelete(

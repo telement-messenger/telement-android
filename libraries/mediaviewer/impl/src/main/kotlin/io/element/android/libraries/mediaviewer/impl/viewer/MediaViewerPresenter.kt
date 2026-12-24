@@ -87,7 +87,6 @@ class MediaViewerPresenter(
     private val snackbarDispatcher = SnackbarDispatcher()
 
     private val eventId = inputs.eventId()
-    private val mediaSource = inputs.mediaSource()
 
     // Keep the converted captions so the same instances are reused when the list is updated, which keeps the page data equality stable
     private val formattedCaptions = mutableMapOf<String, CharSequence?>()
@@ -98,29 +97,11 @@ class MediaViewerPresenter(
     override fun present(): MediaViewerState {
         val coroutineScope = rememberCoroutineScope()
         htmlConverterProvider.Update()
-        val currentIndex = remember {
-            val firstIndex = if (inputs is MediaViewerEntryPoint.Params.EventGallery) {
-                // Order is reversed so we have to reverse the index
-                inputs.galleryItems.lastIndex - inputs.galleryInfo.initialIndex
-            } else {
-                dataSource.findEventIndex(eventId, mediaSource) ?: 0
-            }
-            mutableIntStateOf(firstIndex)
-        }
+        val currentIndex = remember { mutableIntStateOf(dataSource.indexOnScreen()) }
         val data = dataSource.produceState { flow ->
             flow.collectLatest { items ->
                 val isComposeRendererEnabled = featureFlagService.isFeatureEnabled(FeatureFlags.NewTimelineEventRenderer)
-                val new = items.map { it.withFormattedCaption(isComposeRendererEnabled) }
-                val existingItem = value.getOrNull(currentIndex.intValue)
-                val newItem = new.getOrNull(currentIndex.intValue)
-                if (existingItem is MediaViewerPageData.MediaViewerData && existingItem.eventId == eventId && newItem != existingItem) {
-                    currentIndex.intValue = dataSource.findEventIndex(eventId, mediaSource) ?: 0
-                } else if (currentIndex.intValue > 0 && value.firstOrNull() is MediaViewerPageData.Loading &&
-                    new.firstOrNull() !is MediaViewerPageData.Loading) {
-                    // Restore index based on the eventId after the initial items have been loaded
-                    currentIndex.intValue = dataSource.findEventIndex(eventId, mediaSource) ?: 0
-                }
-                value = new.toImmutableList()
+                value = items.map { it.withFormattedCaption(isComposeRendererEnabled) }.toImmutableList()
             }
         }
 
@@ -204,9 +185,10 @@ class MediaViewerPresenter(
                 }
                 is MediaViewerEvent.OnNavigateTo -> {
                     currentIndex.intValue = event.index
+                    dataSource.keepOnScreen(data.value.getOrNull(event.index))
                 }
                 is MediaViewerEvent.LoadMore -> coroutineScope.launch {
-                    dataSource.loadMore(event.direction)
+                    dataSource.loadMore(event.direction, event.isOnScreen)
                 }
                 is MediaViewerEvent.ValidateMedia -> dataSource.validateMedia(event.mediaSource, event.thumbnailMediaSource)
             }
@@ -361,14 +343,15 @@ class MediaViewerPresenter(
     }
 }
 
-private fun MediaViewerEntryPoint.Params.eventId() = when (this) {
+internal fun MediaViewerEntryPoint.Params.eventId() = when (this) {
     is MediaViewerEntryPoint.Params.Avatar -> null
     is MediaViewerEntryPoint.Params.EventGallery -> eventId
     is MediaViewerEntryPoint.Params.RoomMedia -> eventId
 }
 
-private fun MediaViewerEntryPoint.Params.mediaSource() = when (this) {
+internal fun MediaViewerEntryPoint.Params.mediaSource() = when (this) {
     is MediaViewerEntryPoint.Params.Avatar -> mediaSource
-    is MediaViewerEntryPoint.Params.EventGallery -> null
+    // Order is reversed so we have to reverse the index
+    is MediaViewerEntryPoint.Params.EventGallery -> galleryItems.getOrNull(galleryItems.lastIndex - galleryInfo.initialIndex)?.mediaSource
     is MediaViewerEntryPoint.Params.RoomMedia -> mediaSource
 }
