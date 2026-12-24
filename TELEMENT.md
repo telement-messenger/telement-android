@@ -214,6 +214,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   upstream's features through `allFeaturesImpl`.
 - `:telement:appconfig` holds Telement's constants, as upstream's `:appconfig` does. `:telement:libraries:ui-strings`
   holds Telement's English strings, read through `TelementStrings` as upstream's are through `CommonStrings`.
+- `:telement:libraries:accountdata` reads account data the Rust SDK doesn't know and changes it one change at a time,
+  starting from the homeserver's copy (TL-DAT-011, TL-DAT-013).
 - `:telement:libraries:eventnames` holds the short names of stickers, video messages and verification requests that the
   chat list and notifications share (TL-LST-006, TL-NTF-001). A module like it, with injected classes but no `impl`,
   needs its own line in `app/build.gradle.kts`, as the app's dependency graph has to see them.
@@ -606,6 +608,11 @@ Upstream pieces Telement deleted, by parity entry. Files and modules deleted who
   reply quotes and the chat list's latest message without their JSON, so there a video note flagged only with
   `m.circle` is an ordinary video, a legacy voice message an audio file, and a location with only stable names the
   sender's position, until ruma reads those names.
+- When another device changes the same account data between Telement's read and its write, that change is lost, as the
+  Matrix API has no condition to write under (TL-DAT-011, TL-DAT-013). That is usually a few hundred milliseconds. On a
+  bad connection the Rust SDK sends the same content up to three times, so it can be up to two minutes, and longer when
+  the phone sleeps meanwhile. Everything written before the read stays. Desktop has the same gap: it starts from its
+  last synced copy and sends the content up to five times.
 - Telement's own requests to the homeserver (`HomeserverApi`, TL-DAT-013) fail with some homeservers the Rust SDK works
   with. Android blocks them to plain http, except for `localhost`, onion addresses and the local domains in the app's
   `network_security_config.xml`; an address like `http://192.168.1.2` isn't among them. And they follow no redirects, so

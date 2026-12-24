@@ -120,10 +120,13 @@ microphone button, as Telement does.
 
 Priority: P0
 
-- matrix-rust-sdk's `Client::account_data(type)` and `set_account_data(type, json)` work for any type. If the set
-  call returns before the change comes back in sync, keep the content just written as the base for the next change of
-  the same type, or wait for the echo; otherwise two quick changes undo each other.
-- Serialize writes per type with a coroutine `Mutex` (Android) or an `actor` (iOS).
+- matrix-rust-sdk's `Client::account_data(type)` and `set_account_data(type, json)` work for any type, but the first
+  reads only what the last sync brought. Android's `GlobalAccountData.update` therefore starts from the homeserver's
+  copy (`MatrixClient.fetchAccountData`), so two quick changes don't undo each other. If a port can't fetch it, it keeps
+  the content just written as the base for the next change of the same type, or waits for the echo.
+- Only a 404 with `M_NOT_FOUND` means that there is no such account data. After any other error nothing is written: a
+  proxy, or a Synapse worker without that path (`M_UNRECOGNIZED`), would otherwise replace a whole list with one entry.
+- Writes are queued per type with a coroutine `Mutex` (Android) or an `actor` (iOS).
 - Custom types can't be observed live through the FFI (`observe_account_data_event` has a fixed list); re-read after
   each sync.
 

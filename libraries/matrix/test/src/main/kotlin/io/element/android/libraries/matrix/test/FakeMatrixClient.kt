@@ -128,7 +128,7 @@ class FakeMatrixClient(
     private val getRecentEmojisLambda: () -> Result<List<String>> = { Result.success(emptyList()) },
     private val addRecentEmojiLambda: (String) -> Result<Unit> = { Result.success(Unit) },
     private val getAccountDataLambda: (String) -> Result<String?> = { lambdaError() },
-    private val fetchAccountDataLambda: (String) -> Result<String?> = { lambdaError() },
+    private val fetchAccountDataLambda: suspend (String) -> Result<String?> = { lambdaError() },
     private val setAccountDataLambda: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markRoomAsFullyReadResult: (RoomId, EventId) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markAllRoomsAsReadResult: () -> Result<Unit> = { Result.success(Unit) },

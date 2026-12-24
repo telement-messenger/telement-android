@@ -15,6 +15,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
+/** The JSON object of a text. Null when it is something else. */
+fun parseJsonObject(json: String): JsonObject? = EventJson.parse(json) as? JsonObject
+
 /** Whether the value is the JSON boolean `true`, not the string `"true"`. */
 internal fun JsonElement?.isTrue(): Boolean = this is JsonPrimitive && !isString && booleanOrNull == true
 
