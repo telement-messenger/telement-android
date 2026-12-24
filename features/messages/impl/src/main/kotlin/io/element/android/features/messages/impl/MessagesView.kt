@@ -246,6 +246,10 @@ fun MessagesView(
         state.eventSink(MessagesEvent.ToggleReaction(emoji, event.eventOrTransactionId))
     }
 
+    fun onReactionChosen(emoji: String, event: TimelineItem.Event) {
+        state.eventSink(MessagesEvent.ChooseReaction(emoji, event.eventOrTransactionId))
+    }
+
     fun onEmojiReactionLongClick(emoji: String, event: TimelineItem.Event) {
         if (event.eventId == null) return
         state.reactionSummaryState.eventSink(ReactionSummaryEvent.ShowReactionSummary(event.eventId, event.reactionsState.reactions, emoji))
@@ -484,7 +488,7 @@ fun MessagesView(
         onCustomReactionClick = { event ->
             state.customReactionState.eventSink(CustomReactionEvent.ShowCustomReactionSheet(event))
         },
-        onEmojiReactionClick = ::onEmojiReactionClick,
+        onEmojiReactionClick = ::onReactionChosen,
         onVerifiedUserSendFailureClick = { event ->
             state.timelineState.eventSink(TimelineEvent.ComputeVerifiedUserSendFailure(event))
         },

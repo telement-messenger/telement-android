@@ -327,7 +327,7 @@ class MessagesNode(
                     CustomReactionBottomSheet(
                         state = state.customReactionState,
                         onSelectEmoji = { uniqueId, emoji ->
-                            state.eventSink(MessagesEvent.ToggleReaction(emoji.unicode, uniqueId))
+                            state.eventSink(MessagesEvent.ChooseReaction(emoji.unicode, uniqueId)) // Telement: it counts as used (TL-DAT-017)
                         },
                         emojiPickerRenderer = emojiPickerRenderer,
                     )

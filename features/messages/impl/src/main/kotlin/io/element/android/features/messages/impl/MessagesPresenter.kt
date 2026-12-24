@@ -36,6 +36,7 @@ import io.element.android.features.messages.impl.link.LinkState
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
+import io.element.android.features.messages.impl.telement.reactions.chooseReaction
 import io.element.android.features.messages.impl.telement.threads.UnreadThreads
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.SelectionAction
@@ -74,7 +75,6 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
-import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
@@ -295,6 +295,9 @@ class MessagesPresenter(
                 is MessagesEvent.ToggleReaction -> {
                     localCoroutineScope.toggleReaction(event.emoji, event.eventOrTransactionId)
                 }
+                is MessagesEvent.ChooseReaction -> {
+                    localCoroutineScope.chooseReaction(event.emoji, event.eventOrTransactionId)
+                }
                 is MessagesEvent.InviteDialogDismissed -> {
                     hasDismissedInviteDialog = true
 
@@ -501,8 +504,16 @@ class MessagesPresenter(
     ) = launch(dispatchers.io) {
         timelineController.invokeOnCurrentTimeline {
             toggleReaction(emoji, eventOrTransactionId)
-                .flatMap { added -> if (added) addRecentEmoji(emoji) else Result.success(Unit) }
                 .onFailure { Timber.e(it) }
+        }
+    }
+
+    private fun CoroutineScope.chooseReaction(
+        emoji: String,
+        eventOrTransactionId: EventOrTransactionId,
+    ) = launch(dispatchers.io) {
+        timelineController.invokeOnCurrentTimeline {
+            chooseReaction(emoji, eventOrTransactionId, addRecentEmoji)
         }
     }
 

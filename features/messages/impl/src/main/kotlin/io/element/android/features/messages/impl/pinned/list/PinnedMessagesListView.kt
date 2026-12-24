@@ -216,6 +216,11 @@ private fun PinnedMessagesListLoaded(
         state.eventSink(PinnedMessagesListEvent.ToggleReaction(emoji, event.eventOrTransactionId))
     }
 
+    // Telement: these count as used, unlike a tap on a reaction under a message (TL-DAT-017)
+    fun onReactionChosen(emoji: String, event: TimelineItem.Event) {
+        state.eventSink(PinnedMessagesListEvent.ChooseReaction(emoji, event.eventOrTransactionId))
+    }
+
     fun onReactionLongClick(emoji: String, event: TimelineItem.Event) {
         event.eventId?.let { eventId ->
             state.reactionSummaryState.eventSink(ReactionSummaryEvent.ShowReactionSummary(eventId, event.reactionsState.reactions, emoji))
@@ -230,7 +235,7 @@ private fun PinnedMessagesListLoaded(
         state = state.actionListState,
         onSelectAction = ::onActionSelected,
         onCustomReactionClick = ::onMoreReactionsClick,
-        onEmojiReactionClick = ::onReactionClick,
+        onEmojiReactionClick = ::onReactionChosen,
         onVerifiedUserSendFailureClick = {}
     )
 
@@ -320,7 +325,7 @@ private fun PinnedMessagesListLoaded(
     CustomReactionBottomSheet(
         state = state.customReactionState,
         onSelectEmoji = { eventOrTransactionId, emoji ->
-            state.eventSink(PinnedMessagesListEvent.ToggleReaction(emoji.unicode, eventOrTransactionId))
+            state.eventSink(PinnedMessagesListEvent.ChooseReaction(emoji.unicode, eventOrTransactionId))
         },
         emojiPickerRenderer = emojiPickerRenderer,
     )

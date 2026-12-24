@@ -244,7 +244,6 @@ class MessagesPresenterTest {
         val toggleReactionSuccess = lambdaRecorder { _: String, _: EventOrTransactionId -> Result.success(true) }
         val toggleReactionFailure =
             lambdaRecorder { _: String, _: EventOrTransactionId -> Result.failure<Boolean>(IllegalStateException("Failed to send reaction")) }
-        val addRecentEmojiResult = lambdaRecorder { _: String -> Result.success(Unit) }
 
         val timeline = FakeTimeline().apply {
             this.toggleReactionLambda = toggleReactionSuccess
@@ -259,7 +258,6 @@ class MessagesPresenterTest {
         val presenter = createMessagesPresenter(
             timeline = timeline,
             joinedRoom = room,
-            addRecentEmoji = AddRecentEmoji { addRecentEmojiResult(it) },
             coroutineDispatchers = coroutineDispatchers,
         )
         presenter.testWithLifecycleOwner {
@@ -277,12 +275,49 @@ class MessagesPresenterTest {
             assert(toggleReactionFailure)
                 .isCalledOnce()
                 .with(value("👍"), value(AN_EVENT_ID.toEventOrTransactionId()))
-            addRecentEmojiResult.assertions().isCalledOnce().with(value("👍"))
         }
     }
 
     @Test
     fun `present - handle toggling a reaction twice`() = runTest {
+        val coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true)
+        var toggle = false
+        val toggleReactionSuccess = lambdaRecorder { _: String, _: EventOrTransactionId ->
+            toggle = !toggle
+            Result.success(toggle)
+        }
+        val timeline = FakeTimeline().apply {
+            this.toggleReactionLambda = toggleReactionSuccess
+        }
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomPermissions = roomPermissions(),
+            ),
+            liveTimeline = timeline,
+            typingNoticeResult = { Result.success(Unit) },
+        )
+        val presenter = createMessagesPresenter(
+            timeline = timeline,
+            joinedRoom = room,
+            coroutineDispatchers = coroutineDispatchers
+        )
+        presenter.testWithLifecycleOwner {
+            val initialState = awaitItem()
+            initialState.eventSink(MessagesEvent.ToggleReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
+            initialState.eventSink(MessagesEvent.ToggleReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
+            advanceUntilIdle()
+            assert(toggleReactionSuccess)
+                .isCalledExactly(2)
+                .withSequence(
+                    listOf(value("👍"), value(AN_EVENT_ID.toEventOrTransactionId())),
+                    listOf(value("👍"), value(AN_EVENT_ID.toEventOrTransactionId())),
+                )
+            skipItems(1)
+        }
+    }
+
+    @Test
+    fun `present - handle choosing a reaction twice`() = runTest {
         val coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true)
         var toggle = false
         val toggleReactionSuccess = lambdaRecorder { _: String, _: EventOrTransactionId ->
@@ -310,8 +345,8 @@ class MessagesPresenterTest {
         )
         presenter.testWithLifecycleOwner {
             val initialState = awaitItem()
-            initialState.eventSink(MessagesEvent.ToggleReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
-            initialState.eventSink(MessagesEvent.ToggleReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
+            initialState.eventSink(MessagesEvent.ChooseReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
+            initialState.eventSink(MessagesEvent.ChooseReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
             advanceUntilIdle()
             assert(toggleReactionSuccess)
                 .isCalledExactly(2)

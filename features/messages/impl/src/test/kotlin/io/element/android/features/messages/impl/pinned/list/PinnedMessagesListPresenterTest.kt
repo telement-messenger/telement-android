@@ -20,6 +20,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvider
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
+import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UniqueId
@@ -27,8 +28,10 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugInfo
+import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
+import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.virtual.VirtualTimelineItem
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
@@ -46,6 +49,7 @@ import io.element.android.libraries.matrix.test.timeline.anEventTimelineItem
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.assert
+import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
@@ -348,6 +352,35 @@ class PinnedMessagesListPresenterTest {
         }
     }
 
+    @Test
+    fun `present - a chosen reaction counts, a toggled one doesn't`() = runTest {
+        val toggleReactionLambda = lambdaRecorder { _: String, _: EventOrTransactionId -> Result.success(true) }
+        val addRecentEmojiLambda = lambdaRecorder { _: String -> Result.success(Unit) }
+        val pinnedEventsTimeline = createPinnedMessagesTimeline().apply {
+            this.toggleReactionLambda = toggleReactionLambda
+        }
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomPermissions = roomPermissions(),
+            ).apply {
+                givenRoomInfo(aRoomInfo(pinnedEventIds = listOf(AN_EVENT_ID)))
+            },
+            createTimelineResult = { Result.success(pinnedEventsTimeline) },
+        )
+        val presenter = createPinnedMessagesListPresenter(room = room, addRecentEmoji = { addRecentEmojiLambda(it) })
+        presenter.test {
+            skipItems(3)
+            val filledState = awaitItem() as PinnedMessagesListState.Filled
+            filledState.eventSink(PinnedMessagesListEvent.ToggleReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
+            filledState.eventSink(PinnedMessagesListEvent.ChooseReaction("🔥", AN_EVENT_ID.toEventOrTransactionId()))
+            advanceUntilIdle()
+
+            toggleReactionLambda.assertions().isCalledExactly(2)
+            addRecentEmojiLambda.assertions().isCalledOnce().with(value("🔥"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createPinnedMessagesTimeline(
         items: List<MatrixTimelineItem> = listOf(
             MatrixTimelineItem.Event(
@@ -377,6 +410,7 @@ class PinnedMessagesListPresenterTest {
         room: JoinedRoom = FakeJoinedRoom(),
         syncService: SyncService = FakeSyncService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        addRecentEmoji: AddRecentEmoji = AddRecentEmoji { lambdaError() },
     ): PinnedMessagesListPresenter {
         val timelineProvider = DefaultPinnedEventsTimelineProvider(
             room = room,
@@ -399,6 +433,7 @@ class PinnedMessagesListPresenterTest {
             featureFlagService = featureFlagService,
             sessionCoroutineScope = this,
             htmlConverterProvider = FakeHtmlConverterProvider(),
+            addRecentEmoji = addRecentEmoji,
         )
     }
 }

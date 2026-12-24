@@ -16,6 +16,9 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 sealed interface MessagesEvent {
     data class HandleAction(val action: TimelineItemAction, val event: TimelineItem.Event) : MessagesEvent
     data class ToggleReaction(val emoji: String, val eventOrTransactionId: EventOrTransactionId) : MessagesEvent
+
+    // Telement: from the picker or the quick reactions, while the other is from the reactions under a message (TL-DAT-017)
+    data class ChooseReaction(val emoji: String, val eventOrTransactionId: EventOrTransactionId) : MessagesEvent
     data class InviteDialogDismissed(val action: InviteDialogAction) : MessagesEvent
     data class OnUserClicked(val user: MatrixUser) : MessagesEvent
     data class ConfirmRedact(val reason: String?) : MessagesEvent

@@ -27,6 +27,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.link.LinkState
 import io.element.android.features.messages.impl.pinned.DefaultPinnedEventsTimelineProvider
 import io.element.android.features.messages.impl.pinned.keepDisplayablePinnedEvents
+import io.element.android.features.messages.impl.telement.reactions.chooseReaction
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionState
 import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryState
@@ -42,6 +43,7 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -76,6 +78,7 @@ class PinnedMessagesListPresenter(
     private val featureFlagService: FeatureFlagService,
     private val appPreferencesStore: AppPreferencesStore,
     private val htmlConverterProvider: HtmlConverterProvider,
+    private val addRecentEmoji: AddRecentEmoji, // Telement: reactions chosen here count as in the chat (TL-DAT-017)
 ) : Presenter<PinnedMessagesListState> {
     @AssistedFactory
     interface Factory {
@@ -148,6 +151,7 @@ class PinnedMessagesListPresenter(
                 is PinnedMessagesListEvent.HandleAction -> sessionCoroutineScope.handleTimelineAction(event.action, event.event)
                 is PinnedMessagesListEvent.OpenThread -> navigator.navigateToThread(event.threadRootId)
                 is PinnedMessagesListEvent.ToggleReaction -> sessionCoroutineScope.toggleReaction(event.emoji, event.eventOrTransactionId)
+                is PinnedMessagesListEvent.ChooseReaction -> sessionCoroutineScope.chooseReaction(event.emoji, event.eventOrTransactionId)
             }
         }
 
@@ -170,6 +174,14 @@ class PinnedMessagesListPresenter(
         launch {
             timelineProvider.invokeOnTimeline {
                 toggleReaction(emoji, eventOrTransactionId)
+            }
+        }
+    }
+
+    private fun CoroutineScope.chooseReaction(emoji: String, eventOrTransactionId: EventOrTransactionId) {
+        launch {
+            timelineProvider.invokeOnTimeline {
+                chooseReaction(emoji, eventOrTransactionId, addRecentEmoji)
             }
         }
     }

@@ -503,6 +503,31 @@ class MessagesViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `clicking on a quick reaction from action list emits the expected Event`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<MessagesEvent>()
+        val state = aMessagesState(eventSink = eventsRecorder)
+        val timelineItem = state.timelineState.timelineItems.first() as TimelineItem.Event
+        setMessagesView(
+            state = state.copy(
+                actionListState = anActionListState(
+                    target = ActionListState.Target.Success(
+                        event = timelineItem,
+                        sentTimeFull = "",
+                        displayEmojiReactions = true,
+                        verifiedUserSendFailure = VerifiedUserSendFailure.None,
+                        actions = persistentListOf(TimelineItemAction.Edit),
+                        recentEmojis = persistentListOf("🦊"),
+                    ),
+                ),
+            ),
+        )
+        onNodeWithText("🦊", useUnmergedTree = true).performClick()
+        // Give time for the close animation to complete
+        mainClock.advanceTimeBy(milliseconds = 1_000)
+        eventsRecorder.assertSingle(MessagesEvent.ChooseReaction("🦊", timelineItem.eventOrTransactionId))
+    }
+
+    @Test
     fun `clicking on more reaction from action list emits the expected Event`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<CustomReactionEvent>()
         val state = aMessagesState(
@@ -678,7 +703,7 @@ class MessagesViewTest : RobolectricTest() {
         // Give time for the close animation to complete
         mainClock.advanceTimeBy(milliseconds = 1_000)
         customReactionStateEventsRecorder.assertSingle(CustomReactionEvent.DismissCustomReactionSheet)
-        eventsRecorder.assertSingle(MessagesEvent.ToggleReaction(aUnicode, timelineItem.eventOrTransactionId))
+        eventsRecorder.assertSingle(MessagesEvent.ChooseReaction(aUnicode, timelineItem.eventOrTransactionId))
     }
 
     @Test
@@ -859,7 +884,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
                     CustomReactionBottomSheet(
                         state = state.customReactionState,
                         onSelectEmoji = { uniqueId, emoji ->
-                            state.eventSink(MessagesEvent.ToggleReaction(emoji.unicode, uniqueId))
+                            state.eventSink(MessagesEvent.ChooseReaction(emoji.unicode, uniqueId))
                         },
                         emojiPickerRenderer = emojiPickerRenderer,
                     )
