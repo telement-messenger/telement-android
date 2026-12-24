@@ -14,7 +14,9 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.Session
@@ -41,16 +43,26 @@ internal class HomeserverApi(
      * taken for missing may be written anew.
      */
     suspend fun get(path: List<String>): String? {
-        val session = client.session()
-        var answer = send(path, session)
-        if (answer.isTokenRejected()) {
-            sessionAfterRefresh(session)?.let { answer = send(path, it) }
-        }
+        val answer = answer(path) { get() }
         return when {
             answer.status == HTTP_OK -> answer.body
             answer.status == HTTP_NOT_FOUND && answer.errorCode() == NOT_FOUND -> null
             else -> throw HomeserverException(answer.status, answer.errorCode())
         }
+    }
+
+    /** The body of the answer to a PUT request of the [path] with the JSON [body]. Any answer but success fails. */
+    suspend fun put(path: List<String>, body: String): String {
+        val answer = answer(path) { put(body.toRequestBody(json)) }
+        if (answer.status != HTTP_OK) throw HomeserverException(answer.status, answer.errorCode())
+        return answer.body
+    }
+
+    private suspend fun answer(path: List<String>, prepare: Request.Builder.() -> Request.Builder): Answer {
+        val session = client.session()
+        val answer = send(path, session, prepare)
+        if (!answer.isTokenRejected()) return answer
+        return sessionAfterRefresh(session)?.let { send(path, it, prepare) } ?: answer
     }
 
     /** The session with the token that took the place of the [rejected] one's. Null if none did. */
@@ -62,9 +74,10 @@ internal class HomeserverApi(
         return client.session().takeIf { it.accessToken != rejected.accessToken }
     }
 
-    private suspend fun send(path: List<String>, session: Session): Answer {
+    private suspend fun send(path: List<String>, session: Session, prepare: Request.Builder.() -> Request.Builder): Answer {
         val request = Request.Builder()
             .url(session.urlOf(path))
+            .prepare()
             .header("Authorization", "Bearer ${session.accessToken}")
             .build()
         return callFactory.newCall(request).answer()
@@ -98,6 +111,7 @@ internal class HomeserverApi(
     }
 
     private companion object {
+        val json = "application/json".toMediaType()
         const val NOT_FOUND = "M_NOT_FOUND"
         const val UNKNOWN_TOKEN = "M_UNKNOWN_TOKEN"
     }

@@ -128,6 +128,8 @@ class FakeMatrixClient(
     private val getAccountDataLambda: (String) -> Result<String?> = { lambdaError() },
     private val fetchAccountDataLambda: suspend (String) -> Result<String?> = { lambdaError() },
     private val setAccountDataLambda: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
+    private val fetchRoomAccountDataLambda: suspend (RoomId, String) -> Result<String?> = { _, _ -> lambdaError() },
+    private val setRoomAccountDataLambda: suspend (RoomId, String, String) -> Result<Unit> = { _, _, _ -> lambdaError() },
     private val markRoomAsFullyReadResult: (RoomId, EventId) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markAllRoomsAsReadResult: () -> Result<Unit> = { Result.success(Unit) },
     private val performDatabaseVacuumLambda: () -> Result<Unit> = { lambdaError() },
@@ -435,6 +437,14 @@ class FakeMatrixClient(
 
     override suspend fun setAccountData(eventType: String, content: String): Result<Unit> {
         return setAccountDataLambda(eventType, content)
+    }
+
+    override suspend fun fetchRoomAccountData(roomId: RoomId, eventType: String): Result<String?> {
+        return fetchRoomAccountDataLambda(roomId, eventType)
+    }
+
+    override suspend fun setRoomAccountData(roomId: RoomId, eventType: String, content: String): Result<Unit> {
+        return setRoomAccountDataLambda(roomId, eventType, content)
     }
 
     override suspend fun markRoomAsFullyRead(roomId: RoomId, eventId: EventId): Result<Unit> {

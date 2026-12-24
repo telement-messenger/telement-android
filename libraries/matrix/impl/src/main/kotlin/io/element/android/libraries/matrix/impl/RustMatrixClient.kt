@@ -1022,6 +1022,20 @@ class RustMatrixClient(
         }
     }
 
+    override suspend fun fetchRoomAccountData(roomId: RoomId, eventType: String): Result<String?> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            check(!isShuttingDown) { "The session is ending" }
+            homeserverAccountData.getOfRoom(roomId, eventType)
+        }
+    }
+
+    override suspend fun setRoomAccountData(roomId: RoomId, eventType: String, content: String): Result<Unit> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            check(!isShuttingDown) { "The session is ending" }
+            homeserverAccountData.setOfRoom(roomId, eventType, content)
+        }
+    }
+
     override suspend fun canLinkNewDevice(): Result<Boolean> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerClient.isLoginWithQrCodeSupported()

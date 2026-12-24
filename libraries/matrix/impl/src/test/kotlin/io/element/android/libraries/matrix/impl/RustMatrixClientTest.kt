@@ -359,6 +359,27 @@ class RustMatrixClientTest {
     }
 
     @Test
+    fun `a room's account data comes from the homeserver and goes to it, unless the session is ending`() = runTest {
+        val homeserver = TestHomeserver(200 to AN_ACCOUNT_DATA_CONTENT, 200 to "{}")
+        val client = createRustMatrixClient(
+            client = FakeFfiClient(
+                session = aRustSession().copy(homeserverUrl = "https://matrix.example.org"),
+                clearCachesResult = {},
+            ),
+            homeserverCallFactory = homeserver.callFactory,
+        )
+
+        assertThat(client.fetchRoomAccountData(A_ROOM_ID, AN_ACCOUNT_DATA_EVENT_TYPE).getOrThrow()).isEqualTo(AN_ACCOUNT_DATA_CONTENT)
+        assertThat(client.setRoomAccountData(A_ROOM_ID, AN_ACCOUNT_DATA_EVENT_TYPE, AN_ACCOUNT_DATA_CONTENT).isSuccess).isTrue()
+        assertThat(homeserver.requests.map { it.method }).containsExactly("GET", "PUT").inOrder()
+
+        client.clearCache()
+        assertThat(client.fetchRoomAccountData(A_ROOM_ID, AN_ACCOUNT_DATA_EVENT_TYPE).isFailure).isTrue()
+        assertThat(client.setRoomAccountData(A_ROOM_ID, AN_ACCOUNT_DATA_EVENT_TYPE, AN_ACCOUNT_DATA_CONTENT).isFailure).isTrue()
+        assertThat(homeserver.requests).hasSize(2)
+    }
+
+    @Test
     fun `setAccountData forwards the event type and the raw content to the client`() = runTest {
         val setAccountDataResult = lambdaRecorder<String, String, Unit> { _, _ -> }
         val client = createRustMatrixClient(

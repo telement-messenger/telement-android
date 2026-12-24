@@ -479,6 +479,24 @@ interface MatrixClient {
     suspend fun setAccountData(eventType: String, content: String): Result<Unit>
 
     /**
+     * Fetches the raw JSON content of the user's account data event of type [eventType] in a room from the homeserver. Null only
+     * when the homeserver says that it is not set. No copy of it comes with the sync.
+     *
+     * @param roomId the room the account data belongs to.
+     * @param eventType the Matrix event type of the account data to read.
+     */
+    suspend fun fetchRoomAccountData(roomId: RoomId, eventType: String): Result<String?>
+
+    /**
+     * Sets the user's account data event of type [eventType] in a room to the raw JSON [content].
+     *
+     * @param roomId the room the account data belongs to.
+     * @param eventType the Matrix event type of the account data to write.
+     * @param content the new content, as a raw JSON object.
+     */
+    suspend fun setRoomAccountData(roomId: RoomId, eventType: String, content: String): Result<Unit>
+
+    /**
      * Marks the room with the provided [roomId] as read, sending a fully read receipt for [eventId].
      *
      * This method should be used with caution as providing the [eventId] ourselves can result in incorrect read receipts.

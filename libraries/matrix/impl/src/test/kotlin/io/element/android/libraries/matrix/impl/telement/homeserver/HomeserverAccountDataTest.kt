@@ -9,6 +9,7 @@ package io.element.android.libraries.matrix.impl.telement.homeserver
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.extensions.runCatchingExceptions
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustSession
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.Call
+import okhttp3.Request
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.ForwardingSource
@@ -57,6 +59,58 @@ class HomeserverAccountDataTest {
     }
 
     @Test
+    fun `asks for a room's, whether its ID names a server or not`() = runTest {
+        val homeserver = TestHomeserver(200 to A_CONTENT, 404 to anErrorBody("M_NOT_FOUND"))
+
+        assertThat(homeserver.accountData().getOfRoom(RoomId("!room:server.org"), A_TYPE)).isEqualTo(A_CONTENT)
+        assertThat(homeserver.accountData().getOfRoom(RoomId("!31hneApxJ_1o-63DmFrpeqnkFfWppnzWso1JvH3ogLM"), A_TYPE)).isNull()
+
+        assertThat(homeserver.requests.map { it.method to it.url.toString() }).containsExactly(
+            "GET" to "https://matrix.example.org/_matrix/client/v3/user/@alice:server.org/rooms/!room:server.org/account_data/$A_TYPE",
+            "GET" to "https://matrix.example.org/_matrix/client/v3/user/@alice:server.org/rooms/!31hneApxJ_1o-63DmFrpeqnkFfWppnzWso1JvH3ogLM" +
+                "/account_data/$A_TYPE",
+        ).inOrder()
+    }
+
+    @Test
+    fun `writes a room's as it is given`() = runTest {
+        val homeserver = TestHomeserver(200 to "{}")
+
+        homeserver.accountData().setOfRoom(RoomId("!room:server.org"), A_TYPE, A_CONTENT)
+
+        val request = homeserver.requests.single()
+        assertThat(request.method).isEqualTo("PUT")
+        assertThat(request.url.toString())
+            .isEqualTo("https://matrix.example.org/_matrix/client/v3/user/@alice:server.org/rooms/!room:server.org/account_data/$A_TYPE")
+        assertThat(request.header("Authorization")).isEqualTo("Bearer $A_TOKEN")
+        assertThat(request.body?.contentType()?.subtype).isEqualTo("json")
+        assertThat(request.bodyText()).isEqualTo(A_CONTENT)
+    }
+
+    @Test
+    fun `a refused write is a failure, also when nothing is there`() = runTest {
+        for (code in listOf("M_FORBIDDEN", "M_NOT_FOUND")) {
+            val homeserver = TestHomeserver(404 to anErrorBody(code))
+
+            val result = runCatchingExceptions { homeserver.accountData().setOfRoom(RoomId("!room:server.org"), A_TYPE, A_CONTENT) }
+
+            assertThat(result.exceptionOrNull()).hasMessageThat().isEqualTo("The homeserver answered 404 $code")
+        }
+    }
+
+    @Test
+    fun `writes once more with the token the SDK has refreshed`() = runTest {
+        val tokens = ArrayDeque(listOf(A_TOKEN, A_REFRESHED_TOKEN))
+        val homeserver = TestHomeserver(401 to anErrorBody("M_UNKNOWN_TOKEN"), 200 to "{}")
+        val client = FakeFfiClient(sessionResult = { aSession(accessToken = tokens.removeFirstOrNull() ?: A_REFRESHED_TOKEN) })
+
+        homeserver.accountData(client).setOfRoom(RoomId("!room:server.org"), A_TYPE, A_CONTENT)
+
+        assertThat(homeserver.tokens()).containsExactly("Bearer $A_TOKEN", "Bearer $A_REFRESHED_TOKEN").inOrder()
+        assertThat(homeserver.requests.map { it.bodyText() }).containsExactly(A_CONTENT, A_CONTENT)
+    }
+
+    @Test
     fun `there is none only when the homeserver says so`() = runTest {
         assertThat(TestHomeserver(404 to anErrorBody("M_NOT_FOUND")).accountData().get(A_TYPE)).isNull()
 
@@ -72,6 +126,26 @@ class HomeserverAccountDataTest {
         assertFailure(TestHomeserver(429 to anErrorBody("M_LIMIT_EXCEEDED")), "The homeserver answered 429 M_LIMIT_EXCEEDED")
         assertFailure(TestHomeserver(502 to "Bad gateway"), "The homeserver answered 502")
         assertFailure(TestHomeserver(401 to anErrorBody("M_USER_LOCKED")), "The homeserver answered 401 M_USER_LOCKED")
+    }
+
+    @Test
+    fun `a success without a JSON object is a failure, as a proxy can answer with a page`() = runTest {
+        val roomId = RoomId("!room:server.org")
+        val requests = listOf<suspend (HomeserverAccountData) -> Unit>(
+            { it.get(A_TYPE) },
+            { it.getOfRoom(roomId, A_TYPE) },
+            { it.setOfRoom(roomId, A_TYPE, A_CONTENT) },
+        )
+        for (request in requests) {
+            for (body in listOf("<html>Back soon</html>", "", "[]", "null")) {
+                val homeserver = TestHomeserver(200 to body)
+
+                val result = runCatchingExceptions { request(homeserver.accountData()) }
+
+                assertThat(result.exceptionOrNull()).hasMessageThat().isEqualTo("The homeserver's answer isn't a JSON object")
+                assertThat(homeserver.requests).hasSize(1)
+            }
+        }
     }
 
     @Test
@@ -176,6 +250,8 @@ class HomeserverAccountDataTest {
         homeserverUrl: String = "https://matrix.example.org/",
     ) = aRustSession(accessToken = accessToken).copy(homeserverUrl = homeserverUrl)
 }
+
+private fun Request.bodyText(): String = Buffer().also { body?.writeTo(it) }.readUtf8()
 
 private fun Call.waitUntilCanceled(): Nothing {
     while (!isCanceled()) Thread.sleep(1)
