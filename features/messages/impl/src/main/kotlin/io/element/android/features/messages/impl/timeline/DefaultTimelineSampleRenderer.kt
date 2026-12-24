@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.features.messages.api.timeline.TimelineSampleRenderer
@@ -27,7 +28,6 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItemRead
 import io.element.android.features.messages.impl.timeline.model.TimelineItemSelectionData
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemDaySeparatorModel
-import io.element.android.features.messages.impl.timeline.protection.ProtectionState
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.typing.TypingNotificationState
 import io.element.android.features.roomcall.api.RoomCallState
@@ -59,7 +59,7 @@ class DefaultTimelineSampleRenderer : TimelineSampleRenderer {
 private fun TimelineSample(textSizeSp: Int, modifier: Modifier = Modifier) {
     val timelineItems = rememberSampleTimelineItems()
     val roomInfo = remember { aSampleRoomInfo() }
-    val protectionState = remember { TimelineProtectionState(ProtectionState.RenderAll) {} }
+    val protectionState = remember { TimelineProtectionState(MediaVisibility(showsByDefault = true)) {} }
     val rendererConfig = remember(textSizeSp) {
         ComposeLocalTimelineEventRendererConfig(
             isComposeRendererEnabled = false,

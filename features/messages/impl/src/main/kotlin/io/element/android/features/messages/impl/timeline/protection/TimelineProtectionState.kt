@@ -9,25 +9,13 @@
 package io.element.android.features.messages.impl.timeline.protection
 
 import androidx.compose.runtime.Immutable
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
 import io.element.android.libraries.matrix.api.core.EventId
-import kotlinx.collections.immutable.ImmutableSet
-
-data class TimelineProtectionState(
-    val protectionState: ProtectionState,
-    val eventSink: (TimelineProtectionEvent) -> Unit,
-) {
-    fun hideMediaContent(eventId: EventId?, isMine: Boolean = false) = if (isMine) {
-        false
-    } else {
-        when (protectionState) {
-            is ProtectionState.RenderAll -> false
-            is ProtectionState.RenderOnly -> eventId !in protectionState.eventIds
-        }
-    }
-}
 
 @Immutable
-sealed interface ProtectionState {
-    data object RenderAll : ProtectionState
-    data class RenderOnly(val eventIds: ImmutableSet<EventId>) : ProtectionState
+data class TimelineProtectionState(
+    val mediaVisibility: MediaVisibility, // Telement: also has the choices for messages, which stay after a restart (TL-MED-009)
+    val eventSink: (TimelineProtectionEvent) -> Unit,
+) {
+    fun hideMediaContent(eventId: EventId?, isMine: Boolean) = !mediaVisibility.isShown(eventId, isMine)
 }

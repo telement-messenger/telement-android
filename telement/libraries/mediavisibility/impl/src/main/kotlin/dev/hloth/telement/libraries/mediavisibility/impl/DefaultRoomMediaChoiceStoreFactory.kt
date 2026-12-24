@@ -37,6 +37,7 @@ class DefaultRoomMediaChoiceStoreFactory(
                 val sessionId = SessionId(userId)
                 stores.remove(sessionId)
                 preferenceDataStoreFactory.roomMediaChoices(sessionId).edit { it.clear() }
+                preferenceDataStoreFactory.messageMediaChoices(sessionId).edit { it.clear() }
             }
         })
     }

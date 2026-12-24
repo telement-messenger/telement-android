@@ -8,10 +8,12 @@
 
 package io.element.android.features.messages.impl.timeline.protection
 
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
+
 fun aTimelineProtectionState(
-    protectionState: ProtectionState = ProtectionState.RenderAll,
+    mediaVisibility: MediaVisibility = MediaVisibility(showsByDefault = true), // Telement: with the choices for messages (TL-MED-009)
     eventSink: (TimelineProtectionEvent) -> Unit = {},
 ) = TimelineProtectionState(
-    protectionState = protectionState,
+    mediaVisibility = mediaVisibility,
     eventSink = eventSink,
 )

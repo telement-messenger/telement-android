@@ -10,15 +10,19 @@ package dev.hloth.telement.libraries.mediavisibility.impl
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
+import dev.hloth.telement.libraries.mediavisibility.api.MessageMediaChoiceStore
 import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoice
+import dev.hloth.telement.libraries.mediavisibility.test.FakeMessageMediaChoiceStore
 import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaChoiceStore
 import io.element.android.libraries.matrix.api.media.MediaPreviewConfig
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.room.join.JoinRule
+import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.media.FakeMediaPreviewService
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -100,6 +104,30 @@ class DefaultRoomMediaVisibilityTest {
         assertThat(visibility.value).isEqualTo(hidden)
     }
 
+    @Test
+    fun `a choice for a message counts at once`() = runTest {
+        createVisibility().run {
+            visibility.test {
+                assertThat(awaitItem()).isEqualTo(hidden)
+                setShown(AN_EVENT_ID, true)
+                assertThat(awaitItem()).isEqualTo(MediaVisibility(showsByDefault = false, messageChoices = persistentMapOf(AN_EVENT_ID to true)))
+            }
+        }
+    }
+
+    @Test
+    fun `everything stays hidden until the choices for messages are read`() = runTest {
+        store.givenChoice(A_ROOM_ID, RoomMediaChoice.SameAsAccount)
+        val messageMediaChoiceStore = FakeMessageMediaChoiceStore(initialChoices = null)
+        createVisibility(messageMediaChoiceStore = messageMediaChoiceStore).visibility.test {
+            assertThat(awaitItem()).isEqualTo(MediaVisibility(showsByDefault = false, messageChoices = null))
+            assertThat(awaitItem()).isEqualTo(MediaVisibility(showsByDefault = true, messageChoices = null))
+
+            messageMediaChoiceStore.choices.value = persistentMapOf(AN_EVENT_ID to false)
+            assertThat(awaitItem()).isEqualTo(MediaVisibility(showsByDefault = true, messageChoices = persistentMapOf(AN_EVENT_ID to false)))
+        }
+    }
+
     private fun givenAccountValue(value: MediaPreviewValue) {
         accountConfig.value = MediaPreviewConfig(mediaPreviewValue = value, hideInviteAvatar = false)
     }
@@ -110,9 +138,13 @@ class DefaultRoomMediaVisibilityTest {
         roomCoroutineScope = backgroundScope,
     )
 
-    private fun TestScope.createVisibility(room: FakeBaseRoom = createRoom(JoinRule.Public)) = DefaultRoomMediaVisibility(
+    private fun TestScope.createVisibility(
+        room: FakeBaseRoom = createRoom(JoinRule.Public),
+        messageMediaChoiceStore: MessageMediaChoiceStore = FakeMessageMediaChoiceStore(),
+    ) = DefaultRoomMediaVisibility(
         room = room,
         roomMediaChoiceStore = store,
         mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfigFlow = accountConfig),
+        messageMediaChoiceStore = messageMediaChoiceStore,
     )
 }

@@ -9,52 +9,20 @@
 package io.element.android.features.messages.impl.timeline.protection
 
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
-import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Test
 
+// Telement: MediaVisibility has the rule and its own tests (TL-MED-009)
 class TimelineProtectionStateTest {
     @Test
-    fun `when protectionState is RenderAll, hideMediaContent always return null`() {
-        val sut = aTimelineProtectionState(
-            protectionState = ProtectionState.RenderAll
-        )
-        assertThat(sut.hideMediaContent(null)).isFalse()
-        assertThat(sut.hideMediaContent(AN_EVENT_ID)).isFalse()
-    }
-
-    @Test
-    fun `when protectionState is RenderOnly with empty set, hideMediaContent always return true`() {
-        val sut = aTimelineProtectionState(
-            protectionState = ProtectionState.RenderOnly(persistentSetOf())
-        )
-        assertThat(sut.hideMediaContent(null)).isTrue()
-        assertThat(sut.hideMediaContent(AN_EVENT_ID)).isTrue()
-    }
-
-    @Test
-    fun `when protectionState is RenderOnly with an Event, hideMediaContent can return true or false`() {
-        val sut = aTimelineProtectionState(
-            protectionState = ProtectionState.RenderOnly(persistentSetOf(AN_EVENT_ID))
-        )
-        assertThat(sut.hideMediaContent(null)).isTrue()
-        assertThat(sut.hideMediaContent(AN_EVENT_ID)).isFalse()
-        assertThat(sut.hideMediaContent(AN_EVENT_ID_2)).isTrue()
-    }
-
-    @Test
-    fun `when isMine is true, hideMediaContent always returns false regardless of state`() {
-        val sutRenderAll = aTimelineProtectionState(
-            protectionState = ProtectionState.RenderAll
-        )
-        assertThat(sutRenderAll.hideMediaContent(null, isMine = true)).isFalse()
-        assertThat(sutRenderAll.hideMediaContent(AN_EVENT_ID, isMine = true)).isFalse()
-
-        val sutRenderOnly = aTimelineProtectionState(
-            protectionState = ProtectionState.RenderOnly(persistentSetOf())
-        )
-        assertThat(sutRenderOnly.hideMediaContent(null, isMine = true)).isFalse()
-        assertThat(sutRenderOnly.hideMediaContent(AN_EVENT_ID, isMine = true)).isFalse()
+    fun `hideMediaContent hides what doesn't show`() {
+        val sut = aTimelineProtectionState(MediaVisibility(showsByDefault = false, messageChoices = persistentMapOf(AN_EVENT_ID to true)))
+        assertThat(sut.hideMediaContent(AN_EVENT_ID, isMine = false)).isFalse()
+        assertThat(sut.hideMediaContent(AN_EVENT_ID_2, isMine = false)).isTrue()
+        assertThat(sut.hideMediaContent(AN_EVENT_ID_2, isMine = true)).isFalse()
+        assertThat(sut.hideMediaContent(null, isMine = false)).isTrue()
     }
 }

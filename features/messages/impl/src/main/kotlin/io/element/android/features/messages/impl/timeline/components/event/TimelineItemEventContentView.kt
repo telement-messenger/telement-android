@@ -86,7 +86,7 @@ fun TimelineItemEventContentView(
     modifier: Modifier = Modifier,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit = {},
 ) {
-    val hideMediaContent = remember(eventId, isMine, timelineProtectionState.protectionState) {
+    val hideMediaContent = remember(eventId, isMine, timelineProtectionState.mediaVisibility) {
         timelineProtectionState.hideMediaContent(eventId, isMine)
     }
 

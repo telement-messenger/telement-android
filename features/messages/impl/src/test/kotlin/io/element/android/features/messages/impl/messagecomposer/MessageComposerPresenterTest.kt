@@ -20,6 +20,7 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
@@ -30,7 +31,6 @@ import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
-import io.element.android.features.messages.impl.timeline.protection.ProtectionState
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
@@ -134,7 +134,7 @@ import io.element.android.tests.testutils.waitForPredicate
 import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1617,17 +1617,17 @@ class MessageComposerPresenterTest : RobolectricTest() {
     // The quote above the composer hides what the chat hides, also when a draft brings it back (TL-MED-009)
     @Test
     fun `present - the media of a restored reply show only when they show in the timeline`() = runTest {
-        val protectionState = MutableStateFlow<ProtectionState>(ProtectionState.RenderOnly(persistentSetOf()))
-        createPresenterWithReplyDraft(quotedSender = A_USER_ID_2, protectionState = protectionState).test {
+        val mediaVisibility = MutableStateFlow(MediaVisibility(showsByDefault = false))
+        createPresenterWithReplyDraft(quotedSender = A_USER_ID_2, mediaVisibility = mediaVisibility).test {
             awaitRestoredReply(hideImage = true)
 
-            protectionState.value = ProtectionState.RenderOnly(persistentSetOf(AN_EVENT_ID))
+            mediaVisibility.value = MediaVisibility(showsByDefault = false, messageChoices = persistentMapOf(AN_EVENT_ID to true))
             awaitRestoredReply(hideImage = false)
 
-            protectionState.value = ProtectionState.RenderOnly(persistentSetOf())
+            mediaVisibility.value = MediaVisibility(showsByDefault = false)
             awaitRestoredReply(hideImage = true)
 
-            protectionState.value = ProtectionState.RenderAll
+            mediaVisibility.value = MediaVisibility(showsByDefault = true)
             awaitRestoredReply(hideImage = false)
             cancelAndIgnoreRemainingEvents()
         }
@@ -1635,14 +1635,14 @@ class MessageComposerPresenterTest : RobolectricTest() {
 
     @Test
     fun `present - the media of a restored reply to the user's own message show`() = runTest {
-        val protectionState = MutableStateFlow<ProtectionState>(ProtectionState.RenderOnly(persistentSetOf()))
-        createPresenterWithReplyDraft(quotedSender = A_SESSION_ID, protectionState = protectionState).test {
+        val mediaVisibility = MutableStateFlow(MediaVisibility(showsByDefault = false))
+        createPresenterWithReplyDraft(quotedSender = A_SESSION_ID, mediaVisibility = mediaVisibility).test {
             awaitRestoredReply(hideImage = false)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
-    private fun TestScope.createPresenterWithReplyDraft(quotedSender: UserId, protectionState: StateFlow<ProtectionState>) = createPresenter(
+    private fun TestScope.createPresenterWithReplyDraft(quotedSender: UserId, mediaVisibility: StateFlow<MediaVisibility>) = createPresenter(
         room = FakeJoinedRoom(
             liveTimeline = FakeTimeline().apply {
                 loadReplyDetailsLambda = { eventId ->
@@ -1654,7 +1654,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         draftService = FakeComposerDraftService().apply {
             loadDraftLambda = { _, _, _ -> ComposerDraft(plainText = A_MESSAGE, htmlText = null, draftType = ComposerDraftType.Reply(AN_EVENT_ID)) }
         },
-        timelineProtectionPresenter = Presenter { aTimelineProtectionState(protectionState.collectAsState().value) },
+        timelineProtectionPresenter = Presenter { aTimelineProtectionState(mediaVisibility.collectAsState().value) },
     )
 
     private suspend fun ReceiveTurbine<MessageComposerState>.awaitRestoredReply(hideImage: Boolean) {

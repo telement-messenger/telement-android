@@ -15,9 +15,10 @@ android {
 
 dependencies {
     api(libs.coroutines.core)
+    api(libs.kotlinx.collections.immutable)
     api(projects.libraries.matrix.api)
 
-    testImplementation(libs.kotlinx.collections.immutable)
     testImplementation(libs.test.junit)
     testImplementation(libs.test.truth)
+    testImplementation(projects.libraries.matrix.test)
 }

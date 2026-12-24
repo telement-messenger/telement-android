@@ -15,13 +15,13 @@ import dev.hloth.telement.libraries.mediavisibility.test.FakeRoomMediaVisibility
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.DefaultContentValidationState
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -37,7 +37,7 @@ class TimelineProtectionPresenterTest {
         val presenter = createPresenter()
         presenter.test {
             val initialState = awaitItem()
-            assertThat(initialState.protectionState).isEqualTo(ProtectionState.RenderAll)
+            assertThat(initialState.mediaVisibility).isEqualTo(MediaVisibility(showsByDefault = true))
         }
     }
 
@@ -47,12 +47,13 @@ class TimelineProtectionPresenterTest {
         val presenter = createPresenter(roomMediaVisibility = FakeRoomMediaVisibility(MediaVisibility(showsByDefault = false)))
         presenter.test {
             val initialState = awaitItem()
-            assertThat(initialState.protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf()))
+            assertThat(initialState.mediaVisibility).isEqualTo(MediaVisibility(showsByDefault = false))
             // ShowContent with null should have no effect.
             initialState.eventSink(TimelineProtectionEvent.ShowContent(eventId = null))
             initialState.eventSink(TimelineProtectionEvent.ShowContent(eventId = AN_EVENT_ID))
             val finalState = awaitItem()
-            assertThat(finalState.protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf(AN_EVENT_ID)))
+            assertThat(finalState.hideMediaContent(AN_EVENT_ID, isMine = false)).isFalse()
+            assertThat(finalState.hideMediaContent(AN_EVENT_ID_2, isMine = false)).isTrue()
         }
     }
 
@@ -61,13 +62,13 @@ class TimelineProtectionPresenterTest {
         val roomMediaVisibility = FakeRoomMediaVisibility(MediaVisibility(showsByDefault = false))
         val presenter = createPresenter(roomMediaVisibility = roomMediaVisibility)
         presenter.test {
-            assertThat(awaitItem().protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf()))
+            assertThat(awaitItem().mediaVisibility).isEqualTo(MediaVisibility(showsByDefault = false))
 
             roomMediaVisibility.visibility.value = MediaVisibility(showsByDefault = true)
-            assertThat(awaitItem().protectionState).isEqualTo(ProtectionState.RenderAll)
+            assertThat(awaitItem().mediaVisibility).isEqualTo(MediaVisibility(showsByDefault = true))
 
             roomMediaVisibility.visibility.value = MediaVisibility(showsByDefault = false)
-            assertThat(awaitItem().protectionState).isEqualTo(ProtectionState.RenderOnly(persistentSetOf()))
+            assertThat(awaitItem().mediaVisibility).isEqualTo(MediaVisibility(showsByDefault = false))
         }
     }
 

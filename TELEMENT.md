@@ -222,8 +222,8 @@ Every upstream merge is reviewed by hand, so Telement doesn't keep unused code j
   chat list and notifications share (TL-LST-006, TL-NTF-001). A module like it, with injected classes but no `impl`,
   needs its own line in `app/build.gradle.kts`, as the app's dependency graph has to see them.
 - `:telement:libraries:mediavisibility` decides whether a message's pictures, videos and stickers show, and keeps each
-  room's own choice on the device, as the Rust SDK's bindings don't sync it (TL-MED-009). Everything that draws, loads
-  or announces media asks it.
+  room's own choice on the device, as the Rust SDK's bindings don't sync it, and the user's choices for single messages
+  (TL-MED-009). Everything that draws, loads or announces media asks it.
 - `:telement:libraries:pushcrypto` holds the keys that pushes are encrypted to and reads what Telement's push gateway
   writes (TL-NTF-016), with no Matrix code. UnifiedPush's library decrypts its own pushes; these keys are for Firebase.
 - `:telement:libraries:webmsticker` reads WebM stickers and plays them as a Coil decoder (TL-STK-013). Only a sticker's

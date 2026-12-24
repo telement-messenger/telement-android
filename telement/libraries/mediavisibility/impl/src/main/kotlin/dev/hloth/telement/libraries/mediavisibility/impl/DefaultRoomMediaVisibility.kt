@@ -8,12 +8,14 @@
 package dev.hloth.telement.libraries.mediavisibility.impl
 
 import dev.hloth.telement.libraries.mediavisibility.api.MediaVisibility
+import dev.hloth.telement.libraries.mediavisibility.api.MessageMediaChoiceStore
 import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaChoiceStore
 import dev.hloth.telement.libraries.mediavisibility.api.RoomMediaVisibility
 import dev.hloth.telement.libraries.mediavisibility.api.isMediaShown
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.di.RoomScope
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.MediaPreviewService
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,12 +29,14 @@ class DefaultRoomMediaVisibility(
     room: BaseRoom,
     roomMediaChoiceStore: RoomMediaChoiceStore,
     mediaPreviewService: MediaPreviewService,
+    private val messageMediaChoiceStore: MessageMediaChoiceStore,
 ) : RoomMediaVisibility {
     override val visibility: StateFlow<MediaVisibility> = combine(
         roomMediaChoiceStore.observe(room.roomId),
         mediaPreviewService.mediaPreviewConfigFlow,
         room.roomInfoFlow,
-    ) { roomChoice, accountConfig, roomInfo ->
+        messageMediaChoiceStore.choices,
+    ) { roomChoice, accountConfig, roomInfo, messageChoices ->
         MediaVisibility(
             showsByDefault = isMediaShown(
                 messageChoice = null,
@@ -41,8 +45,15 @@ class DefaultRoomMediaVisibility(
                 accountValue = accountConfig.mediaPreviewValue,
                 joinRule = roomInfo.joinRule,
             ),
+            messageChoices = messageChoices,
         )
     }
         // For as long as the room is open, so that a chat that was covered by another screen doesn't come back with an old choice
-        .stateIn(room.roomCoroutineScope, SharingStarted.Lazily, MediaVisibility(showsByDefault = false))
+        .stateIn(
+            scope = room.roomCoroutineScope,
+            started = SharingStarted.Lazily,
+            initialValue = MediaVisibility(showsByDefault = false, messageChoices = messageMediaChoiceStore.choices.value),
+        )
+
+    override fun setShown(eventId: EventId, isShown: Boolean) = messageMediaChoiceStore.set(eventId, isShown)
 }
